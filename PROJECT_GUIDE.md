@@ -1,0 +1,157 @@
+# Project guide
+
+Read this before you start on any part of the project. It covers what we are building, what is decided, what is still open, and what each part has to do.
+
+Last updated: 27 December 2026
+
+## What we are building
+
+Knowledge AI is an assistant that answers questions from an organisation's own files. A user uploads documents, asks a question in Hebrew or English, and gets an answer with links to the exact page, slide or sheet it came from.
+
+**Trust is the main requirement.** Every claim needs a source the user can open. When the documents don't contain the answer, the assistant says so and does not guess.
+
+This is a POC for a local demo.
+
+## Where things stand
+
+| Part | Status |
+|---|---|
+| UI: layout, Hebrew/English, themes, Documents screen | Working, against a mock API |
+| UI: Chat and Search screens | Placeholders |
+| API for files, search, usage and storage | Proposed and implemented in the mock; needs team review |
+| Chat API | Draft only |
+| Agent loop, MCP server, DB, Docker Compose | Not started |
+
+Owners are listed in the [README](README.md#parts). Add your name when you take a part.
+
+## Decided
+
+- It runs on a **closed network**, with no internet access at runtime. Models, packages, fonts and Docker images must all be available locally.
+- The MCP server uses **NestJS** and the UI uses **React**.
+- Only the MCP server talks to the DB.
+- The chat model is chosen in a **config file**. Any server with an OpenAI-compatible completions API should work.
+- Supported files: `.docx`, `.xlsx`, `.pdf`, `.md`, `.pptx`.
+- Hebrew and English are both supported, in the interface and in the documents.
+- There is no login in the POC.
+- Everything starts with one `docker compose` command, including a model and preloaded knowledge.
+
+## Proposed, not agreed yet
+
+- **DB:** PostgreSQL with pgvector, so file details, text and vectors live in one place. Search combines vectors with keywords, because names, numbers and abbreviations need exact matches.
+- **Embedding model:** a local multilingual one, such as BGE-M3. Changing it later means re-indexing every file.
+- **Text extraction:** a small internal Python service, because Python has the stronger document libraries.
+- **Model server:** Ollama in Docker Compose.
+- **Limits:** 50 MB per file. Excel files are searched as text, with no calculations. Scanned files (OCR) are out of scope.
+
+## Open questions
+
+1. **Who owns the agent loop, and where does it run?** It cannot run in the browser, which can't read the config file safely and would expose the model's API key.
+2. **How do requests reach the right server?** The UI sends everything to `/api` on one address. If the agent loop and the MCP server are separate, something has to route `/api/chat` to one and the rest to the other.
+3. **Which computer runs the demo?** Its graphics memory limits which model we can use. Small models can be weak at Hebrew and at calling tools, so test this early.
+4. **Which files are preloaded?** They must not contain sensitive information.
+
+## How a question gets answered
+
+1. The UI sends the conversation to the agent loop.
+2. The agent loop calls the model, which uses the MCP tools to search the knowledge base.
+3. The MCP server returns passages, each with its document and location.
+4. The model writes an answer from those passages, with markers such as `[1]`.
+5. The agent loop checks that each quote really appears in its source, then streams the answer and citations to the UI.
+
+## What each part has to do
+
+The exact requests and responses are in [barbot/README.md](barbot/README.md), and the types are in [barbot/src/api/types.ts](barbot/src/api/types.ts).
+
+### MCP server
+
+- Serve the HTTP endpoints for upload, list, retry, delete, download, passages, search and storage. File uploads use normal HTTP, not MCP tools.
+- Offer MCP tools for the agent. Suggested: `search_knowledge`, `read_document` and `list_documents`. Leave deletion out, so the model can't remove files by itself.
+- Answer an upload straight away and process the file in the background. The UI checks the status by polling.
+- Give a clear reason when a file fails: `password_protected`, `unreadable` or `internal`.
+- Return `/passages` in document order, without repeating text where indexed chunks overlap.
+
+### DB
+
+- Store the **page, slide, sheet or heading** with every piece of text from the start. Citations depend on it, and adding it later means re-indexing.
+- Deleting a document must also delete its text and vectors.
+- Report used and total space for the storage meter.
+
+### Agent loop
+
+- Read the model address, model name, instructions and allowed tools from the config file.
+- Implement the draft chat API, including the "not found" result.
+- Build citations ourselves. We can't rely on one provider's citation feature, because any model may be used.
+- Count tokens and provide the totals for `GET /api/usage`.
+
+### Docker Compose
+
+- Start the UI, agent loop, MCP server, DB and model with one command.
+- Serve the built UI and `/api` from the same address. The mock API exists only in development, not in the build.
+- Work offline once the images and models have been copied over.
+
+### UI
+
+Next: the Chat screen (streamed answers, clickable citations, source panel), then Search.
+
+## Working on the UI
+
+Setup steps are in the [README](README.md#run-the-ui). Run these in `barbot/`:
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Starts the UI with the mock API |
+| `npm test` | Runs the tests |
+| `npm run build` | Checks types and builds |
+
+The folder is called `barbot`, the UI's earlier name.
+
+| Path in `barbot/` | What's there |
+|---|---|
+| `src/api/types.ts` | The data formats shared with the backend |
+| `src/api/client.ts` | Every request the UI makes |
+| `src/documents.tsx` | The document list and running uploads |
+| `src/pages/` | One file per screen |
+| `src/components/` | Shared pieces of the interface |
+| `src/translations.ts` | All interface text; a missing translation fails the type check |
+| `src/styles.css` | Colours and layout; use `inline-start` and `inline-end`, not left and right, so both languages work |
+| `mock/` | The mock API and its sample data |
+
+### Connect a real backend
+
+1. Copy `barbot/.env.example` to `barbot/.env.local`.
+2. Set `BARBOT_API_URL`, for example `BARBOT_API_URL=http://localhost:3000`.
+3. Restart `npm run dev`. The mock is now off, and every `/api` request goes to that address.
+
+### What the mock doesn't do
+
+- Uploads are kept in memory and disappear on restart.
+- Only `.md` uploads show their real text.
+- Search covers only the sample files.
+- Token usage is a fixed number, and the storage total is made up.
+
+## Risks to test early
+
+- **Hebrew PDFs.** Extracted text can come out reversed or broken. Test about 10 real files before building on an extraction library.
+- **Hebrew search.** Prefixes such as ו, ה, ב and ל are attached to words, so exact keyword matching misses results.
+- **The local model.** Check its Hebrew answers, tool calls and speed on the demo computer.
+
+## The demo should show
+
+These targets are adapted from the original spec:
+
+- A 50-page PDF is ready within 2 minutes.
+- An answer starts within 3 seconds. This target assumed a cloud model, so check it against the local one.
+- Every claim has a citation that opens the right passage.
+- A question about a presentation cites the correct slide.
+- A question the documents can't answer gets "not found".
+- A file that fails shows the reason.
+- At least 16 of 20 test questions are answered correctly, with the right page.
+
+The full spec (in Hebrew) and the design files aren't in this repo; ask Fadi for them. Where they differ from this guide, follow the guide.
+
+## How we work
+
+- Branch from `main`, with one branch per feature, and open a pull request to merge.
+- If you change the API, update `types.ts`, the mock and `barbot/README.md` in the same pull request, and tell the team.
+- When a decision is made, move it to "Decided" here.
+- Never commit API keys or sensitive documents.
