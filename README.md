@@ -1,2 +1,2 @@
 # hydra-ai-poc
-hydra poc aron and faki
+hydra poc aron, fadi, bar and ethan 
