@@ -1,4 +1,4 @@
-# Barbot UI
+# Knowledge AI UI
 
 React UI for the knowledge base, in Hebrew and English.
 

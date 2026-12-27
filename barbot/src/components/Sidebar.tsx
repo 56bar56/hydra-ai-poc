@@ -19,7 +19,7 @@ export function Sidebar({ onClose, onNavigate }: Props) {
       <div className="sidebar-top">
         <div className="brand">
           <Logo />
-          Barbot
+          Knowledge AI
         </div>
         <button className="icon-button" onClick={onClose} aria-label={t('closeSidebar')} title={t('closeSidebar')}>
           <PanelLeft className="flip-rtl" size={17} />
