@@ -1,4 +1,5 @@
-import type { KnowledgeDocument, Passage, SearchHit, StorageInfo, TokenUsage, UploadResult } from './types'
+import { readServerEvents } from './serverEvents'
+import type { ChatEvent, ChatTurn, KnowledgeDocument, Passage, SearchHit, StorageInfo, TokenUsage, UploadResult } from './types'
 
 export class ApiError extends Error {
   constructor(public readonly status: number) {
@@ -48,6 +49,22 @@ export const api = {
   getPassages: (id: string, signal?: AbortSignal) => getJson<Passage[]>(`${documentPath(id)}/passages`, signal),
 
   documentContentUrl: (id: string) => `/api${documentPath(id)}/content`,
+
+  /** Resolves when the answer ends or `signal` aborts. Rejects if the stream breaks off early. */
+  async chat(messages: ChatTurn[], onEvent: (event: ChatEvent) => void, signal: AbortSignal): Promise<void> {
+    const response = await request('/chat', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ messages }),
+      signal,
+    })
+    for await (const { event, data } of readServerEvents(response.body!, signal)) {
+      if (event !== 'delta' && event !== 'citation' && event !== 'done' && event !== 'error') continue
+      onEvent({ ...JSON.parse(data), type: event })
+      if (event === 'done' || event === 'error') return
+    }
+    if (!signal.aborted) throw new ApiError(0)
+  },
 
   search: (query: string, signal?: AbortSignal) =>
     getJson<SearchHit[]>(`/search?q=${encodeURIComponent(query)}`, signal),

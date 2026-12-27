@@ -11,6 +11,7 @@ export function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<ChatPage />} />
+        <Route path="chat/:id" element={<ChatPage />} />
         <Route path="documents" element={<DocumentsPage />} />
         <Route path="documents/:id" element={<DocumentPage />} />
         <Route path="search" element={<ComingSoonPage />} />

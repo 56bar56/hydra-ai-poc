@@ -1,4 +1,5 @@
 import {
+  type ChatTurn,
   documentTypeOf,
   MAX_FILE_BYTES,
   type KnowledgeDocument,
@@ -8,6 +9,7 @@ import {
   type TokenUsage,
   type UploadResult,
 } from '../src/api/types.ts'
+import { answerQuestion, streamEvents } from './chat.ts'
 import { seedDocuments, seedPassages } from './seed.ts'
 
 const PROCESSING_MS = 4000
@@ -23,7 +25,7 @@ interface Entry {
 const empty = (status: number) => new Response(null, { status })
 
 /** An in-memory backend. A file with "fail" in its name fails processing the first time. */
-export function createMockApi(now: () => number = Date.now) {
+export function createMockApi(now: () => number = Date.now, chatDelayMs = 40) {
   const entries = new Map<string, Entry>(
     seedDocuments.map((document) => [
       document.id,
@@ -32,6 +34,7 @@ export function createMockApi(now: () => number = Date.now) {
   )
   const failOnce = new Set<string>()
   let nextId = entries.size + 1
+  let usedTokens = 742_000
 
   function settleProcessing() {
     for (const [id, entry] of entries) {
@@ -84,6 +87,14 @@ export function createMockApi(now: () => number = Date.now) {
         return matches ? [{ ...passage, documentName: document.name, score: matches / words.length }] : []
       })
       .sort((a, b) => b.score - a.score)
+  }
+
+  async function chat(request: Request): Promise<Response> {
+    const { messages } = (await request.json()) as { messages: ChatTurn[] }
+    const events = answerQuestion(messages.at(-1)?.content ?? '', search)
+    return streamEvents(events, chatDelayMs, (event) => {
+      if (event.type === 'done') usedTokens += event.inputTokens + event.outputTokens
+    })
   }
 
   async function passages({ document, content }: Entry): Promise<Passage[]> {
@@ -141,10 +152,11 @@ export function createMockApi(now: () => number = Date.now) {
       return empty(405)
     }
 
+    if (resource === 'chat' && request.method === 'POST' && !id) return chat(request)
     if (request.method !== 'GET' || id) return empty(404)
     if (resource === 'search') return Response.json(search(url.searchParams.get('q') ?? ''))
     if (resource === 'usage') {
-      return Response.json({ usedTokens: 742_000, limitTokens: 1_000_000 } satisfies TokenUsage)
+      return Response.json({ usedTokens, limitTokens: 1_000_000 } satisfies TokenUsage)
     }
     if (resource === 'storage') {
       const usedBytes = [...entries.values()].reduce((sum, entry) => sum + entry.document.sizeBytes, 0)

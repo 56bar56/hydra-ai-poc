@@ -33,8 +33,8 @@ export interface UploadResult {
 }
 
 export interface SourceLocation {
-  kind: 'page' | 'slide' | 'sheet' | 'section'
-  /** Page or slide number, sheet name, or heading. */
+  kind: 'page' | 'slide' | 'sheet' | 'section' | 'lines'
+  /** Page or slide number, sheet name, heading, or line numbers such as "1-20". */
   value: string
 }
 
@@ -50,6 +50,33 @@ export interface SearchHit extends Passage {
   /** 0 to 1, higher is more relevant. */
   score: number
 }
+
+/** One earlier or current message, as sent to the model. */
+export interface ChatTurn {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+export interface Citation {
+  /** Matches a marker such as [1] in the answer. */
+  number: number
+  documentId: string
+  documentName: string
+  location: SourceLocation
+  /** The text around the quote, as returned by search. */
+  passage: string
+  /** The exact words from the passage that support the claim. */
+  quote: string
+}
+
+export type ChatErrorCode = 'model_unavailable' | 'internal'
+
+/** The `type` is the event name in the stream. The rest is its JSON data. */
+export type ChatEvent =
+  | { type: 'delta'; text: string }
+  | ({ type: 'citation' } & Citation)
+  | { type: 'done'; found: boolean; inputTokens: number; outputTokens: number }
+  | { type: 'error'; code: ChatErrorCode }
 
 export interface TokenUsage {
   usedTokens: number

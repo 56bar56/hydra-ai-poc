@@ -1,5 +1,6 @@
 import { FileText, MessageSquare, PanelLeft, Plus, Search, Settings2 } from 'lucide-react'
-import { Link, NavLink } from 'react-router-dom'
+import { Link, NavLink, useLocation } from 'react-router-dom'
+import { useChats } from '../chats'
 import { useDocuments } from '../documents'
 import { usePreferences } from '../preferences'
 import { Logo } from './Logo'
@@ -13,6 +14,8 @@ interface Props {
 export function Sidebar({ onClose, onNavigate }: Props) {
   const { t } = usePreferences()
   const { documents } = useDocuments()
+  const { chats } = useChats()
+  const inChat = /^\/(chat\/|$)/.test(useLocation().pathname)
 
   return (
     <aside className="sidebar">
@@ -32,10 +35,10 @@ export function Sidebar({ onClose, onNavigate }: Props) {
       </Link>
 
       <nav className="nav" aria-label={t('mainNavigation')}>
-        <NavLink to="/" end onClick={onNavigate}>
+        <Link to="/" className={inChat ? 'active' : undefined} onClick={onNavigate}>
           <MessageSquare size={17} />
           {t('chat')}
-        </NavLink>
+        </Link>
         <NavLink to="/documents" onClick={onNavigate}>
           <FileText size={17} />
           {t('documents')}
@@ -49,7 +52,17 @@ export function Sidebar({ onClose, onNavigate }: Props) {
 
       <div className="recent">
         <h2>{t('recent')}</h2>
-        <p>{t('noChats')}</p>
+        {chats.length === 0 ? (
+          <p>{t('noChats')}</p>
+        ) : (
+          <nav className="nav" aria-label={t('recent')}>
+            {chats.map(({ id, title }) => (
+              <NavLink key={id} to={`/chat/${id}`} onClick={onNavigate} title={title}>
+                <span className="chat-title" dir="auto">{title}</span>
+              </NavLink>
+            ))}
+          </nav>
+        )}
       </div>
 
       <div className="sidebar-bottom">

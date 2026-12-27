@@ -16,13 +16,13 @@ This is a POC for a local demo.
 
 | Part | Status |
 |---|---|
-| UI: layout, Hebrew/English, themes, Documents screen | Working, against the mock API or the real MCP server |
-| UI: Chat and Search screens | Placeholders |
-| API for files, search and storage | Implemented in the mock and the MCP server |
+| UI: layout, Hebrew/English, themes, Documents and Chat screens | Working, against a mock API |
+| UI: Search screen | Placeholder |
+| API for files, search, usage and storage | Proposed and implemented in the mock; needs team review |
+| Chat API | Proposed and implemented in the mock; needs team review |
+| Agent loop, MCP server, DB, Docker Compose | Not started |
 | API for token usage | Mock only; belongs to the agent loop |
-| Chat API | Draft only |
 | MCP server | Working; files are kept in memory until the DB is ready |
-| Agent loop, DB, Docker Compose | Not started |
 
 Owners are listed in the [README](README.md#parts). Add your name when you take a part.
 
@@ -81,7 +81,7 @@ The exact requests and responses are in [barbot/README.md](barbot/README.md), an
 ### Agent loop
 
 - Read the model address, model name, instructions and allowed tools from the config file.
-- Implement the draft chat API, including the "not found" result.
+- Implement the chat API, including the "not found" result.
 - Build citations ourselves. We can't rely on one provider's citation feature, because any model may be used.
 - Count tokens and provide the totals for `GET /api/usage`.
 
@@ -93,7 +93,7 @@ The exact requests and responses are in [barbot/README.md](barbot/README.md), an
 
 ### UI
 
-Next: the Chat screen (streamed answers, clickable citations, source panel), then Search.
+Next: the Search screen. Chats are kept in memory and disappear when the page reloads.
 
 ## Working on the UI
 
@@ -112,6 +112,7 @@ The folder is called `barbot`, the UI's earlier name.
 | `src/api/types.ts` | The data formats shared with the backend |
 | `src/api/client.ts` | Every request the UI makes |
 | `src/documents.tsx` | The document list and running uploads |
+| `src/chats.tsx` | The chats and running answers |
 | `src/pages/` | One file per screen |
 | `src/components/` | Shared pieces of the interface |
 | `src/translations.ts` | All interface text; a missing translation fails the type check |
@@ -128,8 +129,8 @@ The folder is called `barbot`, the UI's earlier name.
 
 - Uploads are kept in memory and disappear on restart.
 - Only `.md` uploads show their real text.
-- Search covers only the sample files.
-- Token usage is a fixed number, and the storage total is made up.
+- Search and chat cover only the sample files, and answers are canned.
+- Token usage and the storage total are made up.
 
 ## Risks to test early
 

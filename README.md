@@ -24,7 +24,7 @@ Only the MCP server talks to the DB.
 
 | Part | Folder | Owner | Status |
 |---|---|---|---|
-| UI | [barbot/](barbot/) | Fadi | Documents screen works; Chat and Search are placeholders |
+| UI | [barbot/](barbot/) | Fadi | Documents and Chat screens work against a mock API; Search is a placeholder |
 | Agent loop: reads the config, calls the model, uses the MCP tools | To be decided | To be decided | Not started |
 | MCP server: upload, indexing, search, reading | [MCP-server/](MCP-server/) | Bar | Works with the UI; files are kept in memory until the DB is ready |
 | DB: schema and preloaded knowledge | `db/` (proposed) | To be decided | Not started |

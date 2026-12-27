@@ -1,8 +1,9 @@
 import { ArrowLeft, Download } from 'lucide-react'
-import { useCallback } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useCallback, useEffect, useRef } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
+import { LocationLabel } from '../components/LocationLabel'
 import { StatusPill } from '../components/StatusPill'
 import { TypeBadge } from '../components/TypeBadge'
 import { useDocuments } from '../documents'
@@ -52,6 +53,12 @@ function DocumentText({ id }: { id: string }) {
   const { t } = usePreferences()
   const load = useCallback((signal: AbortSignal) => api.getPassages(id, signal), [id])
   const { data: passages, failed, reload } = useApi(load, loadOnce)
+  const [searchParams] = useSearchParams()
+  const target = searchParams.get('location')
+  const targetIndex = passages?.findIndex(({ location }) => `${location.kind}:${location.value}` === target)
+  const targetElement = useRef<HTMLElement>(null)
+
+  useEffect(() => targetElement.current?.scrollIntoView?.({ block: 'center' }), [targetIndex])
 
   if (failed) {
     return (
@@ -67,9 +74,13 @@ function DocumentText({ id }: { id: string }) {
     <>
       <p className="document-note">{t('extractedText')}</p>
       {passages.map(({ location, text }, index) => (
-        <section key={index} className="passage">
+        <section
+          key={index}
+          ref={index === targetIndex ? targetElement : undefined}
+          className={index === targetIndex ? 'passage passage-target' : 'passage'}
+        >
           <h3>
-            {t(`location_${location.kind}`)} <bdi>{location.value}</bdi>
+            <LocationLabel location={location} />
           </h3>
           <p dir="auto">{text}</p>
         </section>

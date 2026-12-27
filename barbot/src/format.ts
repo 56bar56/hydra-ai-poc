@@ -9,6 +9,13 @@ export function formatBytes(bytes: number): string {
   return `${value.toFixed(value < 10 && unit > 0 ? 1 : 0)} ${units[unit]}`
 }
 
+/** Hebrew text often starts with an English name, so this looks at all the letters, not only the first. */
+export function textDirection(text: string): 'rtl' | 'ltr' {
+  const hebrew = text.match(/[\u05D0-\u05EA]/g)?.length ?? 0
+  const latin = text.match(/[a-z]/gi)?.length ?? 0
+  return hebrew > 0 && hebrew >= latin / 2 ? 'rtl' : 'ltr'
+}
+
 export function formatTokens(tokens: number): string {
   return new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(tokens)
 }

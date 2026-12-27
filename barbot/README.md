@@ -43,9 +43,9 @@ Types are in [src/api/types.ts](src/api/types.ts). The [MCP server](../MCP-serve
 
 The UI sends each file in its own upload request, at most three at a time.
 
-### Chat (draft)
+### Chat
 
-Not implemented in the UI or the mock yet. `POST /api/chat` takes the whole conversation, so the server does not need to store it:
+`POST /api/chat` takes the whole conversation, so the server does not need to store it:
 
 ```json
 { "messages": [{ "role": "user", "content": "..." }] }
@@ -56,8 +56,10 @@ Not implemented in the UI or the mock yet. `POST /api/chat` takes the whole conv
 | Event | Data | Meaning |
 |---|---|---|
 | `delta` | `{ "text": "..." }` | The next piece of the answer. Citations appear in the text as `[1]`, `[2]` |
-| `citation` | `{ "number": 1, "documentId": "...", "documentName": "...", "location": { "kind": "page", "value": "7" }, "quote": "..." }` | The source behind a number. `quote` is copied exactly from the document |
+| `citation` | `{ "number": 1, "documentId": "...", "documentName": "...", "location": { "kind": "page", "value": "7" }, "passage": "...", "quote": "..." }` | The source behind a number. `passage` is the text search returned, and `quote` is the exact words in it that support the claim. The UI highlights the quote inside the passage |
 | `done` | `{ "found": true, "inputTokens": 0, "outputTokens": 0 }` | The answer is complete. `found` is false when the documents have no answer |
-| `error` | `{ "code": "model_unavailable" }` | The answer failed. No more events follow |
+| `error` | `{ "code": "model_unavailable" }` or `{ "code": "internal" }` | The answer failed. No more events follow |
 
-In the mock, files take 4 seconds to process. A file with `fail` in its name fails once, then succeeds on retry.
+When the user stops an answer, the UI closes the connection, and the server should stop the model. A stream that ends without `done` or `error` is shown as a failure. Answers are Markdown, but images and links are not shown, because the model may copy them from an untrusted document.
+
+In the mock, files take 4 seconds to process. A file with `fail` in its name fails once, then succeeds on retry. Chat answers are canned and use only the sample files. A question with the word `fail` breaks midway.
