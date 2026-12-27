@@ -16,20 +16,13 @@ pnpm install
 pnpm build
 ```
 
-Set a secret token of at least 16 characters, then start the server.
+Set a secret token of at least 16 characters: copy `.env.example` to `.env` and write it there. Then start the server:
 
-PowerShell:
-
-```powershell
-$env:LIBRARY_API_TOKEN = "choose-a-long-secret"
+```sh
 pnpm start
 ```
 
-Bash:
-
-```sh
-LIBRARY_API_TOKEN=choose-a-long-secret pnpm start
-```
+The environment variable `LIBRARY_API_TOKEN` also works, and is used instead of the file when both are set.
 
 The API documentation is at http://127.0.0.1:3717/docs. To use it with the UI, see [Connect the UI](docs/harness-guide.md#connect-the-ui-barbot).
 

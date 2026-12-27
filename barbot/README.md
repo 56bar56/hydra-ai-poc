@@ -2,32 +2,25 @@
 
 React UI for the knowledge base, in Hebrew and English.
 
-```
-npm install
-npm run dev        # starts the UI with a built-in mock API
-npm test
-npm run build
-```
+The UI always uses the real [MCP server](../MCP-server/README.md), so start that first. Chat and token usage also need the [agent](../agent/README.md). Then:
 
-### Use the real MCP server
-
-1. Start the MCP server with a token (see the [MCP server README](../MCP-server/README.md)).
-2. Copy `.env.example` to `.env.local` and set:
+1. Copy `.env.example` to `.env.local` and set `BARBOT_API_TOKEN` to the same value as the server's `LIBRARY_API_TOKEN`.
+2. Run:
 
    ```
-   BARBOT_API_URL=http://127.0.0.1:3717
-   BARBOT_API_TOKEN=<the same value as LIBRARY_API_TOKEN>
+   npm install
+   npm run dev
    ```
 
-3. Restart `npm run dev`. The mock is now off.
+`npm test` and `npm run build` don't need the server.
 
-The dev server adds the token to each request, so it never reaches the browser. Chat fails and token usage shows as unavailable in this mode, because `/api/chat` and `/api/usage` belong to the agent loop, which does not exist yet.
+The dev server adds the token to each request, so it never reaches the browser. It sends `/api/chat` and `/api/usage` to the agent, and everything else to the MCP server.
 
 Fonts and icons are bundled, so the running app needs no internet access.
 
 ## API the UI expects
 
-Types are in [src/api/types.ts](src/api/types.ts). The [MCP server](../MCP-server/docs/api.md#calls-for-the-ui) implements all of it except `/api/usage` and `/api/chat`.
+Types are in [src/api/types.ts](src/api/types.ts). The [MCP server](../MCP-server/docs/api.md#calls-for-the-ui) implements all of it except `/api/usage` and `/api/chat`, which are in the [agent](../agent/README.md).
 
 | Request | Response |
 |---|---|
@@ -62,4 +55,4 @@ The UI sends each file in its own upload request, at most three at a time.
 
 When the user stops an answer, the UI closes the connection, and the server should stop the model. A stream that ends without `done` or `error` is shown as a failure. Answers are Markdown, but images and links are not shown, because the model may copy them from an untrusted document.
 
-In the mock, files take 4 seconds to process. A file with `fail` in its name fails once, then succeeds on retry. Chat answers are canned and use only the sample files. A question with the word `fail` breaks midway.
+The folder `mock/` holds an in-memory backend with sample data. **Only the automated tests use it.** Files there take 4 seconds to process. A file with `fail` in its name fails once, then succeeds on retry. A chat question with the word `fail` breaks midway.

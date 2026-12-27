@@ -1,0 +1,11 @@
+{
+  "port": 3718,
+  "mcpUrl": "http://127.0.0.1:3717/mcp",
+  "model": {
+    "baseUrl": "http://127.0.0.1:11434/v1",
+    "name": "knowledge-ai",
+    "options": { "temperature": 0, "max_tokens": 3000 }
+  },
+  "allowedTools": ["search_files", "list_files"],
+  "tokenLimit": null
+}

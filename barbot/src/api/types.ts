@@ -1,4 +1,4 @@
-// The contract between the UI and the backend. The mock API implements the same types.
+// The contract between the UI and the backend. The MCP server and the test backend in mock/ implement it.
 
 export const DOCUMENT_TYPES = ['pdf', 'docx', 'pptx', 'xlsx', 'md'] as const
 export type DocumentType = (typeof DOCUMENT_TYPES)[number]

@@ -16,13 +16,14 @@ This is a POC for a local demo.
 
 | Part | Status |
 |---|---|
-| UI: layout, Hebrew/English, themes, Documents screen | Working, against the mock API or the real MCP server |
-| UI: Chat screen | Working, against the mock API only, until the agent loop exists |
+| UI: layout, Hebrew/English, themes, Documents screen | Working with the MCP server |
+| UI: Chat screen | Working with the agent loop |
 | UI: Search screen | Placeholder |
 | MCP server | Working; files are kept in memory until the DB is ready |
-| API for files, search and storage | Implemented in the mock and the MCP server |
-| API for chat and token usage | Implemented in the mock only; needs team review; belongs to the agent loop |
-| Agent loop, DB, Docker Compose | Not started |
+| API for files, search and storage | Implemented in the MCP server |
+| API for chat and token usage | Implemented in the agent loop; needs team review |
+| Agent loop | First version works with a local model |
+| DB, Docker Compose | Not started |
 
 Owners are listed in the [README](README.md#parts). Add your name when you take a part.
 
@@ -88,7 +89,7 @@ The exact requests and responses are in [barbot/README.md](barbot/README.md), an
 ### Docker Compose
 
 - Start the UI, agent loop, MCP server, DB and model with one command.
-- Serve the built UI and `/api` from the same address. The mock API exists only in development, not in the build.
+- Serve the built UI and `/api` from the same address. The proxy to `/api` in `barbot/vite.config.ts` exists only in development, not in the build.
 - Work offline once the images and models have been copied over.
 
 ### UI
@@ -101,7 +102,7 @@ Setup steps are in the [README](README.md#run-the-ui). Run these in `barbot/`:
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Starts the UI with the mock API, or with the real MCP server if `.env.local` is set |
+| `npm run dev` | Starts the UI. The MCP server must be running, and the agent for chat |
 | `npm test` | Runs the tests |
 | `npm run build` | Checks types and builds |
 
@@ -117,20 +118,9 @@ The folder is called `barbot`, the UI's earlier name.
 | `src/components/` | Shared pieces of the interface |
 | `src/translations.ts` | All interface text; a missing translation fails the type check |
 | `src/styles.css` | Colours and layout; use `inline-start` and `inline-end`, not left and right, so both languages work |
-| `mock/` | The mock API and its sample data |
+| `mock/` | A backend with sample data, used only by the tests |
 
-### Connect a real backend
-
-1. Copy `barbot/.env.example` to `barbot/.env.local`.
-2. Set `BARBOT_API_URL=http://127.0.0.1:3717`, and `BARBOT_API_TOKEN` to the same value as the MCP server's `LIBRARY_API_TOKEN`.
-3. Restart `npm run dev`. The mock is now off, and every `/api` request goes to that address. Chat and token usage don't work in this mode until the agent loop exists.
-
-### What the mock doesn't do
-
-- Uploads are kept in memory and disappear on restart.
-- Only `.md` uploads show their real text.
-- Search and chat cover only the sample files, and answers are canned.
-- Token usage and the storage total are made up.
+The UI has no fake data. Chat and token usage need the [agent](agent/README.md).
 
 ## Risks to test early
 
@@ -155,6 +145,6 @@ The full spec (in Hebrew) and the design files aren't in this repo; ask Fadi for
 ## How we work
 
 - Branch from `main`, with one branch per feature, and open a pull request to merge.
-- If you change the API, update `types.ts`, the mock and `barbot/README.md` in the same pull request, and tell the team.
+- If you change the API, update `types.ts`, the test backend in `mock/` and `barbot/README.md` in the same pull request, and tell the team.
 - When a decision is made, move it to "Decided" here.
 - Never commit API keys or sensitive documents.

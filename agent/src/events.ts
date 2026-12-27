@@ -1,0 +1,21 @@
+// The formats of the chat API. They are defined in barbot/src/api/types.ts, and
+// test/agent.test.ts checks that both stay the same.
+
+export interface ChatTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+/** A piece of a file that an answer can cite. */
+export interface Source {
+  documentId: string;
+  documentName: string;
+  location: { kind: 'page' | 'slide' | 'sheet' | 'section'; value: string };
+  passage: string;
+}
+
+export type ChatEvent =
+  | { type: 'delta'; text: string }
+  | ({ type: 'citation'; number: number; quote: string } & Source)
+  | { type: 'done'; found: boolean; inputTokens: number; outputTokens: number }
+  | { type: 'error'; code: 'model_unavailable' | 'internal' };

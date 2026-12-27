@@ -1,0 +1,3 @@
+# Ollama's default context is too small for the text of several sources, and it cuts text without a warning.
+FROM qwen3:4b-instruct
+PARAMETER num_ctx 8192

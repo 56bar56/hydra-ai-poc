@@ -17,15 +17,9 @@ The library does not write answers. The harness's model does that, using what th
 
 ## Connect the UI (`barbot/`)
 
-1. Start the MCP server with a token (see the [MCP server README](../README.md)).
-2. In `barbot/`, copy `.env.example` to `.env.local` and set:
-
-   ```
-   BARBOT_API_URL=http://127.0.0.1:3717
-   BARBOT_API_TOKEN=<the same value as LIBRARY_API_TOKEN>
-   ```
-
-3. Restart `npm run dev`. The mock is now off.
+1. Start the MCP server (see the [MCP server README](../README.md)).
+2. In `barbot/`, copy `.env.example` to `.env.local` and set `BARBOT_API_TOKEN` to the same value as `LIBRARY_API_TOKEN`.
+3. In `barbot/`, run `npm install` and `npm run dev`.
 
 The dev server adds the token to each call, so it never reaches the browser. The UI's calls are in [api.md](api.md#calls-for-the-ui).
 

@@ -21,8 +21,8 @@ Only the MCP server talks to the DB.
 
 | Part | Folder | Owner | Status |
 |---|---|---|---|
-| UI | [barbot/](barbot/) | Fadi | Documents works with the mock API or the real MCP server; Chat works with the mock API only; Search is a placeholder |
-| Agent loop: reads the config, calls the model, uses the MCP tools | To be decided | To be decided | Not started |
+| UI | [barbot/](barbot/) | Fadi | Documents and Chat screens work; Search is a placeholder |
+| Agent loop: reads the config, calls the model, uses the MCP tools | [agent/](agent/) | Bar | First version works with a local model |
 | MCP server: upload, indexing, search, reading | [MCP-server/](MCP-server/) | Bar | Works with the UI; files are kept in memory until the DB is ready |
 | DB: schema and preloaded knowledge | `db/` (proposed) | To be decided | Not started |
 | Docker Compose: runs everything with one command | `docker-compose.yml` (proposed) | To be decided | Not started |
@@ -31,17 +31,21 @@ Only the MCP server talks to the DB.
 
 Needs Node 22.12 or newer (or 20.19+).
 
-```
-cd barbot
-npm install
-npm run dev
-```
+1. Start the [MCP server](MCP-server/README.md#start), and the [agent](agent/README.md#start) for chat. The UI shows only real data.
+2. Copy `barbot/.env.example` to `barbot/.env.local`, and set `BARBOT_API_TOKEN` to the server's `LIBRARY_API_TOKEN`.
+3. Run:
 
-It starts with a mock API, so no other part is needed. To use the real MCP server, see [barbot/README.md](barbot/README.md#use-the-real-mcp-server). In PowerShell, use `npm.cmd` if `npm` is blocked.
+   ```
+   cd barbot
+   npm install
+   npm run dev
+   ```
+
+In PowerShell, use `npm.cmd` if `npm` is blocked.
 
 ## API between the UI and the backend
 
-See [barbot/README.md](barbot/README.md) and [barbot/src/api/types.ts](barbot/src/api/types.ts). The MCP server implements the calls for files, search and storage. Chat and token usage belong to the agent loop.
+See [barbot/README.md](barbot/README.md) and [barbot/src/api/types.ts](barbot/src/api/types.ts). The MCP server implements the calls for files, search and storage. The [agent](agent/README.md) implements chat and token usage.
 
 ## Working together
 

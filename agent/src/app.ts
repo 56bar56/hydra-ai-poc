@@ -1,0 +1,77 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
+import express, { type Express, type NextFunction, type Request, type Response } from 'express';
+import { z } from 'zod';
+import { toErrorCode, type Agent } from './agent.ts';
+import type { ChatEvent } from './events.ts';
+
+const chatSchema = z.object({
+  messages: z
+    .array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().min(1).max(100_000) }))
+    .min(1)
+    .refine((messages) => messages.every(({ role }, i) => role === (i % 2 ? 'assistant' : 'user')), {
+      message: 'must take turns, starting with user',
+    })
+    .refine((messages) => messages.at(-1)?.role === 'user', { message: 'must end with a question' }),
+});
+
+/** The chat API of the UI. Its contract is in barbot/README.md. */
+export function createApp(agent: Agent, token: string, tokenLimit: number | null): Express {
+  const app = express();
+  app.disable('x-powered-by');
+
+  app.use((request, response, next) => {
+    if (isSame(request.headers.authorization ?? '', `Bearer ${token}`)) return next();
+    sendError(response, 401, 'UNAUTHORIZED', 'Send the header "Authorization: Bearer <token>".');
+  });
+
+  app.get('/api/usage', (_request, response) => {
+    response.json({ usedTokens: agent.usedTokens, limitTokens: tokenLimit });
+  });
+
+  app.post('/api/chat', express.json({ limit: '2mb' }), async (request, response) => {
+    const input = chatSchema.safeParse(request.body);
+    if (!input.success) return sendError(response, 400, 'INVALID_INPUT', z.prettifyError(input.error));
+
+    // The UI closes the connection when the user stops the answer.
+    const stop = new AbortController();
+    response.on('close', () => stop.abort());
+    response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
+    response.flushHeaders();
+    const send = ({ type, ...data }: ChatEvent) =>
+      response.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
+    try {
+      for await (const event of agent.answer(input.data.messages, stop.signal)) send(event);
+    } catch (error) {
+      if (stop.signal.aborted) return;
+      console.error('Answering failed:', error);
+      send({ type: 'error', code: toErrorCode(error) });
+    }
+    response.end();
+  });
+
+  app.use((_request, response) => sendError(response, 404, 'ROUTE_NOT_FOUND', 'There is no such route.'));
+  // Express knows that this handles errors because it has four parameters.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  app.use((error: { status?: number }, _request: Request, response: Response, _next: NextFunction) => {
+    if (error.status && error.status < 500) {
+      return sendError(
+        response,
+        error.status,
+        'INVALID_INPUT',
+        'The body is not valid JSON or is too large.',
+      );
+    }
+    console.error('A request failed:', error);
+    sendError(response, 500, 'INTERNAL_ERROR', 'Something went wrong.');
+  });
+  return app;
+}
+
+function sendError(response: Response, status: number, code: string, message: string): void {
+  response.status(status).json({ error: { code, message } });
+}
+
+function isSame(a: string, b: string): boolean {
+  const hash = (text: string) => createHash('sha256').update(text).digest();
+  return timingSafeEqual(hash(a), hash(b));
+}
