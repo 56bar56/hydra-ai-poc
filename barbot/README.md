@@ -29,6 +29,22 @@ Types are in [src/api/types.ts](src/api/types.ts). This is a proposal to agree o
 | `GET /api/storage` | `StorageInfo` |
 
 The UI sends each file in its own upload request, at most three at a time.
-The chat endpoint is not defined yet.
+
+### Chat (draft)
+
+Not implemented in the UI or the mock yet. `POST /api/chat` takes the whole conversation, so the server does not need to store it:
+
+```json
+{ "messages": [{ "role": "user", "content": "..." }] }
+```
+
+`role` is `user` or `assistant`. The response is a `text/event-stream`. Each event has a JSON `data` field:
+
+| Event | Data | Meaning |
+|---|---|---|
+| `delta` | `{ "text": "..." }` | The next piece of the answer. Citations appear in the text as `[1]`, `[2]` |
+| `citation` | `{ "number": 1, "documentId": "...", "documentName": "...", "location": { "kind": "page", "value": "7" }, "quote": "..." }` | The source behind a number. `quote` is copied exactly from the document |
+| `done` | `{ "found": true, "inputTokens": 0, "outputTokens": 0 }` | The answer is complete. `found` is false when the documents have no answer |
+| `error` | `{ "code": "model_unavailable" }` | The answer failed. No more events follow |
 
 In the mock, files take 4 seconds to process. A file with `fail` in its name fails once, then succeeds on retry.
