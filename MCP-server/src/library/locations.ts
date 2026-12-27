@@ -1,0 +1,36 @@
+import type { Location, Section } from './types.ts';
+
+/** Where a piece of a section is. Only text files need to look inside the section. */
+export function locatePart(section: Section, start: number, end: number): Location {
+  if (section.location.kind !== 'lines') return section.location;
+  const from = section.location.from + countNewlines(section.text, 0, start);
+  // A line break at the very end still belongs to the line before it.
+  const to = from + countNewlines(section.text, start, Math.max(start, end - 1));
+  return { kind: 'lines', from, to };
+}
+
+function countNewlines(text: string, start: number, end: number): number {
+  let count = 0;
+  for (let i = text.indexOf('\n', start); i !== -1 && i < end; i = text.indexOf('\n', i + 1)) count++;
+  return count;
+}
+
+/** True when two neighbouring sections may share a chunk. */
+export function canMerge(a: Location, b: Location): boolean {
+  if (a.kind === 'lines' && b.kind === 'lines') return true;
+  if (a.kind === 'page' && b.kind === 'page') return a.page === b.page;
+  if (a.kind === 'slide' && b.kind === 'slide') return a.slide === b.slide;
+  if (a.kind === 'sheet' && b.kind === 'sheet') return a.sheet === b.sheet;
+  if (a.kind === 'section' && b.kind === 'section') {
+    return JSON.stringify(a.headings) === JSON.stringify(b.headings);
+  }
+  return false;
+}
+
+/** The range from one location to a later one that {@link canMerge} accepts. */
+export function mergeLocations(a: Location, b: Location): Location {
+  if (a.kind === 'lines' && b.kind === 'lines') return { ...a, to: b.to };
+  if (a.kind === 'sheet' && b.kind === 'sheet') return { ...a, toRow: b.toRow };
+  if (a.kind === 'section' && b.kind === 'section') return { ...a, toParagraph: b.toParagraph };
+  return a;
+}

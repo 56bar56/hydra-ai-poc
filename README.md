@@ -1,5 +1,8 @@
 # hydra-ai-poc
 
+
+- [MCP-server](MCP-server/README.md): the file library for our AI bot, over MCP and an HTTP API
+
 Hydra POC by Aron, Fadi, Bar and Ethan.
 
 Knowledge AI answers questions in Hebrew and English from uploaded files (`.docx`, `.xlsx`, `.pdf`, `.md`, `.pptx`) and links each answer to its source. It must run on a closed network, with no internet access at runtime.

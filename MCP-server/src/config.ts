@@ -1,0 +1,59 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { z } from 'zod';
+import { DEFAULT_CODE_EXTENSIONS } from './library/file-types.ts';
+import { STORE_NAMES } from './stores/index.ts';
+
+const LOCAL_HOSTS = ['127.0.0.1', 'localhost', '[::1]'];
+
+const configSchema = z.strictObject({
+  allowedFolders: z.array(z.string().min(1)).default([]),
+  maxFileSizeMb: z.number().positive().max(500).default(50),
+  codeExtensions: z.array(z.string().regex(/^\.[a-z0-9]+$/)).default(DEFAULT_CODE_EXTENSIONS),
+  port: z.int().min(0).max(65_535).default(3717),
+  allowedOrigins: z.array(z.url().transform((url) => new URL(url).origin)).default([]),
+  ollamaUrl: z
+    .url()
+    .refine((url) => URL.canParse(url) && LOCAL_HOSTS.includes(new URL(url).hostname), {
+      message: 'must be on this computer (127.0.0.1 or localhost), because file text is sent to it',
+    })
+    .default('http://127.0.0.1:11434'),
+  embeddingModel: z.string().min(1).default('bge-m3'),
+  store: z.enum(STORE_NAMES).default('memory'),
+});
+
+export type Config = z.output<typeof configSchema>;
+
+/** A problem in the setup that the person starting the server must fix. */
+export class ConfigError extends Error {}
+
+export function parseConfig(value: unknown): Config {
+  const result = configSchema.safeParse(value);
+  if (result.success) return result.data;
+  throw new ConfigError(`The config is not valid:\n${z.prettifyError(result.error)}`);
+}
+
+/** Reads the file named in LIBRARY_CONFIG, or library.config.json in the current folder. */
+export function loadConfig(): Config {
+  const chosen = process.env.LIBRARY_CONFIG;
+  const path = resolve(chosen ?? 'library.config.json');
+  if (!existsSync(path)) {
+    if (chosen) throw new ConfigError(`LIBRARY_CONFIG points to a file that does not exist: ${path}`);
+    return parseConfig({});
+  }
+  let value: unknown;
+  try {
+    value = JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''));
+  } catch (error) {
+    throw new ConfigError(`${path} is not valid JSON: ${(error as Error).message}`);
+  }
+  return parseConfig(value);
+}
+
+export function loadToken(): string {
+  const token = process.env.LIBRARY_API_TOKEN?.trim() ?? '';
+  if (token.length >= 16) return token;
+  throw new ConfigError(
+    'Set the environment variable LIBRARY_API_TOKEN to a secret of at least 16 characters, then start the server again.',
+  );
+}

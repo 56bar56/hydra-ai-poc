@@ -1,0 +1,179 @@
+/** A letter as drawn on the page. */
+export interface Glyph {
+  char: string;
+  left: number;
+  right: number;
+}
+
+const RTL = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC]/;
+const LTR = /(?![\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC])\p{L}/u;
+const DIGIT = /\p{Nd}/u;
+const MARK = /\p{M}/u;
+const MIRROR: Record<string, string> = {
+  '(': ')',
+  ')': '(',
+  '[': ']',
+  ']': '[',
+  '{': '}',
+  '}': '{',
+  '<': '>',
+  '>': '<',
+  '«': '»',
+  '»': '«',
+};
+
+/**
+ * Turns the letters of one printed line into text in reading order.
+ *
+ * PDF libraries often return Hebrew lines that mix in numbers or English in the wrong order. The place
+ * of each letter on the page is reliable, so the order is rebuilt from that.
+ */
+export function lineToText(glyphs: Glyph[], fontSize: number, pageIsRtl: boolean): string {
+  const clusters = addSpaces(groupMarks(glyphs), fontSize);
+  const text = clusters.map((cluster) => cluster.char).join('');
+  if (!RTL.test(text)) return text.trim();
+  return (lineIsRtl(text, pageIsRtl) ? readRtl(clusters) : readLtr(clusters)).trim();
+}
+
+export function countWords(text: string): { rtl: number; ltr: number } {
+  const words = text.split(/\s+/);
+  return {
+    rtl: words.filter((word) => RTL.test(word)).length,
+    ltr: words.filter((word) => !RTL.test(word) && LTR.test(word)).length,
+  };
+}
+
+function lineIsRtl(text: string, pageIsRtl: boolean): boolean {
+  const strong = [...text].filter((char) => RTL.test(char) || LTR.test(char));
+  const first = RTL.test(strong[0]!);
+  const last = RTL.test(strong.at(-1)!);
+  if (first && last) return true;
+  if (!first && !last) return false;
+  const { rtl, ltr } = countWords(text);
+  return rtl === ltr ? pageIsRtl : rtl > ltr;
+}
+
+/** Attaches vowel points to the letter they are drawn on. */
+function groupMarks(glyphs: Glyph[]): Glyph[] {
+  const bases = glyphs.filter((glyph) => !MARK.test(glyph.char)).map((glyph) => ({ ...glyph }));
+  bases.sort((a, b) => a.left + a.right - (b.left + b.right));
+  for (const mark of glyphs.filter((glyph) => MARK.test(glyph.char))) {
+    const center = (mark.left + mark.right) / 2;
+    let best: Glyph | undefined;
+    let bestDistance = Infinity;
+    for (const base of bases) {
+      if (base.char.trim() === '') continue;
+      const distance =
+        Math.max(base.left - center, center - base.right, 0) * 1000 +
+        Math.abs(center - (base.left + base.right) / 2);
+      if (distance < bestDistance) [best, bestDistance] = [base, distance];
+    }
+    if (best) {
+      best.char += mark.char;
+      if (bestDistance < 1000) best.left = Math.min(best.left, mark.left);
+    }
+  }
+  return bases;
+}
+
+/** Puts spaces where there are visible gaps. Stored spaces only lower how wide a gap must be. */
+function addSpaces(clusters: Glyph[], fontSize: number): Glyph[] {
+  const result: Glyph[] = [];
+  let sawSpace = false;
+  for (const cluster of clusters) {
+    if (cluster.char.trim() === '') {
+      sawSpace = true;
+      continue;
+    }
+    const previous = result.at(-1);
+    if (previous && cluster.left - previous.right > fontSize * (sawSpace ? 0.08 : 0.18)) {
+      result.push({ char: ' ', left: previous.right, right: cluster.left });
+    }
+    result.push(cluster);
+    sawSpace = false;
+  }
+  return result;
+}
+
+function readRtl(clusters: Glyph[]): string {
+  const parts: string[] = [];
+  for (let i = 0; i < clusters.length;) {
+    const end = ltrRunEnd(clusters, i);
+    if (end > i) {
+      parts.push(join(clusters.slice(i, end)));
+      i = end;
+    } else {
+      parts.push(clusters[i]!.char);
+      i++;
+    }
+  }
+  const mirrored = parts.map((part) => MIRROR[part] ?? part).reverse();
+  const asDrawn = [...parts].reverse();
+  // Some programs store brackets as drawn and some as typed. Keep the version whose pairs match.
+  return (unmatchedBrackets(asDrawn) < unmatchedBrackets(mirrored) ? asDrawn : mirrored).join('');
+}
+
+/** Where a run that is read left to right (English, or a number) ends, or `start` if none begins here. */
+function ltrRunEnd(clusters: Glyph[], start: number): number {
+  const kind = (index: number) => kindOf(clusters[index]?.char ?? '');
+  if (kind(start) !== 'ltr' && kind(start) !== 'digit') {
+    // A minus or currency sign directly before a number belongs to it.
+    const isSign = /^[+$€£₪#]$/.test(clusters[start]!.char);
+    if (!isSign || kind(start + 1) !== 'digit' || (start > 0 && kind(start - 1) !== 'other')) return start;
+  }
+  let end = start + 1;
+  let hasLetters = kind(start) === 'ltr';
+  for (let i = start + 1; i < clusters.length; i++) {
+    const current = kind(i);
+    if (current === 'rtl') break;
+    if (current === 'other') continue;
+    const gap = clusters.slice(end, i).map((cluster) => cluster.char);
+    const joinsNumber = gap.length === 0 || (gap.length === 1 && /^[.,:/\-–]$/.test(gap[0]!));
+    if (current === 'digit' && !hasLetters && !joinsNumber && kind(end - 1) === 'digit') break;
+    if (current === 'ltr') hasLetters = true;
+    end = i + 1;
+  }
+  if (/^[%°]$/.test(clusters[end]?.char ?? '') && kind(end - 1) === 'digit') end++;
+  return end;
+}
+
+function readLtr(clusters: Glyph[]): string {
+  const parts: string[] = [];
+  for (let i = 0; i < clusters.length;) {
+    if (kindOf(clusters[i]!.char) !== 'rtl') {
+      parts.push(clusters[i]!.char);
+      i++;
+      continue;
+    }
+    let end = i + 1;
+    for (let j = end; j < clusters.length && kindOf(clusters[j]!.char) !== 'ltr'; j++) {
+      if (kindOf(clusters[j]!.char) === 'rtl') end = j + 1;
+    }
+    parts.push(readRtl(clusters.slice(i, end)));
+    i = end;
+  }
+  return parts.join('');
+}
+
+function kindOf(char: string): 'rtl' | 'ltr' | 'digit' | 'other' {
+  if (RTL.test(char)) return 'rtl';
+  if (LTR.test(char)) return 'ltr';
+  return DIGIT.test(char) ? 'digit' : 'other';
+}
+
+function unmatchedBrackets(parts: string[]): number {
+  let open = 0;
+  let unmatched = 0;
+  for (const part of parts) {
+    if ('([{'.includes(part)) open++;
+    else if (')]}'.includes(part)) {
+      if (open > 0) open--;
+      else unmatched++;
+    }
+  }
+  return unmatched + open;
+}
+
+function join(clusters: Glyph[]): string {
+  return clusters.map((cluster) => cluster.char).join('');
+}

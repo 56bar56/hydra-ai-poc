@@ -1,0 +1,9 @@
+{
+  "allowedFolders": ["C:/Users/you/Documents/bot-files"],
+  "maxFileSizeMb": 50,
+  "port": 3717,
+  "allowedOrigins": ["http://localhost:5173"],
+  "ollamaUrl": "http://127.0.0.1:11434",
+  "embeddingModel": "bge-m3",
+  "store": "memory"
+}

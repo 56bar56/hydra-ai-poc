@@ -1,0 +1,311 @@
+import { readFileSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import * as docx from 'docx';
+import ExcelJS from 'exceljs';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import pptxgenModule from 'pptxgenjs';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { extractFile } from '../src/library/extract/index.ts';
+import { lineToText } from '../src/library/extract/visual-order.ts';
+import { startApp, tempFolder, type HitsView, type TestApp } from './helpers/app.ts';
+import { makePdf } from './helpers/pdf.ts';
+
+const fixture = (name: string) => readFileSync(join(import.meta.dirname, 'fixtures', name));
+
+// The types of this package describe its CommonJS build.
+const Presentation = pptxgenModule as unknown as typeof pptxgenModule.default;
+
+let app: TestApp;
+beforeAll(async () => {
+  app = await startApp();
+});
+afterAll(() => app.close());
+
+const search = async (query: string, fileId: string): Promise<HitsView['results']> =>
+  (await app.tool('search_files', { query, limit: 20 })).data.results.filter(
+    (hit: { file_id: string }) => hit.file_id === fileId,
+  );
+
+describe('PDF', () => {
+  it.each(['hebrew-edge.pdf', 'hebrew-word.pdf'])(
+    'reads mixed Hebrew lines in the right order from %s',
+    async (name) => {
+      const file = await app.addUpload(name, fixture(name));
+      expect(file).toMatchObject({ status: 'ready', type: 'pdf', warnings: [] });
+      const text = await app.readAll(file.id);
+      for (const line of [
+        'והנוהל החדש נכנס לתוקף בתאריך 15.03.2026 לכל עובדי החברה.',
+        'יש לפנות אל Dana Levi במייל dana@example.com עד השעה 17:30.',
+        'מספר הנוהל הוא HR-2041 (גרסה 3), והתקציב הוא 12,500 ש"ח.',
+        'כל עובד זכאי ל-18 ימי חופשה בשנה.',
+        'שנה ראשונה 12',
+        'שָׁלוֹם עוֹלָם',
+        'The Hebrew word נוהל means procedure.',
+      ]) {
+        expect(text).toContain(line);
+      }
+    },
+  );
+
+  it('gives the right page', async () => {
+    const pages = [
+      'The first page is about apples',
+      'The second page is about bananas',
+      '',
+      'Oranges at the end',
+    ];
+    const file = await app.addUpload('fruit.pdf', makePdf(pages));
+    const [best] = await search('bananas', file.id);
+    expect(best!.location).toEqual({ kind: 'page', label: 'page 2', page: 2 });
+    expect((await search('oranges', file.id))[0]!.location.label).toBe('page 4');
+    expect(file.warnings).toEqual([expect.stringMatching(/scanned: 3$/)]);
+  });
+
+  it('explains scanned, damaged and protected files', async () => {
+    const scanned = await app.addUpload('scan.pdf', makePdf(['', '']));
+    expect(scanned.error).toMatchObject({
+      code: 'NO_TEXT_FOUND',
+      message: expect.stringContaining('scanned'),
+    });
+    const damaged = await app.addUpload('bad.pdf', '%PDF-1.7\nnot really');
+    expect(damaged.error).toMatchObject({
+      code: 'EXTRACTION_FAILED',
+      message: expect.stringContaining('damaged'),
+    });
+    const locked = await app.addUpload('locked.pdf', makePdf(['secret'], { password: true }));
+    expect(locked.error).toMatchObject({
+      code: 'EXTRACTION_FAILED',
+      message: expect.stringContaining('password'),
+    });
+  });
+
+  it('keeps answering while a large file is read, and stops after the time limit', async () => {
+    const large = makePdf(
+      Array.from({ length: 3000 }, (_, i) => `Page number ${i + 1} ${'with words '.repeat(8)}`),
+    );
+    const { body } = await app.upload('large.pdf', large);
+    let slowest = 0;
+    let polls = 0;
+    for (let status = 'processing'; status === 'processing'; polls++) {
+      const start = performance.now();
+      status = (await app.api(`/api/files/${body.file.id}`)).body.status;
+      slowest = Math.max(slowest, performance.now() - start);
+    }
+    expect(polls).toBeGreaterThan(5);
+    expect(slowest).toBeLessThan(500);
+    expect((await search('3000', body.file.id))[0]!.location.label).toBe('page 3000');
+
+    const folder = await tempFolder();
+    try {
+      const path = join(folder.path, 'large.pdf');
+      await writeFile(path, large);
+      const reading = extractFile(path, 'pdf', new AbortController().signal, 1);
+      await expect(reading).rejects.toMatchObject({ code: 'EXTRACTION_FAILED', message: /too long/ });
+    } finally {
+      await folder.remove();
+    }
+  });
+
+  it('rebuilds reading order from letter positions', () => {
+    const draw = (visual: string) => [...visual].map((char, i) => ({ char, left: i * 5, right: i * 5 + 5 }));
+    const read = (visual: string) => lineToText(draw(visual), 10, true);
+    const reversed = (text: string) => [...text].reverse().join('');
+    expect(read(`2026-03-15 ${reversed('בתאריך')}`)).toBe('בתאריך 2026-03-15');
+    expect(read(`.12.5% ${reversed('עלה ב')}`)).toBe('עלה ב 12.5%.');
+    expect(read(`${reversed('שנים')} 7 ${reversed('עד')} 5 ${reversed('בין')}`)).toBe('בין 5 עד 7 שנים');
+    expect(read(`Windows 11 ${reversed('מערכת')}`)).toBe('מערכת Windows 11');
+    // Some programs store brackets as they look and some as they were typed.
+    expect(read(`(${reversed('סוף')})`)).toBe('(סוף)');
+    expect(read(`)${reversed('סוף')}(`)).toBe('(סוף)');
+    expect(read('Plain English (v2)')).toBe('Plain English (v2)');
+  });
+});
+
+describe('Word', () => {
+  it('reads headings, tables and mixed text', async () => {
+    const { Document, HeadingLevel, Packer, Paragraph, Table, TableCell, TableRow, TextRun } = docx;
+    const cell = (text: string) => new TableCell({ children: [new Paragraph(text)] });
+    const row = (...texts: string[]) => new TableRow({ children: texts.map(cell) });
+    const data = await Packer.toBuffer(
+      new Document({
+        sections: [
+          {
+            children: [
+              new Paragraph({ text: 'נוהל חופשות', heading: HeadingLevel.HEADING_1 }),
+              new Paragraph({
+                children: [new TextRun('כל עובד זכאי ל-18 '), new TextRun({ text: 'days', bold: true })],
+              }),
+              new Paragraph({ text: 'Approval', heading: HeadingLevel.HEADING_2 }),
+              new Paragraph('The direct manager approves it.'),
+              new Table({ rows: [row('ותק', 'ימים'), row('שנה ראשונה', '12')] }),
+              new Paragraph({ text: 'Travel', heading: HeadingLevel.HEADING_1 }),
+              new Paragraph('Book flights early.'),
+            ],
+          },
+        ],
+      }),
+    );
+    const file = await app.addUpload('policy.docx', new Uint8Array(data));
+    expect(file).toMatchObject({ status: 'ready', type: 'docx' });
+    expect(await app.readAll(file.id)).toBe(
+      'נוהל חופשות\nכל עובד זכאי ל-18 days\nApproval\nThe direct manager approves it.\nותק | ימים\nשנה ראשונה | 12\nTravel\nBook flights early.\n',
+    );
+    expect((await search('manager', file.id))[0]!.location).toEqual({
+      kind: 'section',
+      label: 'נוהל חופשות > Approval > paragraphs 3-6',
+      headings: ['נוהל חופשות', 'Approval'],
+      from_paragraph: 3,
+      to_paragraph: 6,
+    });
+    expect((await search('flights', file.id))[0]!.location.label).toBe('Travel > paragraphs 7-8');
+  });
+
+  it('reads a file saved by Word itself', async () => {
+    const file = await app.addUpload('real.docx', fixture('hebrew-word.docx'));
+    const text = await app.readAll(file.id);
+    expect(text).toContain('מספר הנוהל הוא HR-2041 (גרסה 3), והתקציב הוא 12,500 ש"ח.');
+    expect(text).toContain('שנה ראשונה | 12');
+    expect((await search('זכאי', file.id))[0]!.location.label).toContain('חופשה שנתית');
+  });
+
+  it('reads text boxes once and skips deleted text', async () => {
+    const xml = `<w:document xmlns:w="w" xmlns:mc="mc"><w:body>
+      <w:p><w:pPr><w:tabs><w:tab w:val="left"/></w:tabs></w:pPr><w:r><w:t>Body</w:t><w:tab/><w:t>text</w:t></w:r></w:p>
+      <w:p><w:r><mc:AlternateContent><mc:Choice><w:p><w:r><w:t>In a box</w:t></w:r></w:p></mc:Choice>
+        <mc:Fallback><w:p><w:r><w:t>In a box</w:t></w:r></w:p></mc:Fallback></mc:AlternateContent></w:r></w:p>
+      <w:p><w:del><w:r><w:delText>removed</w:delText></w:r></w:del><w:moveFrom><w:r><w:t>moved</w:t></w:r></w:moveFrom></w:p>
+    </w:body></w:document>`;
+    const file = await app.addUpload('box.docx', zipSync({ 'word/document.xml': strToU8(xml) }));
+    expect(await app.readAll(file.id)).toBe('Body\ttext\nIn a box\n');
+  });
+
+  it('explains damaged, disguised and oversized files', async () => {
+    const good = Buffer.from(fixture('hebrew-word.docx'));
+    const cut = await app.addUpload('cut.docx', good.subarray(0, 5000));
+    expect(cut.error).toMatchObject({
+      code: 'EXTRACTION_FAILED',
+      message: expect.stringContaining('damaged'),
+    });
+    const otherZip = await app.addUpload('zip.docx', zipSync({ 'a.txt': strToU8('hello') }));
+    expect(otherZip.error?.code).toBe('EXTRACTION_FAILED');
+    const oldOffice = await app.upload(
+      'old.docx',
+      new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]),
+    );
+    expect(oldOffice.body.error).toMatchObject({ code: 'EXTRACTION_FAILED' });
+
+    const entry = `<w:document xmlns:w="w"><w:p><w:r><w:t>${'x'.repeat(100_000)}</w:t></w:r></w:p></w:document>`;
+    const claim = (size: number) => {
+      const zip = Buffer.from(zipSync({ 'word/document.xml': strToU8(entry) }));
+      zip.writeUInt32LE(size, zip.indexOf(Buffer.from([0x50, 0x4b, 1, 2])) + 24);
+      return zip;
+    };
+    const huge = await app.addUpload('huge.docx', claim(600 * 1024 * 1024));
+    expect(huge.error).toMatchObject({
+      code: 'EXTRACTION_FAILED',
+      message: expect.stringContaining('500 MB'),
+    });
+    // A file that unpacks to more than it says is stopped too.
+    const liar = await app.addUpload('liar.docx', claim(10));
+    expect(liar.error?.code).toBe('EXTRACTION_FAILED');
+  });
+});
+
+describe('Excel', () => {
+  const toFile = async (build: (book: ExcelJS.Workbook) => void) => {
+    const book = new ExcelJS.Workbook();
+    build(book);
+    return new Uint8Array(await book.xlsx.writeBuffer());
+  };
+
+  it('reads Hebrew sheets, dates and formulas, and repeats the header', async () => {
+    const data = await toFile((book) => {
+      const sheet = book.addWorksheet('עובדים 2026');
+      sheet.addRow(['שם', 'Start', 'Salary', 'Bonus']);
+      for (let i = 1; i <= 300; i++) {
+        const cells = sheet.addRow([`עובד מספר ${i}`, new Date(Date.UTC(2026, 0, i)), 1000 + i]);
+        cells.getCell(2).numFmt = 'dd/mm/yyyy';
+        cells.getCell(4).value = { formula: `C${i + 1}*2`, result: (1000 + i) * 2 };
+      }
+      book.addWorksheet('Other').addRow(['nothing much']);
+    });
+    const file = await app.addUpload('staff.xlsx', data);
+    expect(file).toMatchObject({ status: 'ready', warnings: [] });
+    const text = await app.readAll(file.id);
+    expect(text).toContain('עובד מספר 32 | 2026-02-01 | 1032 | 2064\n');
+
+    const [hit] = await search('2600', file.id);
+    expect(hit!.text).toMatch(/^שם \| Start \| Salary \| Bonus\n/);
+    expect(hit!.text).toContain('עובד מספר 300');
+    expect(hit!.location).toMatchObject({ kind: 'sheet', sheet: 'עובדים 2026', to_row: 301 });
+    expect((await search('nothing', file.id))[0]!.location.label).toBe('sheet "Other", row 1');
+  });
+
+  it('reads times, true and false, gaps and formulas without a value', async () => {
+    const data = await toFile((book) => {
+      const sheet = book.addWorksheet('S');
+      sheet.getCell('A1').value = 0.75;
+      sheet.getCell('A1').numFmt = 'hh:mm';
+      sheet.getCell('C1').value = true;
+      sheet.getCell('D1').value = 0.5;
+      sheet.getCell('D1').numFmt = '0.0 "days"';
+      sheet.getCell('E1').value = { formula: 'A1+1' } as ExcelJS.CellFormulaValue;
+    });
+    const file = await app.addUpload('times.xlsx', data);
+    expect(await app.readAll(file.id)).toBe('18:00:00 |  | TRUE | 0.5\n');
+    expect(file.warnings[0]).toMatch(/^1 formula/);
+  });
+
+  it('is quick when a sheet is nearly empty but very large', async () => {
+    const data = await toFile((book) => {
+      const sheet = book.addWorksheet('S');
+      sheet.getCell('A1').value = 'first';
+      sheet.getCell('XFD1048576').value = 'last';
+    });
+    const start = performance.now();
+    const file = await app.addUpload('sparse.xlsx', data);
+    expect(performance.now() - start).toBeLessThan(5000);
+    const text = await app.readAll(file.id);
+    expect(text).toMatch(/^first\n[| ]+last\n$/);
+    expect(text.length).toBeLessThan(300);
+  });
+});
+
+describe('PowerPoint', () => {
+  it('uses the order shown in PowerPoint and includes tables and notes', async () => {
+    const deck = new Presentation();
+    const first = deck.addSlide();
+    first.addText('מפת דרכים 2026', { x: 1, y: 1 });
+    first.addNotes('לא לשכוח להזכיר את התקציב');
+    const second = deck.addSlide();
+    second.addText('Pricing', { x: 1, y: 1 });
+    second.addTable(
+      [
+        [{ text: 'Plan' }, { text: 'Price' }],
+        [{ text: 'Basic' }, { text: '₪99' }],
+      ],
+      { x: 1, y: 2 },
+    );
+    deck.addSlide().addText('Questions', { x: 1, y: 1 });
+    const parts = unzipSync(new Uint8Array((await deck.write({ outputType: 'nodebuffer' })) as Buffer));
+
+    // Move the last slide to the front, as PowerPoint does: only the list changes, not the file names.
+    const xml = strFromU8(parts['ppt/presentation.xml']!);
+    const [, before, list, after] = /^([\s\S]*<p:sldIdLst>)([\s\S]*?)(<\/p:sldIdLst>[\s\S]*)$/.exec(xml)!;
+    const ids = list!.match(/<p:sldId [^>]*>/g)!;
+    parts['ppt/presentation.xml'] = strToU8(before! + ids[2] + ids[0] + ids[1] + after);
+
+    const file = await app.addUpload('deck.pptx', zipSync(parts));
+    expect(file).toMatchObject({ status: 'ready', type: 'pptx' });
+    expect(await app.readAll(file.id)).toBe(
+      'Questions\n\nמפת דרכים 2026\n\nSpeaker notes:\nלא לשכוח להזכיר את התקציב\n\nPricing\nPlan | Price\nBasic | ₪99\n\n',
+    );
+    expect((await search('התקציב', file.id))[0]!.location).toEqual({
+      kind: 'slide',
+      label: 'slide 2',
+      slide: 2,
+    });
+    expect((await search('Basic', file.id))[0]!.location.label).toBe('slide 3');
+  });
+});

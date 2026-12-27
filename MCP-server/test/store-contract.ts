@@ -1,0 +1,231 @@
+import { randomUUID } from 'node:crypto';
+import assert from 'node:assert/strict';
+import { toSearchText } from '../src/library/clean-text.ts';
+import type { LibraryStore } from '../src/library/store.ts';
+import type { FileContent, FileRecord } from '../src/library/types.ts';
+
+/** The rules every store must follow. Each check gets a new, empty store. */
+export const STORE_CHECKS: Record<string, (store: LibraryStore) => Promise<void>> = {
+  'returns what was stored': async (store) => {
+    const file = record({ name: 'נוהל.pdf', warnings: ['note'], error: { code: 'X', message: 'why' } });
+    await store.createFile(file);
+    assert.deepEqual(await store.getFile(file.id), file);
+    assert.equal(await store.getFile(randomUUID()), null);
+  },
+
+  'changes only the given fields': async (store) => {
+    const file = record();
+    await store.createFile(file);
+    await store.updateFile(file.id, { progress: { stage: 'embedding', percent: 40 } });
+    assert.deepEqual(await store.getFile(file.id), {
+      ...file,
+      progress: { stage: 'embedding', percent: 40 },
+    });
+    await store.updateFile(randomUUID(), { status: 'failed' }); // an unknown file is ignored
+    assert.equal((await store.listFiles(0, 10)).total, 1);
+  },
+
+  'allows equal hashes and finds the oldest': async (store) => {
+    const saved = record({ origin: 'saved_text', sha256: 'same' });
+    const older = record({ sha256: 'same' });
+    const newer = record({ sha256: 'same' });
+    for (const file of [saved, older, newer]) await store.createFile(file);
+    assert.equal((await store.findByHash('same'))?.id, older.id);
+    assert.equal(await store.findByHash('other'), null);
+  },
+
+  'finds files by path and saved texts by name': async (store) => {
+    const onDisk = record({ origin: 'path', sourcePath: 'C:\\docs\\Notes.md', name: 'Notes.md' });
+    const saved = record({ origin: 'saved_text', name: 'Notes.md' });
+    for (const file of [onDisk, saved]) await store.createFile(file);
+    assert.equal((await store.findBySourcePath('C:\\docs\\Notes.md'))?.id, onDisk.id);
+    assert.equal(await store.findBySourcePath('C:\\docs'), null);
+    assert.equal((await store.findSavedTextByName('nOTES.md'))?.id, saved.id);
+    assert.equal(await store.findSavedTextByName('N%tes.md'), null);
+  },
+
+  'lists the newest first, in pages': async (store) => {
+    const files = Array.from({ length: 5 }, (_, i) =>
+      record({ createdAt: `2026-01-0${i + 1}T00:00:00.000Z` }),
+    );
+    for (const file of files) await store.createFile(file);
+    const page = await store.listFiles(1, 2);
+    assert.equal(page.total, 5);
+    assert.deepEqual(
+      page.files.map((file) => file.id),
+      [files[3]!.id, files[2]!.id],
+    );
+    assert.deepEqual((await store.listFiles(10, 2)).files, []);
+  },
+
+  'replaces all content at once': async (store) => {
+    const file = await add(store, ['old one', 'old two']);
+    const newer = { ...file, sha256: 'new', updatedAt: '2026-02-02T00:00:00.000Z' };
+    await store.commitContent(newer, content(file.id, ['new one']));
+    assert.deepEqual(await store.getFile(file.id), newer);
+    assert.deepEqual(
+      (await store.getSections(file.id)).map((section) => section.text),
+      ['new one'],
+    );
+    assert.deepEqual(await wordHits(store, 'old'), []);
+    assert.equal((await store.searchByMeaning(vector(1), 10)).length, 1);
+  },
+
+  'keeps the old content when a replacement fails': async (store) => {
+    const file = await add(store, ['old text']);
+    const broken = content(file.id, ['new text', 'more']);
+    // Reading the last chunk fails, after the first one may have been written.
+    Object.defineProperty(broken.chunks[1], 'embedding', {
+      enumerable: true,
+      get: () => {
+        throw new Error('broken chunk');
+      },
+    });
+    await assert.rejects(store.commitContent({ ...file, sha256: 'new' }, broken));
+    assert.deepEqual(await store.getFile(file.id), file);
+    assert.deepEqual(await wordHits(store, 'text'), ['old text']);
+  },
+
+  'does not bring back a deleted file': async (store) => {
+    const file = record({ status: 'processing' });
+    await store.createFile(file);
+    assert.equal(await store.deleteFile(file.id), true);
+    await assert.rejects(store.commitContent({ ...file, status: 'ready' }, content(file.id, ['late'])));
+    assert.equal(await store.getFile(file.id), null);
+    assert.deepEqual(await wordHits(store, 'late'), []);
+  },
+
+  'deletes everything about a file': async (store) => {
+    const file = await add(store, ['secret words']);
+    const other = await add(store, ['other words']);
+    assert.equal(await store.deleteFile(file.id), true);
+    assert.equal(await store.deleteFile(file.id), false);
+    assert.deepEqual(await store.getSections(file.id), []);
+    assert.deepEqual(await wordHits(store, 'words'), ['other words']);
+    const byMeaning = await store.searchByMeaning(vector(1), 10);
+    assert.deepEqual(
+      byMeaning.map((hit) => hit.chunk.fileId),
+      [other.id],
+    );
+  },
+
+  'searches only ready files': async (store) => {
+    const file = await add(store, ['hidden words']);
+    await store.updateFile(file.id, { status: 'processing' });
+    assert.deepEqual(await wordHits(store, 'hidden'), []);
+    assert.deepEqual(await store.searchByMeaning(vector(1), 10), []);
+  },
+
+  'returns complete hits': async (store) => {
+    const file = record({ name: 'דוח.xlsx', type: 'xlsx' });
+    await store.createFile(file);
+    const data = content(file.id, ['שורה ראשונה']);
+    data.chunks[0]!.location = { kind: 'sheet', sheet: 'גיליון', fromRow: 2, toRow: 9 };
+    await store.commitContent(file, data);
+    const { embedding: _, ...chunk } = data.chunks[0]!;
+    assert.deepEqual(await store.searchByWords(['שורה'], 5), [{ chunk, fileName: 'דוח.xlsx' }]);
+    assert.deepEqual(await store.searchByMeaning(vector(1), 5), [{ chunk, fileName: 'דוח.xlsx' }]);
+  },
+
+  'orders meaning by direction, not by size': async (store) => {
+    const file = record();
+    await store.createFile(file);
+    const data = content(file.id, ['far', 'near', 'nearest']);
+    data.chunks[0]!.embedding = vector(0, 100);
+    data.chunks[1]!.embedding = vector(0.5, 1);
+    data.chunks[2]!.embedding = vector(1, 0.1);
+    await store.commitContent(file, data);
+    const hits = await store.searchByMeaning(vector(1), 2);
+    assert.deepEqual(
+      hits.map((hit) => hit.chunk.text),
+      ['nearest', 'near'],
+    );
+  },
+
+  'matches parts of Hebrew words, exact words first': async (store) => {
+    await add(store, ['והנוהל החדש']);
+    await add(store, ['נוהל עבודה']);
+    await add(store, ['משהו אחר']);
+    assert.deepEqual(await wordHits(store, 'נוהל'), ['נוהל עבודה', 'והנוהל החדש']);
+  },
+
+  'finds short words and any of several terms': async (store) => {
+    await add(store, ['יש גן ליד הבית']);
+    await add(store, ['project HR-2041 budget']);
+    assert.deepEqual(await wordHits(store, 'גן'), ['יש גן ליד הבית']);
+    assert.deepEqual((await wordHits(store, 'גן', 'budget')).length, 2);
+    assert.deepEqual(await wordHits(store, 'budget', 'hr-2041', 'גן'), [
+      'project HR-2041 budget',
+      'יש גן ליד הבית',
+    ]);
+  },
+
+  'treats special characters in a query as text': async (store) => {
+    await add(store, ['plain text']);
+    for (const term of ['%', '_', '"', "'", '*', 'a OR b', 'NEAR(', '-x', "'; drop table files; --"]) {
+      assert.deepEqual(await wordHits(store, term), [], term);
+    }
+    assert.deepEqual(await store.searchByWords([], 5), []);
+  },
+
+  'keeps the best results within the limit': async (store) => {
+    await add(
+      store,
+      Array.from({ length: 30 }, (_, i) => (i === 20 ? 'budget' : `budgetary ${i}`)),
+    );
+    const hits = await store.searchByWords(['budget'], 3);
+    assert.equal(hits.length, 3);
+    assert.equal(hits[0]!.chunk.text, 'budget');
+  },
+};
+
+function record(changes: Partial<FileRecord> = {}): FileRecord {
+  return {
+    id: randomUUID(),
+    name: 'file.txt',
+    type: 'text',
+    origin: 'upload',
+    sourcePath: null,
+    sizeBytes: 10,
+    sha256: randomUUID(),
+    status: 'ready',
+    progress: null,
+    error: null,
+    warnings: [],
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    ...changes,
+  };
+}
+
+function content(fileId: string, texts: string[]): FileContent {
+  return {
+    embeddingModel: 'test',
+    sections: texts.map((text, i) => ({ text, location: { kind: 'page', page: i + 1 } })),
+    chunks: texts.map((text, i) => ({
+      id: randomUUID(),
+      fileId,
+      position: i,
+      text,
+      searchText: toSearchText(text),
+      location: { kind: 'page', page: i + 1 },
+      embedding: vector(1),
+    })),
+  };
+}
+
+/** A 1024-number vector whose direction depends on the first two numbers. */
+function vector(first: number, second = 0): number[] {
+  return [first, second, ...new Array<number>(1022).fill(0)];
+}
+
+async function add(store: LibraryStore, texts: string[]): Promise<FileRecord> {
+  const file = record();
+  await store.createFile(file);
+  await store.commitContent(file, content(file.id, texts));
+  return file;
+}
+
+async function wordHits(store: LibraryStore, ...terms: string[]): Promise<string[]> {
+  return (await store.searchByWords(terms, 10)).map((hit) => hit.chunk.text);
+}

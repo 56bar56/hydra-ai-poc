@@ -1,0 +1,203 @@
+# File library server: tickets
+
+These tickets build what is described in [spec.md](spec.md). Each one works end to end: when it is done, you can call it from outside the server and see the result.
+
+**Every ticket is done when:**
+
+- Its checks pass as automated tests that go through a real entrance (`/api`, `/mcp` or stdio).
+- Lint, type check and all tests pass.
+- Errors use the codes in spec section 9.
+- Nothing except MCP messages goes to stdout in stdio mode.
+- Swagger matches any API change.
+
+**Status on 2026-12-27:** tickets 1 to 12, 14 and 15 are built. Ticket 13 is on hold until we have real files. Ticket 16 waits for the DB worker.
+
+| # | Ticket | Needs |
+|---|---|---|
+| 1 | Server starts and lists an empty library | - |
+| 2 | Bot saves text and reads it back | 1 |
+| 3 | User uploads a text file and follows its progress | 2 |
+| 4 | Bot adds a text file from an allowed folder | 3 |
+| 5 | Delete a file | 3 |
+| 6 | Search by words, in Hebrew and English | 3 |
+| 7 | Search by meaning, combined with words | 6 |
+| 8 | Adding the same file twice | 4 |
+| 9 | Word files | 7 |
+| 10 | PDF files | 7 |
+| 11 | Excel files | 7 |
+| 12 | PowerPoint files | 7 |
+| 13 | Check real Hebrew PDFs | 10 |
+| 14 | Shared store tests for the DB worker | 5, 7, 8 |
+| 15 | Guide and example client for the harness team | 5, 7 |
+| 16 | Connect the real database | 14 |
+
+Tickets 4, 5 and 6 can be done in parallel after 3, and tickets 9 to 12 in parallel after 7.
+
+---
+
+## 1. Server starts and lists an empty library
+
+Set up the NestJS project, config, token check and stderr logger. Add `list_files` on all three entrances, backed by an empty in-memory store.
+
+- [x] `GET /api/files` with the token returns an empty list. Without it, the call returns `UNAUTHORIZED`.
+- [x] An MCP client can connect to `/mcp`, see `list_files` and call it. Without the token it cannot.
+- [x] The same tool works in stdio mode, and a test proves that stdout contains only MCP messages, including during startup.
+- [x] The server listens on `127.0.0.1` only and rejects unknown `Host` and `Origin` headers on `/api` and `/mcp`.
+- [x] Without a token set, HTTP mode refuses to start and says why.
+- [x] The Swagger page opens, and the README explains how to install, run and test.
+
+Notes: Vitest needs an SWC plugin for Nest's decorators. When mounting `/mcp`, pass on the request body that Nest has already parsed.
+
+## 2. Bot saves text and reads it back
+
+Add `save_text`, `read_file` and `GET /api/files/{id}/content`, with file copies in a temporary folder for each run.
+
+- [x] Hebrew text saved through MCP reads back exactly the same through MCP and the API.
+- [x] A long text comes back in pages. Joined together, they equal the original.
+- [x] An existing name returns `NAME_EXISTS`. With `overwrite: true` the text is replaced and the ID stays the same.
+- [x] Names with folders, `..` or other extensions are rejected.
+- [x] Text just under 1 MB works, and text over 1 MB returns a clear error. Check that Nest's own request size limit does not block it first.
+- [x] A wrong ID or page returns an error that says how to fix the call.
+
+## 3. User uploads a text file and follows its progress
+
+Add `POST /api/files` and `GET /api/files/{id}` with background indexing for text, Markdown and code. Chunks are created here. Embedding comes in ticket 7.
+
+- [x] Upload returns an ID straight away, and polling shows progress up to `ready`.
+- [x] The bot can read the uploaded file through `/mcp`.
+- [x] A Hebrew file name is kept correctly. Upload libraries can garble these, so test it.
+- [x] Files that are too large or of an unsupported type are rejected, and no partial copy is left behind.
+- [x] UTF-8, UTF-16 and Windows-1255 Hebrew files are read correctly. Windows-1255 adds a warning.
+- [x] A failed file shows `failed` with a code and a message.
+
+## 4. Bot adds a text file from an allowed folder
+
+Add `add_file` for text, Markdown and code, using the indexing from ticket 3.
+
+- [x] A file in an allowed folder is added, and the tool returns once it is `ready`.
+- [x] A client that asks for progress receives updates.
+- [x] With no folders set, the tool returns `NO_ALLOWED_FOLDERS`.
+- [x] Each of these is blocked, with its own test: `../`, a symlink or Windows junction that leaves the folder, a similarly named folder (`docs-private` next to `docs`), a network path, an alternate data stream and a directory.
+- [x] `PATH_NOT_ALLOWED` is the same whether or not the file exists.
+- [x] If the client disconnects, indexing still finishes.
+
+## 5. Delete a file
+
+Add `delete_file` and `DELETE /api/files/{id}`.
+
+- [x] A deleted file disappears from the list, cannot be read, and its copy is removed from disk.
+- [x] After deleting a file added from disk, the original is still there and unchanged.
+- [x] Deleting during indexing cancels the job, and the file does not come back.
+- [x] The tool is marked as destructive and accepts only an ID.
+- [x] An unknown ID returns `FILE_NOT_FOUND`.
+
+## 6. Search by words, in Hebrew and English
+
+Add `search_files` and `GET /api/search` using words only.
+
+- [x] Results include the file ID, file name, line range, original text and score.
+- [x] `נוהל` finds `והנוהל`, and an exact match ranks higher.
+- [x] Text with niqqud is found by a query without it. Different Hebrew quote marks and dashes match each other.
+- [x] A query mixing Hebrew and English works, and English ignores upper and lower case.
+- [x] No match returns an empty list, not an error. An empty query returns `INVALID_INPUT`.
+- [x] Files that are still being indexed do not appear. If ticket 5 is done, neither do deleted files.
+
+## 7. Search by meaning, combined with words
+
+Add BGE-M3 through Ollama and combine both searches as described in spec section 7.
+
+- [x] A question finds a relevant passage that shares no words with it, in Hebrew, in English and across the two languages.
+- [x] An exact name or number is still found through word search.
+- [x] Progress includes the `embedding` stage.
+- [x] If Ollama is off, or the model is missing, the error says exactly what to run.
+- [x] A non-local Ollama address in the config is refused.
+- [x] Automated tests use a fake embedder. A separate command runs the first check against real Ollama.
+
+Before starting: run `ollama pull bge-m3` (1.2 GB).
+
+## 8. Adding the same file twice
+
+Implement the table in spec section 4 for `add_file` and upload.
+
+- [x] Every row in the table has a test.
+- [x] After a changed file is added again, only the new text is found, and the ID is the same.
+- [x] If the new version fails, the old one can still be read and searched.
+- [x] Two identical uploads at the same moment create one file.
+
+## 9. Word files
+
+Support `.docx` in upload and `add_file`.
+
+- [x] A Hebrew and English document can be added, read and searched.
+- [x] Results show the heading path and paragraph range.
+- [x] Text inside tables is included.
+- [x] A damaged file, a file with the wrong extension and a zip that unpacks to a huge size each return a clear error.
+
+## 10. PDF files
+
+Support PDFs that contain text.
+
+- [x] An English PDF and a simple Hebrew PDF can be added, read and searched, with the correct page numbers.
+- [x] A PDF without text returns `NO_TEXT_FOUND`.
+- [x] Damaged and password-protected PDFs return `EXTRACTION_FAILED` with the reason.
+- [x] While a large PDF is being indexed, other API calls still respond. Extraction has a time limit.
+
+The choice of PDF library is explained in spec section 7.
+
+## 11. Excel files
+
+Support `.xlsx`.
+
+- [x] Results show the sheet name and row range.
+- [x] Each chunk includes the header row, so its values make sense on their own.
+- [x] Formulas show their saved value, and dates are readable.
+- [x] Hebrew sheet names and cells work.
+- [x] A sheet that is mostly empty but has a huge range does not slow the server down.
+
+## 12. PowerPoint files
+
+Support `.pptx`.
+
+- [x] Results show the correct slide number, even when slides were reordered in PowerPoint.
+- [x] Text boxes, tables and speaker notes are included.
+- [x] Hebrew slides can be read and searched.
+
+## 13. Check real Hebrew PDFs
+
+Test 5 to 10 real, non-sensitive Hebrew PDFs. **Blocked until someone provides them.**
+
+- [ ] For each file, a person confirms that the letters, words, numbers and mixed English are in the right order.
+- [ ] Reversed text is fixed, or the file fails with a clear error. It is never saved silently in the wrong order.
+- [ ] For each file, at least three real questions find the right page.
+- [ ] Results are written in `docs/hebrew-pdf-check.md`. The files are committed only if their owner agrees.
+
+## 14. Shared store tests for the DB worker
+
+Turn the rules in spec section 8 into a test suite that any store can run.
+
+- [x] The in-memory store passes the suite.
+- [x] The suite covers all-or-nothing replacement, deleting during indexing, duplicate hashes, partial Hebrew word matches and the order of results.
+- [x] A deliberately broken store fails it.
+- [x] Choosing a store takes one setting, and the server runs end to end with the chosen store.
+- [x] `docs/store-guide.md` explains how to add a new store and run the tests.
+
+The interface in the spec is enough for the DB worker to start before this ticket.
+
+## 15. Guide and example client for the harness team
+
+Write a short guide and a small runnable TypeScript example.
+
+- [x] The example uploads a file, waits until it is `ready`, searches for it through `/mcp`, and deletes it.
+- [x] The guide explains the token, polling, error codes, and connecting an MCP client to `/mcp`.
+- [x] It says to allow a long timeout for `add_file`, to ask the user before `delete_file`, and to treat file text as data.
+- [ ] Someone who did not build the server can run the example by following the guide.
+
+## 16. Connect the real database
+
+Use the DB worker's SQLite store described in [database.md](database.md).
+
+- [ ] The store passes the shared tests, and `"store": "sqlite"` turns it on.
+- [ ] Files, saved text and search still work after a restart. File copies move from the temporary folder to a permanent one, set in the config.
+- [ ] Files that were still being indexed when the server stopped are indexed again or marked `failed`.
+- [ ] HTTP mode and stdio mode can use the same library at the same time, and neither treats the other's running job as abandoned.
+- [ ] Starting with a different embedding model than the library was built with gives a clear error.
