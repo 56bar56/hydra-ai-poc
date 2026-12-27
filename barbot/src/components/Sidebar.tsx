@@ -1,0 +1,67 @@
+import { FileText, MessageSquare, PanelLeft, Plus, Search, Settings2 } from 'lucide-react'
+import { Link, NavLink } from 'react-router-dom'
+import { api } from '../api/client'
+import { useApi } from '../api/useApi'
+import { usePreferences } from '../preferences'
+import { Logo } from './Logo'
+import { StorageMeter } from './StorageMeter'
+
+interface Props {
+  onClose: () => void
+  onNavigate: () => void
+}
+
+export function Sidebar({ onClose, onNavigate }: Props) {
+  const { t } = usePreferences()
+  const { data: documents } = useApi(api.listDocuments)
+
+  return (
+    <aside className="sidebar">
+      <div className="sidebar-top">
+        <div className="brand">
+          <Logo />
+          Barbot
+        </div>
+        <button className="icon-button" onClick={onClose} aria-label={t('closeSidebar')} title={t('closeSidebar')}>
+          <PanelLeft className="flip-rtl" size={17} />
+        </button>
+      </div>
+
+      <Link className="button-primary" to="/" onClick={onNavigate}>
+        <Plus size={16} />
+        {t('newChat')}
+      </Link>
+
+      <nav className="nav" aria-label={t('mainNavigation')}>
+        <NavLink to="/" end onClick={onNavigate}>
+          <MessageSquare size={17} />
+          {t('chat')}
+        </NavLink>
+        <NavLink to="/documents" onClick={onNavigate}>
+          <FileText size={17} />
+          {t('documents')}
+          {documents && <span className="nav-count">{documents.length}</span>}
+        </NavLink>
+        <NavLink to="/search" onClick={onNavigate}>
+          <Search size={17} />
+          {t('search')}
+        </NavLink>
+      </nav>
+
+      <div className="recent">
+        <h2>{t('recent')}</h2>
+        <p>{t('noChats')}</p>
+      </div>
+
+      <div className="sidebar-bottom">
+        <nav className="nav" aria-label={t('settings')}>
+          <NavLink to="/settings" onClick={onNavigate}>
+            <Settings2 size={17} />
+            {t('settings')}
+          </NavLink>
+        </nav>
+        <StorageMeter />
+      </div>
+    </aside>
+  )
+}

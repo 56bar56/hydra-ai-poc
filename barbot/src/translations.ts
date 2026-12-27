@@ -1,0 +1,58 @@
+const he = {
+  newChat: 'שיחה חדשה',
+  chat: 'שיחה',
+  documents: 'מסמכים',
+  search: 'חיפוש',
+  settings: 'הגדרות',
+  recent: 'אחרונות',
+  noChats: 'אין עדיין שיחות',
+  mainNavigation: 'ניווט ראשי',
+  openSidebar: 'הצגת סרגל הצד',
+  closeSidebar: 'הסתרת סרגל הצד',
+  darkTheme: 'מעבר למצב כהה',
+  lightTheme: 'מעבר למצב בהיר',
+  switchLanguage: 'Switch to English',
+  tokenUsage: 'שימוש בטוקנים',
+  storage: 'מקום פנוי במסד הנתונים',
+  storageFree: '{free} פנויים מתוך {total}',
+  unavailable: 'לא זמין',
+  chatTitle: 'שאלו כל דבר על מאגר הידע שלכם',
+  chatSubtitle: 'שאלו שאלות על המסמכים שלכם וקבלו תשובות עם מקורות.',
+  comingSoon: 'המסך הזה עדיין בבנייה.',
+  language: 'שפת ממשק',
+  theme: 'ערכת נושא',
+  light: 'בהירה',
+  dark: 'כהה',
+}
+
+export type TranslationKey = keyof typeof he
+
+const en: Record<TranslationKey, string> = {
+  newChat: 'New chat',
+  chat: 'Chat',
+  documents: 'Documents',
+  search: 'Search',
+  settings: 'Settings',
+  recent: 'Recent',
+  noChats: 'No chats yet',
+  mainNavigation: 'Main navigation',
+  openSidebar: 'Show sidebar',
+  closeSidebar: 'Hide sidebar',
+  darkTheme: 'Switch to dark mode',
+  lightTheme: 'Switch to light mode',
+  switchLanguage: 'מעבר לעברית',
+  tokenUsage: 'Token usage',
+  storage: 'Free database space',
+  storageFree: '{free} free of {total}',
+  unavailable: 'Unavailable',
+  chatTitle: 'Ask anything about your knowledge base',
+  chatSubtitle: 'Ask questions about your documents and get answers with sources.',
+  comingSoon: 'This screen is still being built.',
+  language: 'Interface language',
+  theme: 'Theme',
+  light: 'Light',
+  dark: 'Dark',
+}
+
+export const translations = { he, en }
+export type Language = keyof typeof translations

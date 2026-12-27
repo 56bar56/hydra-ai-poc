@@ -1,0 +1,53 @@
+// The contract between the UI and the backend. The mock API implements the same types.
+
+export const DOCUMENT_TYPES = ['pdf', 'docx', 'pptx', 'xlsx', 'md'] as const
+export type DocumentType = (typeof DOCUMENT_TYPES)[number]
+export const MAX_FILE_BYTES = 50 * 1024 * 1024
+
+export type DocumentStatus = 'uploading' | 'processing' | 'ready' | 'failed'
+export type DocumentError = 'password_protected' | 'unreadable' | 'internal'
+
+export interface KnowledgeDocument {
+  id: string
+  name: string
+  type: DocumentType
+  sizeBytes: number
+  status: DocumentStatus
+  /** Set only when status is "failed". */
+  error: DocumentError | null
+  /** ISO 8601 */
+  uploadedAt: string
+}
+
+export type RejectReason = 'unsupported_type' | 'too_large'
+
+export interface UploadResult {
+  accepted: KnowledgeDocument[]
+  rejected: { name: string; reason: RejectReason }[]
+}
+
+export interface SourceLocation {
+  kind: 'page' | 'slide' | 'sheet' | 'section'
+  /** Page or slide number, sheet name, or heading. */
+  value: string
+}
+
+export interface SearchHit {
+  documentId: string
+  documentName: string
+  text: string
+  location: SourceLocation
+  /** 0 to 1, higher is more relevant. */
+  score: number
+}
+
+export interface TokenUsage {
+  usedTokens: number
+  /** null when no limit is configured. */
+  limitTokens: number | null
+}
+
+export interface StorageInfo {
+  usedBytes: number
+  totalBytes: number
+}

@@ -1,0 +1,32 @@
+# Barbot UI
+
+React UI for the knowledge base, in Hebrew and English.
+
+```
+npm install
+npm run dev        # starts the UI with a built-in mock API
+npm test
+npm run build
+```
+
+To use a real backend, copy `.env.example` to `.env.local` and set `BARBOT_API_URL`.
+Fonts and icons are bundled, so the running app needs no internet access.
+
+## API the UI expects
+
+Types are in [src/api/types.ts](src/api/types.ts). This is a proposal to agree on with the backend team.
+
+| Request | Response |
+|---|---|
+| `GET /api/documents` | `KnowledgeDocument[]` |
+| `POST /api/documents` (multipart, field `files`, repeatable) | `202` `UploadResult` |
+| `DELETE /api/documents/:id` | `204`; also removes its passages from search |
+| `POST /api/documents/:id/retry` | `202` `KnowledgeDocument`; `409` if it has not failed |
+| `GET /api/documents/:id/content` | The original file |
+| `GET /api/search?q=` | `SearchHit[]`, best first |
+| `GET /api/usage` | `TokenUsage` |
+| `GET /api/storage` | `StorageInfo` |
+
+The chat endpoint is not defined yet.
+
+In the mock, files take 4 seconds to process. A file with `fail` in its name fails once, then succeeds on retry.

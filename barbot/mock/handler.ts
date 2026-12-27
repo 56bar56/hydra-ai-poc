@@ -1,0 +1,149 @@
+import {
+  DOCUMENT_TYPES,
+  MAX_FILE_BYTES,
+  type DocumentType,
+  type KnowledgeDocument,
+  type SearchHit,
+  type StorageInfo,
+  type TokenUsage,
+  type UploadResult,
+} from '../src/api/types.ts'
+import { seedDocuments, seedPassages } from './seed.ts'
+
+const PROCESSING_MS = 4000
+const TOTAL_BYTES = 10 * 1024 ** 3
+
+interface Entry {
+  document: KnowledgeDocument
+  content: Blob
+  /** When processing finishes, or null when it is not running. */
+  doneAt: number | null
+}
+
+const empty = (status: number) => new Response(null, { status })
+
+function documentType(name: string): DocumentType | undefined {
+  const extension = name.split('.').pop()?.toLowerCase()
+  return DOCUMENT_TYPES.find((type) => type === extension)
+}
+
+/** An in-memory backend. A file with "fail" in its name fails processing the first time. */
+export function createMockApi(now: () => number = Date.now) {
+  const entries = new Map<string, Entry>(
+    seedDocuments.map((document) => [
+      document.id,
+      { document: { ...document }, content: new Blob([`Mock content of ${document.name}`]), doneAt: null },
+    ]),
+  )
+  const failOnce = new Set<string>()
+  let nextId = entries.size + 1
+
+  function settleProcessing() {
+    for (const [id, entry] of entries) {
+      if (entry.doneAt === null || now() < entry.doneAt) continue
+      const fails = failOnce.delete(id)
+      entry.document.status = fails ? 'failed' : 'ready'
+      entry.document.error = fails ? 'unreadable' : null
+      entry.doneAt = null
+    }
+  }
+
+  async function upload(request: Request): Promise<Response> {
+    const files = (await request.formData()).getAll('files').filter((value) => value instanceof File)
+    if (files.length === 0) return empty(400)
+
+    const result: UploadResult = { accepted: [], rejected: [] }
+    for (const file of files) {
+      const type = documentType(file.name)
+      if (!type) {
+        result.rejected.push({ name: file.name, reason: 'unsupported_type' })
+      } else if (file.size > MAX_FILE_BYTES) {
+        result.rejected.push({ name: file.name, reason: 'too_large' })
+      } else {
+        const id = `doc-${nextId++}`
+        const document: KnowledgeDocument = {
+          id,
+          name: file.name,
+          type,
+          sizeBytes: file.size,
+          status: 'processing',
+          error: null,
+          uploadedAt: new Date(now()).toISOString(),
+        }
+        entries.set(id, { document, content: file, doneAt: now() + PROCESSING_MS })
+        if (file.name.toLowerCase().includes('fail')) failOnce.add(id)
+        result.accepted.push(document)
+      }
+    }
+    return Response.json(result, { status: 202 })
+  }
+
+  function search(query: string): SearchHit[] {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+    return seedPassages
+      .flatMap((passage) => {
+        const document = entries.get(passage.documentId)?.document
+        if (document?.status !== 'ready') return []
+        const text = `${document.name} ${passage.text}`.toLowerCase()
+        const matches = words.filter((word) => text.includes(word)).length
+        return matches ? [{ ...passage, documentName: document.name, score: matches / words.length }] : []
+      })
+      .sort((a, b) => b.score - a.score)
+  }
+
+  function documentRoute(method: string, id: string, action?: string): Response {
+    const entry = entries.get(id)
+    if (!entry) return empty(404)
+    const { document } = entry
+
+    if (method === 'DELETE' && !action) {
+      entries.delete(id)
+      failOnce.delete(id)
+      return empty(204)
+    }
+    if (method === 'POST' && action === 'retry') {
+      if (document.status !== 'failed') return empty(409)
+      document.status = 'processing'
+      document.error = null
+      entry.doneAt = now() + PROCESSING_MS
+      return Response.json(document, { status: 202 })
+    }
+    if (method === 'GET' && action === 'content') {
+      return new Response(entry.content, {
+        headers: {
+          'content-type': 'application/octet-stream',
+          'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(document.name)}`,
+        },
+      })
+    }
+    return empty(405)
+  }
+
+  return async function handle(request: Request): Promise<Response> {
+    settleProcessing()
+    const url = new URL(request.url)
+    const [, , resource, id, action, ...rest] = url.pathname.split('/')
+    if (rest.length) return empty(404)
+
+    if (resource === 'documents') {
+      if (id) return documentRoute(request.method, decodeURIComponent(id), action)
+      if (request.method === 'POST') return upload(request)
+      if (request.method === 'GET') {
+        const documents = [...entries.values()].map((entry) => entry.document)
+        return Response.json(documents.sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt)))
+      }
+      return empty(405)
+    }
+
+    if (request.method !== 'GET' || id) return empty(404)
+    if (resource === 'search') return Response.json(search(url.searchParams.get('q') ?? ''))
+    if (resource === 'usage') {
+      return Response.json({ usedTokens: 742_000, limitTokens: 1_000_000 } satisfies TokenUsage)
+    }
+    if (resource === 'storage') {
+      const usedBytes = [...entries.values()].reduce((sum, entry) => sum + entry.document.sizeBytes, 0)
+      return Response.json({ usedBytes, totalBytes: TOTAL_BYTES } satisfies StorageInfo)
+    }
+    return empty(404)
+  }
+}
