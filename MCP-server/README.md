@@ -60,5 +60,5 @@ To use a config file in this mode, set `LIBRARY_CONFIG` to its full path.
 ## Documents
 
 - [Spec](docs/spec.md) and [tickets](docs/tickets.md)
-- [Guide for the harness team](docs/harness-guide.md)
+- For the harness team: [guide](docs/harness-guide.md) and [all API calls](docs/api.md)
 - [Database recommendation](docs/database.md) and [guide for adding a store](docs/store-guide.md)
