@@ -22,11 +22,13 @@ Types are in [src/api/types.ts](src/api/types.ts). This is a proposal to agree o
 | `POST /api/documents` (multipart, field `files`, repeatable) | `202` `UploadResult` |
 | `DELETE /api/documents/:id` | `204`; also removes its passages from search |
 | `POST /api/documents/:id/retry` | `202` `KnowledgeDocument`; `409` if it has not failed |
-| `GET /api/documents/:id/content` | The original file |
+| `GET /api/documents/:id/content` | The original file, sent as a download |
+| `GET /api/documents/:id/passages` | `Passage[]`, the extracted text in document order; `409` if not ready |
 | `GET /api/search?q=` | `SearchHit[]`, best first |
 | `GET /api/usage` | `TokenUsage` |
 | `GET /api/storage` | `StorageInfo` |
 
+The UI sends each file in its own upload request, at most three at a time.
 The chat endpoint is not defined yet.
 
 In the mock, files take 4 seconds to process. A file with `fail` in its name fails once, then succeeds on retry.

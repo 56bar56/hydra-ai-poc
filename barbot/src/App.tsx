@@ -2,6 +2,8 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { ChatPage } from './pages/ChatPage'
 import { ComingSoonPage } from './pages/ComingSoonPage'
+import { DocumentPage } from './pages/DocumentPage'
+import { DocumentsPage } from './pages/DocumentsPage'
 import { SettingsPage } from './pages/SettingsPage'
 
 export function App() {
@@ -9,7 +11,8 @@ export function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<ChatPage />} />
-        <Route path="documents" element={<ComingSoonPage />} />
+        <Route path="documents" element={<DocumentsPage />} />
+        <Route path="documents/:id" element={<DocumentPage />} />
         <Route path="search" element={<ComingSoonPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

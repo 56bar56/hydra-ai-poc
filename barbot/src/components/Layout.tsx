@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Outlet } from 'react-router-dom'
+import { DocumentsProvider } from '../documents'
 import { Header } from './Header'
 import { Sidebar } from './Sidebar'
 
@@ -24,22 +25,24 @@ export function Layout() {
   }, [])
 
   return (
-    <div className="app">
-      {sidebarOpen && (
-        <>
-          <div className="backdrop" onClick={() => setSidebarOpen(false)} />
-          <Sidebar
-            onClose={() => setSidebarOpen(false)}
-            onNavigate={() => isNarrow() && setSidebarOpen(false)}
-          />
-        </>
-      )}
-      <div className="main">
-        <Header sidebarOpen={sidebarOpen} onOpenSidebar={() => setSidebarOpen(true)} />
-        <main className="content">
-          <Outlet />
-        </main>
+    <DocumentsProvider>
+      <div className="app">
+        {sidebarOpen && (
+          <>
+            <div className="backdrop" onClick={() => setSidebarOpen(false)} />
+            <Sidebar
+              onClose={() => setSidebarOpen(false)}
+              onNavigate={() => isNarrow() && setSidebarOpen(false)}
+            />
+          </>
+        )}
+        <div className="main">
+          <Header sidebarOpen={sidebarOpen} onOpenSidebar={() => setSidebarOpen(true)} />
+          <main className="content">
+            <Outlet />
+          </main>
+        </div>
       </div>
-    </div>
+    </DocumentsProvider>
   )
 }

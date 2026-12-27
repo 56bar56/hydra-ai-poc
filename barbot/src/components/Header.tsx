@@ -5,9 +5,9 @@ import type { TranslationKey } from '../translations'
 import { TokenMeter } from './TokenMeter'
 
 const titles: Record<string, TranslationKey> = {
-  '/documents': 'documents',
-  '/search': 'search',
-  '/settings': 'settings',
+  documents: 'documents',
+  search: 'search',
+  settings: 'settings',
 }
 
 interface Props {
@@ -28,7 +28,7 @@ export function Header({ sidebarOpen, onOpenSidebar }: Props) {
           <PanelLeft className="flip-rtl" size={17} />
         </button>
       )}
-      <h1>{t(titles[pathname] ?? 'chat')}</h1>
+      <h1>{t(titles[pathname.split('/')[1]] ?? 'chat')}</h1>
       <TokenMeter />
       <button
         className="language-button"

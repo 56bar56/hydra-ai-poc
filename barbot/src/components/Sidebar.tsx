@@ -1,7 +1,6 @@
 import { FileText, MessageSquare, PanelLeft, Plus, Search, Settings2 } from 'lucide-react'
 import { Link, NavLink } from 'react-router-dom'
-import { api } from '../api/client'
-import { useApi } from '../api/useApi'
+import { useDocuments } from '../documents'
 import { usePreferences } from '../preferences'
 import { Logo } from './Logo'
 import { StorageMeter } from './StorageMeter'
@@ -13,7 +12,7 @@ interface Props {
 
 export function Sidebar({ onClose, onNavigate }: Props) {
   const { t } = usePreferences()
-  const { data: documents } = useApi(api.listDocuments)
+  const { documents } = useDocuments()
 
   return (
     <aside className="sidebar">

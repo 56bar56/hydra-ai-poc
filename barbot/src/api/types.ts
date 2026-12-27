@@ -4,6 +4,11 @@ export const DOCUMENT_TYPES = ['pdf', 'docx', 'pptx', 'xlsx', 'md'] as const
 export type DocumentType = (typeof DOCUMENT_TYPES)[number]
 export const MAX_FILE_BYTES = 50 * 1024 * 1024
 
+export function documentTypeOf(fileName: string): DocumentType | undefined {
+  const extension = fileName.split('.').pop()?.toLowerCase()
+  return DOCUMENT_TYPES.find((type) => type === extension)
+}
+
 export type DocumentStatus = 'uploading' | 'processing' | 'ready' | 'failed'
 export type DocumentError = 'password_protected' | 'unreadable' | 'internal'
 
@@ -32,11 +37,15 @@ export interface SourceLocation {
   value: string
 }
 
-export interface SearchHit {
+/** A piece of a document's extracted text. */
+export interface Passage {
+  location: SourceLocation
+  text: string
+}
+
+export interface SearchHit extends Passage {
   documentId: string
   documentName: string
-  text: string
-  location: SourceLocation
   /** 0 to 1, higher is more relevant. */
   score: number
 }

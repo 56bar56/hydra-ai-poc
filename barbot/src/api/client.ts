@@ -1,4 +1,4 @@
-import type { KnowledgeDocument, SearchHit, StorageInfo, TokenUsage, UploadResult } from './types'
+import type { KnowledgeDocument, Passage, SearchHit, StorageInfo, TokenUsage, UploadResult } from './types'
 
 export class ApiError extends Error {
   constructor(public readonly status: number) {
@@ -21,10 +21,20 @@ const documentPath = (id: string) => `/documents/${encodeURIComponent(id)}`
 export const api = {
   listDocuments: (signal?: AbortSignal) => getJson<KnowledgeDocument[]>('/documents', signal),
 
-  async uploadDocuments(files: File[]): Promise<UploadResult> {
-    const body = new FormData()
-    for (const file of files) body.append('files', file)
-    return (await request('/documents', { method: 'POST', body })).json()
+  /** Uses XMLHttpRequest because fetch cannot report upload progress. */
+  uploadDocument(file: File, onProgress: (fraction: number) => void): Promise<UploadResult> {
+    return new Promise((resolve, reject) => {
+      const body = new FormData()
+      body.append('files', file)
+      const xhr = new XMLHttpRequest()
+      xhr.open('POST', '/api/documents')
+      xhr.responseType = 'json'
+      xhr.upload.onprogress = ({ loaded, total }) => onProgress(total ? loaded / total : 0)
+      xhr.onload = () =>
+        xhr.status === 202 && xhr.response ? resolve(xhr.response) : reject(new ApiError(xhr.status))
+      xhr.onerror = () => reject(new ApiError(0))
+      xhr.send(body)
+    })
   },
 
   async deleteDocument(id: string): Promise<void> {
@@ -34,6 +44,8 @@ export const api = {
   async retryDocument(id: string): Promise<KnowledgeDocument> {
     return (await request(`${documentPath(id)}/retry`, { method: 'POST' })).json()
   },
+
+  getPassages: (id: string, signal?: AbortSignal) => getJson<Passage[]>(`${documentPath(id)}/passages`, signal),
 
   documentContentUrl: (id: string) => `/api${documentPath(id)}/content`,
 

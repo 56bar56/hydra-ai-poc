@@ -1,8 +1,8 @@
 import {
-  DOCUMENT_TYPES,
+  documentTypeOf,
   MAX_FILE_BYTES,
-  type DocumentType,
   type KnowledgeDocument,
+  type Passage,
   type SearchHit,
   type StorageInfo,
   type TokenUsage,
@@ -21,11 +21,6 @@ interface Entry {
 }
 
 const empty = (status: number) => new Response(null, { status })
-
-function documentType(name: string): DocumentType | undefined {
-  const extension = name.split('.').pop()?.toLowerCase()
-  return DOCUMENT_TYPES.find((type) => type === extension)
-}
 
 /** An in-memory backend. A file with "fail" in its name fails processing the first time. */
 export function createMockApi(now: () => number = Date.now) {
@@ -54,7 +49,7 @@ export function createMockApi(now: () => number = Date.now) {
 
     const result: UploadResult = { accepted: [], rejected: [] }
     for (const file of files) {
-      const type = documentType(file.name)
+      const type = documentTypeOf(file.name)
       if (!type) {
         result.rejected.push({ name: file.name, reason: 'unsupported_type' })
       } else if (file.size > MAX_FILE_BYTES) {
@@ -91,7 +86,15 @@ export function createMockApi(now: () => number = Date.now) {
       .sort((a, b) => b.score - a.score)
   }
 
-  function documentRoute(method: string, id: string, action?: string): Response {
+  async function passages({ document, content }: Entry): Promise<Passage[]> {
+    const seeded = seedPassages.filter((passage) => passage.documentId === document.id)
+    if (seeded.length) return seeded.map(({ location, text }) => ({ location, text }))
+    const text =
+      document.type === 'md' ? await content.text() : 'The mock API does not extract text from uploaded files of this type.'
+    return [{ location: { kind: 'section', value: document.name }, text }]
+  }
+
+  async function documentRoute(method: string, id: string, action?: string): Promise<Response> {
     const entry = entries.get(id)
     if (!entry) return empty(404)
     const { document } = entry
@@ -107,6 +110,9 @@ export function createMockApi(now: () => number = Date.now) {
       document.error = null
       entry.doneAt = now() + PROCESSING_MS
       return Response.json(document, { status: 202 })
+    }
+    if (method === 'GET' && action === 'passages') {
+      return document.status === 'ready' ? Response.json(await passages(entry)) : empty(409)
     }
     if (method === 'GET' && action === 'content') {
       return new Response(entry.content, {
