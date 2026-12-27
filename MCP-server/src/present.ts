@@ -71,9 +71,10 @@ export function presentLocation(location: Location) {
     case 'lines':
       return {
         kind: location.kind,
-        label: range('line', location.from, location.to),
+        label: [...(location.headings ?? []), range('line', location.from, location.to)].join(' > '),
         from_line: location.from,
         to_line: location.to,
+        ...(location.headings && { headings: location.headings }),
       };
     case 'page':
       return { kind: location.kind, label: `page ${location.page}`, page: location.page };

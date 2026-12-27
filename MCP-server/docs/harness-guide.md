@@ -15,6 +15,22 @@ The library does not write answers. The harness's model does that, using what th
 | Ask the user before deleting | Search by meaning and by words |
 | Show answers and their sources | Say where each piece of text came from |
 
+## Connect the UI (`barbot/`)
+
+1. Start the MCP server with a token (see the [MCP server README](../README.md)).
+2. In `barbot/`, copy `.env.example` to `.env.local` and set:
+
+   ```
+   BARBOT_API_URL=http://127.0.0.1:3717
+   BARBOT_API_TOKEN=<the same value as LIBRARY_API_TOKEN>
+   ```
+
+3. Restart `npm run dev`. The mock is now off.
+
+The dev server adds the token to each call, so it never reaches the browser. The UI's calls are in [api.md](api.md#calls-for-the-ui).
+
+If uploads fail but the list loads, check the address in the browser. The library accepts changes only from `http://localhost:5173` and `http://localhost:5174`. Add any other address to `allowedOrigins`.
+
 ## Two ways in
 
 | For | Use | Address |
@@ -69,13 +85,15 @@ Authorization: Bearer <token>
 
 Keep the token on the harness's server if it has one. A token inside a web page can be read by anyone who opens the page.
 
-If a web page must call the API directly, add its address to `allowedOrigins` in `library.config.json` and restart the library:
+If the UI runs at another address, list every address it uses in `allowedOrigins` in `library.config.json`, then restart the library. This replaces the default list:
 
 ```json
-{ "allowedOrigins": ["http://localhost:5173"] }
+{ "allowedOrigins": ["http://localhost:5173", "http://localhost:8080"] }
 ```
 
-## Upload a file
+## Upload a file and show progress
+
+This uses the `/api/files` calls, which report progress in percent. The UI in `barbot/` uses `/api/documents` instead.
 
 1. Send the file with `POST /api/files`.
 2. Keep the `id` from the answer.

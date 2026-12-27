@@ -1,5 +1,6 @@
 export type Location =
-  | { kind: 'lines'; from: number; to: number }
+  /** `headings` is set for Markdown, for text below a heading. */
+  | { kind: 'lines'; from: number; to: number; headings?: string[] }
   | { kind: 'page'; page: number }
   | { kind: 'slide'; slide: number }
   | { kind: 'sheet'; sheet: string; fromRow: number; toRow: number }

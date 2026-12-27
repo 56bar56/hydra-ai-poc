@@ -71,20 +71,54 @@ export class ContentDto {
   @ApiProperty({ type: String }) text!: string;
 }
 
-export class SearchHitDto {
-  @ApiProperty({ type: String }) file_id!: string;
-  @ApiProperty({ type: String }) file_name!: string;
-  @ApiProperty({ type: LocationDto }) location!: LocationDto;
-  @ApiProperty({ type: Number, description: 'Only orders the results. Not a confidence.' }) score!: number;
-  @ApiProperty({ type: String }) text!: string;
-}
-
-export class SearchDto {
-  @ApiProperty({ type: [SearchHitDto] }) results!: SearchHitDto[];
-}
-
 export class DeletedDto {
   @ApiProperty({ type: Boolean }) deleted!: boolean;
   @ApiProperty({ type: String }) file_id!: string;
   @ApiProperty({ type: String }) file_name!: string;
+}
+
+// The formats of the UI, from barbot/src/api/types.ts.
+
+export class DocumentDto {
+  @ApiProperty({ type: String, format: 'uuid' }) id!: string;
+  @ApiProperty({ type: String }) name!: string;
+  @ApiProperty({ enum: ['pdf', 'docx', 'pptx', 'xlsx', 'md', 'txt', 'code'] }) type!: string;
+  @ApiProperty({ type: Number }) sizeBytes!: number;
+  @ApiProperty({ enum: FILE_STATUSES }) status!: string;
+  @ApiProperty({ enum: ['password_protected', 'unreadable', 'internal'], nullable: true }) error!:
+    string | null;
+  @ApiProperty({ type: String, format: 'date-time' }) uploadedAt!: string;
+}
+
+export class RejectedDto {
+  @ApiProperty({ type: String }) name!: string;
+  @ApiProperty({ enum: ['unsupported_type', 'too_large'] }) reason!: string;
+}
+
+export class UploadResultDto {
+  @ApiProperty({ type: [DocumentDto] }) accepted!: DocumentDto[];
+  @ApiProperty({ type: [RejectedDto] }) rejected!: RejectedDto[];
+}
+
+export class SourceLocationDto {
+  @ApiProperty({ enum: ['page', 'slide', 'sheet', 'section'] }) kind!: string;
+  @ApiProperty({ type: String, description: 'Page or slide number, sheet name, or heading' }) value!: string;
+}
+
+export class PassageDto {
+  @ApiProperty({ type: SourceLocationDto }) location!: SourceLocationDto;
+  @ApiProperty({ type: String }) text!: string;
+}
+
+export class SearchHitDto extends PassageDto {
+  @ApiProperty({ type: String }) documentId!: string;
+  @ApiProperty({ type: String }) documentName!: string;
+  @ApiProperty({ type: Number, description: '0 to 1. Only orders the results. Not a confidence.' })
+  score!: number;
+}
+
+export class StorageDto {
+  @ApiProperty({ type: Number }) usedBytes!: number;
+  @ApiProperty({ type: Number, description: 'Used by the library, plus free space on its disk' })
+  totalBytes!: number;
 }

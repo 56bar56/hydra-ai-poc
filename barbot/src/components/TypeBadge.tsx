@@ -1,5 +1,5 @@
-import type { DocumentType } from '../api/types'
+import type { KnowledgeDocument } from '../api/types'
 
-export function TypeBadge({ type }: { type: DocumentType }) {
+export function TypeBadge({ type }: { type: KnowledgeDocument['type'] }) {
   return <span className={`type-badge type-${type}`}>{type.toUpperCase()}</span>
 }

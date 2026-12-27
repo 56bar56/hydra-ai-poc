@@ -13,25 +13,14 @@ import {
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { LibraryError } from '../library/errors.ts';
-import { Library, MAX_SEARCH_RESULTS } from '../library/library.ts';
-import {
-  presentAdded,
-  presentDeleted,
-  presentFile,
-  presentHits,
-  presentList,
-  presentPage,
-} from '../present.ts';
-import { AddedDto, ContentDto, DeletedDto, ErrorDto, FileDto, FileListDto, SearchDto } from './dto.ts';
+import { Library } from '../library/library.ts';
+import { presentAdded, presentDeleted, presentFile, presentList, presentPage } from '../present.ts';
+import { AddedDto, ContentDto, DeletedDto, ErrorDto, FileDto, FileListDto } from './dto.ts';
 import { UploadReceiver } from './upload.ts';
 
 const page = z.coerce.number().int().min(1).default(1);
 const listQuery = z.object({ page, page_size: z.coerce.number().int().min(1).max(200).default(50) });
 const contentQuery = z.object({ page });
-const searchQuery = z.object({
-  q: z.string('Write what to search for').min(1).max(2000),
-  limit: z.coerce.number().int().min(1).max(MAX_SEARCH_RESULTS).default(8),
-});
 
 @ApiTags('files')
 @ApiBearerAuth()
@@ -96,19 +85,9 @@ export class FilesController {
   async delete(@Param('id') id: string) {
     return presentDeleted(await this.#library.deleteFile(id));
   }
-
-  @Get('search')
-  @ApiOperation({ summary: 'Search by meaning and by words' })
-  @ApiQuery({ name: 'q', type: String })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: '1 to 20, default 8' })
-  @ApiOkResponse({ type: SearchDto })
-  async search(@Query() query: unknown) {
-    const { q, limit } = parse(searchQuery, query);
-    return presentHits(await this.#library.search(q, limit));
-  }
 }
 
-function parse<T extends z.ZodType>(schema: T, value: unknown): z.output<T> {
+export function parse<T extends z.ZodType>(schema: T, value: unknown): z.output<T> {
   const result = schema.safeParse(value);
   if (result.success) return result.data;
   const problems = result.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`);

@@ -37,7 +37,7 @@ export async function extractPdf(path: string): Promise<Extraction> {
   } catch (error) {
     const needsPassword = /password/i.test(error instanceof Error ? error.message : '');
     throw new LibraryError(
-      'EXTRACTION_FAILED',
+      needsPassword ? 'PASSWORD_PROTECTED' : 'EXTRACTION_FAILED',
       needsPassword
         ? 'This PDF is password-protected. Remove the password, then add it again.'
         : 'This PDF is damaged or not a valid PDF. Open it to check it, save a new copy, then add it again.',

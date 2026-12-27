@@ -100,10 +100,16 @@ describe('HTTP mode', () => {
     expect((await fetch(`${app.url}/docs`)).status).toBe(200);
     const docs = (await (await fetch(`${app.url}/docs-json`)).json()) as { paths: object };
     expect(Object.keys(docs.paths).sort()).toEqual([
+      '/api/documents',
+      '/api/documents/{id}',
+      '/api/documents/{id}/content',
+      '/api/documents/{id}/passages',
+      '/api/documents/{id}/retry',
       '/api/files',
       '/api/files/{id}',
       '/api/files/{id}/content',
       '/api/search',
+      '/api/storage',
     ]);
   });
 

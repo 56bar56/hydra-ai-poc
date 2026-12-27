@@ -1,8 +1,44 @@
+import type { Section } from '../types.ts';
 import type { Extraction } from './index.ts';
 
-export function decodeText(data: Buffer): Extraction {
+export function decodeText(data: Buffer, isMarkdown: boolean): Extraction {
   const { text, warnings } = decode(data);
+  if (isMarkdown) return { sections: splitAtHeadings(text), warnings };
   return { sections: [{ text, location: { kind: 'lines', from: 1, to: countLines(text) } }], warnings };
+}
+
+/** One section per Markdown heading. Joined together, the sections are exactly the original text. */
+function splitAtHeadings(text: string): Section[] {
+  const sections: Section[] = [];
+  let headings: string[] = [];
+  let current = { text: '', from: 1 };
+  let line = 1;
+  let fence: string | undefined;
+  const finish = () => {
+    if (current.text === '') return;
+    const location = { kind: 'lines' as const, from: current.from, to: line - 1 };
+    sections.push({
+      text: current.text,
+      location: headings.length > 0 ? { ...location, headings } : location,
+    });
+  };
+  for (const lineText of text.split(/(?<=\n)/)) {
+    // A "#" inside a code block is a comment, not a heading.
+    const mark = /^ {0,3}(`{3,}|~{3,})/.exec(lineText)?.[1];
+    if (mark && !fence) fence = mark;
+    else if (mark && fence && mark.startsWith(fence)) fence = undefined;
+
+    const heading = fence ? null : /^ {0,3}(#{1,6})[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*\r?\n?$/.exec(lineText);
+    if (heading) {
+      finish();
+      current = { text: '', from: line };
+      headings = [...headings.slice(0, heading[1]!.length - 1), heading[2]!];
+    }
+    current.text += lineText;
+    line++;
+  }
+  finish();
+  return sections;
 }
 
 export function countLines(text: string): number {

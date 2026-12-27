@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { posix } from 'node:path';
 import { SaxesParser } from 'saxes';
 import { openPromise, type Entry, type ZipFile } from 'yauzl';
@@ -29,6 +30,7 @@ export class OfficePackage {
   }
 
   static async open(path: string): Promise<OfficePackage> {
+    await checkOldFormat(path);
     // yauzl stops with an error if an entry unpacks to more than the size it declares.
     const zip = await openPromise(path, { autoClose: false, lazyEntries: true, validateEntrySizes: true });
     const entries = new Map<string, Entry>();
@@ -119,6 +121,22 @@ export class OfficePackage {
     }
     throw new Error(`Missing part ${expected}`);
   }
+}
+
+/** Office wraps files that have a password in its old, pre-2007 format. */
+async function checkOldFormat(path: string): Promise<void> {
+  const data = await readFile(path);
+  if (!data.subarray(0, 4).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0]))) return;
+  if (data.includes(Buffer.from('EncryptedPackage', 'utf16le'))) {
+    throw new LibraryError(
+      'PASSWORD_PROTECTED',
+      'This file is password-protected. Remove the password, then add it again.',
+    );
+  }
+  throw new LibraryError(
+    'EXTRACTION_FAILED',
+    'This file is in an old Office format. Save it as .docx, .xlsx or .pptx, then add it again.',
+  );
 }
 
 function localName(name: string): string {

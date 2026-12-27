@@ -75,7 +75,7 @@ describe('PDF', () => {
     });
     const locked = await app.addUpload('locked.pdf', makePdf(['secret'], { password: true }));
     expect(locked.error).toMatchObject({
-      code: 'EXTRACTION_FAILED',
+      code: 'PASSWORD_PROTECTED',
       message: expect.stringContaining('password'),
     });
   });
@@ -189,11 +189,14 @@ describe('Word', () => {
     });
     const otherZip = await app.addUpload('zip.docx', zipSync({ 'a.txt': strToU8('hello') }));
     expect(otherZip.error?.code).toBe('EXTRACTION_FAILED');
-    const oldOffice = await app.upload(
+    const oldOffice = await app.addUpload(
       'old.docx',
       new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]),
     );
-    expect(oldOffice.body.error).toMatchObject({ code: 'EXTRACTION_FAILED' });
+    expect(oldOffice.error).toMatchObject({
+      code: 'EXTRACTION_FAILED',
+      message: expect.stringContaining('old Office'),
+    });
 
     const entry = `<w:document xmlns:w="w"><w:p><w:r><w:t>${'x'.repeat(100_000)}</w:t></w:r></w:p></w:document>`;
     const claim = (size: number) => {

@@ -61,7 +61,7 @@ function splitGroup(group: ExtractedSection[]): TextChunk[] {
         if (section.location.kind !== 'lines') return section.location;
         const base = known.section === index ? known : { offset: 0, line: section.location.from };
         const location = locatePart(
-          { text: section.text.slice(base.offset, to), location: { kind: 'lines', from: base.line, to: 0 } },
+          { text: section.text.slice(base.offset, to), location: { ...section.location, from: base.line } },
           from - base.offset,
           to - base.offset,
         );

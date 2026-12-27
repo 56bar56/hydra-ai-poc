@@ -37,13 +37,8 @@ export function checkFirstBytes(type: FileType, start: Buffer): void {
   const isOldOffice = start.subarray(0, 4).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0]));
 
   if (type === 'docx' || type === 'xlsx' || type === 'pptx') {
-    if (isOldOffice) {
-      throw new LibraryError(
-        'EXTRACTION_FAILED',
-        `This .${type} file is password-protected or in an old Office format. Save it without a password as .${type}, then add it again.`,
-      );
-    }
-    if (!isZip) throw mismatch(type);
+    // The reader explains files with a password and files in an old format.
+    if (!isZip && !isOldOffice) throw mismatch(type);
     return;
   }
   if (type === 'pdf') {

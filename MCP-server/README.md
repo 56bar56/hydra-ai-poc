@@ -2,7 +2,7 @@
 
 A file library for our AI bot. Users upload files, and the bot can list, read and search them in Hebrew and English. It supports text, Markdown, code, PDF, Word, Excel and PowerPoint.
 
-- The harness UI uses the **HTTP API** at `/api`.
+- The UI in [barbot/](../barbot/) uses the **HTTP API** at `/api`.
 - The bot uses **MCP** at `/mcp`.
 - Local tools such as Claude Code can start it over **stdio**.
 
@@ -31,7 +31,7 @@ Bash:
 LIBRARY_API_TOKEN=choose-a-long-secret pnpm start
 ```
 
-The API documentation is at http://127.0.0.1:3717/docs.
+The API documentation is at http://127.0.0.1:3717/docs. To use it with the UI, see [Connect the UI](docs/harness-guide.md#connect-the-ui-barbot).
 
 **The library is empty after every restart** until the real database is connected. Original files are never changed or deleted.
 

@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { mkdir, open, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { basename, extname, join } from 'node:path';
+import { mkdir, open, readdir, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
+import { basename, dirname, extname, join } from 'node:path';
 import { splitIntoChunks } from './chunker.ts';
 import { cleanText, queryTerms, toSearchText } from './clean-text.ts';
 import type { Embedder } from './embedder.ts';
@@ -11,14 +11,17 @@ import { checkFirstBytes, fileTypeOf } from './file-types.ts';
 import { getPage, type TextPage } from './paging.ts';
 import { copyAllowedFile, resolveAllowedPath, tooLarge } from './path-guard.ts';
 import type { LibraryStore } from './store.ts';
-import type { Chunk, ChunkHit, FileRecord, Location, Progress, Section } from './types.ts';
+import type { Chunk, ChunkHit, FileRecord, FileType, Location, Progress, Section } from './types.ts';
 
 export const MAX_SAVED_TEXT_BYTES = 1024 * 1024;
 export const MAX_SEARCH_RESULTS = 20;
 const MAX_NAME_LENGTH = 200;
 const CANDIDATES = 40;
+const LIST_BATCH = 200;
 const RRF_K = 60;
 const EMBED_BATCH = 16;
+/** The score of a result that is first in both lists. */
+export const MAX_SCORE = 2 / (RRF_K + 1);
 
 export type AddOutcome = 'added' | 'updated' | 'already_exists';
 export interface AddResult {
@@ -93,6 +96,14 @@ export class Library {
     fileTypeOf(name, this.#options.codeExtensions);
   }
 
+  isType(name: string, types: FileType[]): boolean {
+    try {
+      return types.includes(fileTypeOf(name, this.#options.codeExtensions));
+    } catch {
+      return false;
+    }
+  }
+
   async listFiles(page: number, pageSize: number): Promise<{ files: FileRecord[]; total: number }> {
     return this.#store.listFiles((page - 1) * pageSize, pageSize);
   }
@@ -104,6 +115,12 @@ export class Library {
   }
 
   async readFile(id: string, page: number): Promise<{ file: FileRecord; page: TextPage }> {
+    const { file, sections } = await this.readSections(id);
+    return { file, page: getPage(sections, page) };
+  }
+
+  /** The full text of a file, in order. */
+  async readSections(id: string): Promise<{ file: FileRecord; sections: Section[] }> {
     const file = await this.getFile(id);
     if (file.status === 'processing') {
       throw new LibraryError(
@@ -114,7 +131,43 @@ export class Library {
     if (file.status === 'failed') {
       throw new LibraryError('FILE_NOT_READY', `"${file.name}" could not be indexed: ${file.error?.message}`);
     }
-    return { file, page: getPage(await this.#store.getSections(id), page) };
+    return { file, sections: await this.#store.getSections(id) };
+  }
+
+  /** Our copy of the original file, exactly as it was added. */
+  async getCopy(id: string): Promise<{ file: FileRecord; path: string }> {
+    const file = await this.getFile(id);
+    return { file, path: this.#copyPath(file) };
+  }
+
+  /** Space used by the library, and space still free on its disk. */
+  async getStorage(): Promise<{ usedBytes: number; freeBytes: number }> {
+    let usedBytes = 0;
+    for (let page = 1, seen = 0, total = 1; seen < total; page++) {
+      const list = await this.listFiles(page, LIST_BATCH);
+      if (list.files.length === 0) break;
+      for (const file of list.files) usedBytes += file.sizeBytes;
+      seen += list.files.length;
+      total = list.total;
+    }
+    const disk = await statfs(this.#options.filesDir);
+    return { usedBytes, freeBytes: disk.bavail * disk.bsize };
+  }
+
+  /** Indexes a failed file again, from our copy. Returns before it is done. */
+  async retry(id: string): Promise<FileRecord> {
+    return this.#exclusive(async () => {
+      const failed = await this.getFile(id);
+      if (failed.status !== 'failed') {
+        throw new LibraryError(
+          'NOT_FAILED',
+          `"${failed.name}" has not failed, so there is nothing to retry.`,
+        );
+      }
+      const file = newRecord(failed);
+      await this.#start(file, this.#copyPath(failed));
+      return file;
+    });
   }
 
   /** Adds a file from disk and waits until it is indexed. */
@@ -279,10 +332,9 @@ export class Library {
 
   /** Stores the copy and starts indexing. While a ready file is replaced, its old version stays in use. */
   async #start(file: FileRecord, incoming: string): Promise<Job> {
-    const folder = join(this.#options.filesDir, file.id);
-    const copy = join(folder, randomUUID());
-    await mkdir(folder, { recursive: true });
-    await rename(incoming, copy);
+    const copy = this.#copyPath(file);
+    await mkdir(dirname(copy), { recursive: true });
+    if (incoming !== copy) await rename(incoming, copy);
 
     const existing = await this.#store.getFile(file.id);
     if (!existing) await this.#store.createFile(file);
@@ -365,10 +417,12 @@ export class Library {
         updatedAt: new Date().toISOString(),
       };
       await this.#store.commitContent(ready, { sections, chunks, embeddingModel: embedder.model });
-      await this.#removeOtherCopies(file.id, copy);
+      await this.#removeOtherCopies(copy);
       return ready;
     } catch (error) {
-      await rm(copy, { force: true });
+      // Keep the copy of a failed file, so it can be retried. Other copies are of no use.
+      if ((await this.#store.getFile(file.id))?.sha256 === file.sha256) await this.#removeOtherCopies(copy);
+      else await rm(copy, { force: true });
       const reason = signal.aborted ? signal.reason : error;
       if (!(reason instanceof LibraryError) || reason.cause) {
         this.#options.logError(`Indexing file ${file.id} failed`, reason);
@@ -385,8 +439,13 @@ export class Library {
     }
   }
 
-  async #removeOtherCopies(id: string, keep: string): Promise<void> {
-    const folder = join(this.#options.filesDir, id);
+  /** Each version has its own copy, named after its content. */
+  #copyPath(file: FileRecord): string {
+    return join(this.#options.filesDir, file.id, file.sha256);
+  }
+
+  async #removeOtherCopies(keep: string): Promise<void> {
+    const folder = dirname(keep);
     for (const name of await readdir(folder)) {
       if (join(folder, name) !== keep) await rm(join(folder, name), { force: true });
     }
@@ -435,26 +494,33 @@ function combine(lists: ChunkHit[][]): SearchHit[] {
 }
 
 function newRecord(
-  details: Pick<FileRecord, 'name' | 'type' | 'origin' | 'sourcePath' | 'sizeBytes' | 'sha256'> & {
+  source: Pick<FileRecord, 'name' | 'type' | 'origin' | 'sourcePath' | 'sizeBytes' | 'sha256'> & {
     id?: string;
     createdAt?: string;
   },
 ): FileRecord {
+  const { name, type, origin, sourcePath, sizeBytes, sha256 } = source;
   const now = new Date().toISOString();
   return {
-    ...details,
-    id: details.id ?? randomUUID(),
+    name,
+    type,
+    origin,
+    sourcePath,
+    sizeBytes,
+    sha256,
+    id: source.id ?? randomUUID(),
     status: 'processing',
     progress: { stage: 'extracting', percent: 0 },
     error: null,
     warnings: [],
-    createdAt: details.createdAt ?? now,
+    createdAt: source.createdAt ?? now,
     updatedAt: now,
   };
 }
 
 function headingsOf(location: Location): string {
   if (location.kind === 'section') return location.headings.join(' > ');
+  if (location.kind === 'lines') return location.headings?.join(' > ') ?? '';
   return location.kind === 'sheet' ? location.sheet : '';
 }
 

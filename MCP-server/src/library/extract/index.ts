@@ -23,7 +23,7 @@ export async function extractFile(
 ): Promise<Extraction> {
   const extraction =
     type === 'text' || type === 'markdown' || type === 'code'
-      ? decodeText(await readFile(path, { signal }))
+      ? decodeText(await readFile(path, { signal }), type === 'markdown')
       : await extractInWorker(path, type, signal, timeLimitMs);
   if (!extraction.sections.some((section) => section.text.trim() !== '')) {
     throw new LibraryError(

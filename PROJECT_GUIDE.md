@@ -16,11 +16,13 @@ This is a POC for a local demo.
 
 | Part | Status |
 |---|---|
-| UI: layout, Hebrew/English, themes, Documents screen | Working, against a mock API |
+| UI: layout, Hebrew/English, themes, Documents screen | Working, against the mock API or the real MCP server |
 | UI: Chat and Search screens | Placeholders |
-| API for files, search, usage and storage | Proposed and implemented in the mock; needs team review |
+| API for files, search and storage | Implemented in the mock and the MCP server |
+| API for token usage | Mock only; belongs to the agent loop |
 | Chat API | Draft only |
-| Agent loop, MCP server, DB, Docker Compose | Not started |
+| MCP server | Working; files are kept in memory until the DB is ready |
+| Agent loop, DB, Docker Compose | Not started |
 
 Owners are listed in the [README](README.md#parts). Add your name when you take a part.
 
@@ -119,7 +121,7 @@ The folder is called `barbot`, the UI's earlier name.
 ### Connect a real backend
 
 1. Copy `barbot/.env.example` to `barbot/.env.local`.
-2. Set `BARBOT_API_URL`, for example `BARBOT_API_URL=http://localhost:3000`.
+2. Set `BARBOT_API_URL=http://127.0.0.1:3717`, and `BARBOT_API_TOKEN` to the same value as the MCP server's `LIBRARY_API_TOKEN`.
 3. Restart `npm run dev`. The mock is now off, and every `/api` request goes to that address.
 
 ### What the mock doesn't do

@@ -64,7 +64,7 @@ With the in-memory store, the library starts empty on every start. File copies a
 
 | Type | Location reported in results |
 |---|---|
-| Text, Markdown, code | Line range |
+| Text, Markdown, code | Line range, and the heading path in Markdown |
 | PDF | Page |
 | Word (`.docx`) | Heading path and paragraph range, because the file does not store page numbers |
 | Excel (`.xlsx`) | Sheet and row range |
@@ -139,8 +139,19 @@ All routes need `Authorization: Bearer <token>`. Nest generates a Swagger page f
 | `GET /api/files` | List files. Same paging as `list_files` |
 | `GET /api/files/{id}` | File details and indexing progress |
 | `GET /api/files/{id}/content?page=1` | Read text. Same result as `read_file` |
-| `GET /api/search?q=...&limit=8` | Search. Same result as `search_files` |
 | `DELETE /api/files/{id}` | Delete. Same result as `delete_file` |
+
+The UI in `barbot/` has its own contract, in [barbot/README.md](../../barbot/README.md). These calls follow it exactly and use the same library:
+
+| Call | What it does |
+|---|---|
+| `GET`, `POST /api/documents` | List all, or upload several files. Refused files do not stop the others |
+| `DELETE /api/documents/{id}` | Delete |
+| `POST /api/documents/{id}/retry` | Index a failed file again from our copy |
+| `GET /api/documents/{id}/content` | Download the original file |
+| `GET /api/documents/{id}/passages` | The text by page, slide, sheet or heading |
+| `GET /api/search?q=...&limit=8` | Search |
+| `GET /api/storage` | Used and total space |
 
 ### Indexing progress
 
@@ -285,11 +296,13 @@ MCP tools return errors as a result with `isError: true`. The API returns `{ "er
 | `FILE_NOT_FOUND` | 404 | No library file has this ID |
 | `PAGE_OUT_OF_RANGE` | 400 | The page does not exist. The message gives the valid range |
 | `FILE_NOT_READY` | 409 | The file is still being indexed, or indexing failed |
+| `NOT_FAILED` | 409 | A retry of a file that has not failed |
 | `NAME_EXISTS` | n/a | `save_text` was given a name already in use |
 | `FILE_TOO_LARGE` | 413 | Over the size limit. The message gives the limit |
 | `UNSUPPORTED_TYPE` | 415 | The type is not supported. The message lists those that are |
 | `NO_TEXT_FOUND` | 422 | The file has no text and may be scanned |
-| `EXTRACTION_FAILED` | 422 | The file is damaged, password-protected or took too long |
+| `PASSWORD_PROTECTED` | 422 | The file has a password |
+| `EXTRACTION_FAILED` | 422 | The file is damaged, in an old Office format or took too long |
 | `EMBEDDING_UNAVAILABLE` | 503 | Ollama or the model is missing. The message says how to fix it |
 | `INTERNAL_ERROR` | 500 | Anything unexpected. Details go to the log only |
 
@@ -315,7 +328,7 @@ The server reads `library.config.json` from the folder it is started in, or the 
 | `maxFileSizeMb` | `50` |
 | `codeExtensions` | A list of common code file types |
 | `port` | `3717` |
-| `allowedOrigins` | `[]` |
+| `allowedOrigins` | `http://localhost:5173` and `http://localhost:5174`, the UI's dev server |
 | `ollamaUrl` | `http://127.0.0.1:11434`. Only local addresses are accepted |
 | `embeddingModel` | `bge-m3` |
 | `store` | `memory` |

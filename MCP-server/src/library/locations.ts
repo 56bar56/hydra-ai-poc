@@ -6,7 +6,7 @@ export function locatePart(section: Section, start: number, end: number): Locati
   const from = section.location.from + countNewlines(section.text, 0, start);
   // A line break at the very end still belongs to the line before it.
   const to = from + countNewlines(section.text, start, Math.max(start, end - 1));
-  return { kind: 'lines', from, to };
+  return { ...section.location, from, to };
 }
 
 function countNewlines(text: string, start: number, end: number): number {
@@ -17,14 +17,18 @@ function countNewlines(text: string, start: number, end: number): number {
 
 /** True when two neighbouring sections may share a chunk. */
 export function canMerge(a: Location, b: Location): boolean {
-  if (a.kind === 'lines' && b.kind === 'lines') return true;
+  if (a.kind === 'lines' && b.kind === 'lines') return sameHeadings(a.headings, b.headings);
   if (a.kind === 'page' && b.kind === 'page') return a.page === b.page;
   if (a.kind === 'slide' && b.kind === 'slide') return a.slide === b.slide;
   if (a.kind === 'sheet' && b.kind === 'sheet') return a.sheet === b.sheet;
   if (a.kind === 'section' && b.kind === 'section') {
-    return JSON.stringify(a.headings) === JSON.stringify(b.headings);
+    return sameHeadings(a.headings, b.headings);
   }
   return false;
+}
+
+function sameHeadings(a: string[] = [], b: string[] = []): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 /** The range from one location to a later one that {@link canMerge} accepts. */

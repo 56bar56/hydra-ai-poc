@@ -9,12 +9,25 @@ npm test
 npm run build
 ```
 
-To use a real backend, copy `.env.example` to `.env.local` and set `BARBOT_API_URL`.
+### Use the real MCP server
+
+1. Start the MCP server with a token (see the [MCP server README](../MCP-server/README.md)).
+2. Copy `.env.example` to `.env.local` and set:
+
+   ```
+   BARBOT_API_URL=http://127.0.0.1:3717
+   BARBOT_API_TOKEN=<the same value as LIBRARY_API_TOKEN>
+   ```
+
+3. Restart `npm run dev`. The mock is now off.
+
+The dev server adds the token to each request, so it never reaches the browser. The token usage shows as unavailable, because `/api/usage` belongs to the agent loop, which does not exist yet.
+
 Fonts and icons are bundled, so the running app needs no internet access.
 
 ## API the UI expects
 
-Types are in [src/api/types.ts](src/api/types.ts). This is a proposal to agree on with the backend team.
+Types are in [src/api/types.ts](src/api/types.ts). The [MCP server](../MCP-server/docs/api.md#calls-for-the-ui) implements all of it except `/api/usage`.
 
 | Request | Response |
 |---|---|

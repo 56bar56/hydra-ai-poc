@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { DEFAULT_CODE_EXTENSIONS } from './library/file-types.ts';
 import { STORE_NAMES } from './stores/index.ts';
 
+/** The UI's dev server. Vite uses the second port when the first one is taken. */
+const UI_ORIGINS = ['http://localhost:5173', 'http://localhost:5174'];
 const LOCAL_HOSTS = ['127.0.0.1', 'localhost', '[::1]'];
 
 const configSchema = z.strictObject({
@@ -11,7 +13,7 @@ const configSchema = z.strictObject({
   maxFileSizeMb: z.number().positive().max(500).default(50),
   codeExtensions: z.array(z.string().regex(/^\.[a-z0-9]+$/)).default(DEFAULT_CODE_EXTENSIONS),
   port: z.int().min(0).max(65_535).default(3717),
-  allowedOrigins: z.array(z.url().transform((url) => new URL(url).origin)).default([]),
+  allowedOrigins: z.array(z.url().transform((url) => new URL(url).origin)).default(UI_ORIGINS),
   ollamaUrl: z
     .url()
     .refine((url) => URL.canParse(url) && LOCAL_HOSTS.includes(new URL(url).hostname), {

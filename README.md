@@ -26,7 +26,7 @@ Only the MCP server talks to the DB.
 |---|---|---|---|
 | UI | [barbot/](barbot/) | Fadi | Documents screen works; Chat and Search are placeholders |
 | Agent loop: reads the config, calls the model, uses the MCP tools | To be decided | To be decided | Not started |
-| MCP server: upload, indexing, search, reading | `mcp/` (proposed) | To be decided | Not started |
+| MCP server: upload, indexing, search, reading | [MCP-server/](MCP-server/) | Bar | Works with the UI; files are kept in memory until the DB is ready |
 | DB: schema and preloaded knowledge | `db/` (proposed) | To be decided | Not started |
 | Docker Compose: runs everything with one command | `docker-compose.yml` (proposed) | To be decided | Not started |
 
@@ -40,11 +40,11 @@ npm install
 npm run dev
 ```
 
-It starts with a mock API, so no other part is needed. In PowerShell, use `npm.cmd` if `npm` is blocked.
+It starts with a mock API, so no other part is needed. To use the real MCP server, see [barbot/README.md](barbot/README.md#use-the-real-mcp-server). In PowerShell, use `npm.cmd` if `npm` is blocked.
 
 ## API between the UI and the backend
 
-See [barbot/README.md](barbot/README.md) and [barbot/src/api/types.ts](barbot/src/api/types.ts). It is a proposal: please review it before building against it.
+See [barbot/README.md](barbot/README.md) and [barbot/src/api/types.ts](barbot/src/api/types.ts). The MCP server implements the calls for files, search and storage.
 
 ## Working together
 

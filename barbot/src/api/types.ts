@@ -15,7 +15,8 @@ export type DocumentError = 'password_protected' | 'unreadable' | 'internal'
 export interface KnowledgeDocument {
   id: string
   name: string
-  type: DocumentType
+  /** Users upload a DocumentType. The assistant can also add text and code files. */
+  type: DocumentType | 'txt' | 'code'
   sizeBytes: number
   status: DocumentStatus
   /** Set only when status is "failed". */

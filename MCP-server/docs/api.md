@@ -14,9 +14,11 @@ Every call to the file library. For how it all fits together, read the [harness 
 | [`GET /api/files`](#list-files) | List files |
 | [`GET /api/files/{id}`](#file-details-and-progress) | File details and indexing progress |
 | [`GET /api/files/{id}/content`](#read-the-text) | Read the text of a file |
-| [`GET /api/search`](#search) | Search all files |
 | [`DELETE /api/files/{id}`](#delete-a-file) | Delete a file |
+| [`/api/documents`, `/api/search`, `/api/storage`](#calls-for-the-ui) | The calls the UI in `barbot/` uses |
 | [`/mcp`](#mcp-tools-for-the-bot) | MCP tools for the bot |
+
+**Which calls to use:** the UI uses the [calls for the UI](#calls-for-the-ui). The `/api/files` calls work on the same files and give more detail, such as progress in percent.
 
 The TypeScript examples use this helper:
 
@@ -164,43 +166,78 @@ To get the whole text, call again with `next_page` until it is `null`, and join 
 
 **Errors:** `FILE_NOT_FOUND`, `FILE_NOT_READY`, `PAGE_OUT_OF_RANGE`, `INVALID_INPUT`
 
+## Calls for the UI
+
+These follow the contract in [barbot/README.md](../../barbot/README.md). The types are in [barbot/src/api/types.ts](../../barbot/src/api/types.ts). Our tests check that both sides still agree.
+
+| Call | Answer |
+|---|---|
+| `GET /api/documents` | All documents, newest first |
+| `POST /api/documents` | `202` with `accepted` and `rejected`. Send files in the field `files`, up to 50 at a time |
+| `DELETE /api/documents/{id}` | `204` |
+| `POST /api/documents/{id}/retry` | `202` with the document. `409` if it has not failed |
+| `GET /api/documents/{id}/content` | The original file, as a download |
+| `GET /api/documents/{id}/passages` | The text in order, by page, slide, sheet or heading. `409` if it is not ready |
+| `GET /api/search?q=` | [Search](#search) |
+| `GET /api/storage` | `usedBytes`, and `totalBytes` (used by the library, plus free space on its disk) |
+
+`GET /api/usage` and `POST /api/chat` are not here. They belong to the agent loop.
+
+A document:
+
+```json
+{
+  "id": "2eb8864d-b99d-4a4a-a8e0-df78acc4756a",
+  "name": "נוהל עבודה.pdf",
+  "type": "pdf",
+  "sizeBytes": 53982,
+  "status": "ready",
+  "error": null,
+  "uploadedAt": "2026-12-27T12:51:08.389Z"
+}
+```
+
+- **Upload** accepts `pdf`, `docx`, `pptx`, `xlsx` and `md`. A refused file is in `rejected` with the reason `unsupported_type` or `too_large`, and the other files are still added. A file whose content does not match its name is also `unsupported_type`. A file the library already has is returned in `accepted` as the existing document.
+- **`type`** can also be `txt` or `code`, for files the bot added.
+- **`error`** is `password_protected`, `unreadable` (damaged, scanned or an old format) or `internal` (such as Ollama not running).
+
 ## Search
 
 `GET /api/search?q=...&limit=8`
 
 | Parameter | Default | Allowed |
 |---|---|---|
-| `q` | Required | 1 to 2,000 characters |
+| `q` | Required | Up to 2,000 characters. Empty text returns `[]` |
 | `limit` | 8 | 1 to 20 |
 
 ```ts
 const query = encodeURIComponent('כמה ימי חופשה מגיעים לי?');
-const { results } = await api(`/api/search?q=${query}&limit=5`);
+const hits = await api(`/api/search?q=${query}&limit=5`);
 ```
 
 **Answer:** best match first
 
 ```json
-{
-  "results": [
-    {
-      "file_id": "2eb8864d-b99d-4a4a-a8e0-df78acc4756a",
-      "file_name": "נוהל עבודה.pdf",
-      "location": { "kind": "page", "label": "page 2", "page": 2 },
-      "score": 0.03279,
-      "text": "חופשה שנתית\nכל עובד זכאי ל-18 ימי חופשה בשנה..."
-    }
-  ]
-}
+[
+  {
+    "documentId": "2eb8864d-b99d-4a4a-a8e0-df78acc4756a",
+    "documentName": "נוהל עבודה.pdf",
+    "location": { "kind": "page", "value": "2" },
+    "text": "חופשה שנתית\nכל עובד זכאי ל-18 ימי חופשה בשנה...",
+    "score": 1
+  }
+]
 ```
 
-`score` only orders the results. The closest parts are returned even when nothing answers the question. `results` is empty when no file is ready.
+`kind` is `page`, `slide`, `sheet` or `section`. `value` is the page or slide number, the sheet name or the heading. Text without a heading uses the file name.
+
+`score` is from 0 to 1 and only orders the results. It is not a confidence. The closest parts are returned even when nothing answers the question. The list is empty when no file is ready.
 
 **Errors:** `INVALID_INPUT`, `EMBEDDING_UNAVAILABLE`
 
 ### Locations
 
-`label` is ready to show. The other fields depend on `kind`:
+This is the form used by the MCP tools and the `/api/files` calls. `label` is ready to show. The other fields depend on `kind`:
 
 | `kind` | Files | Fields | Example of `label` |
 |---|---|---|---|
@@ -208,7 +245,7 @@ const { results } = await api(`/api/search?q=${query}&limit=5`);
 | `slide` | PowerPoint | `slide` | `slide 7` |
 | `sheet` | Excel | `sheet`, `from_row`, `to_row` | `sheet "Staff", rows 2-40` |
 | `section` | Word | `headings`, `from_paragraph`, `to_paragraph` | `Travel > paragraphs 7-8` |
-| `lines` | Text, Markdown, code | `from_line`, `to_line` | `lines 1-20` |
+| `lines` | Text, Markdown, code | `from_line`, `to_line`, and `headings` for Markdown | `Setup > lines 1-20` |
 
 ## Delete a file
 
@@ -240,7 +277,7 @@ const result = await client.callTool({ name: 'search_files', arguments: { query:
 
 | Tool | Input | Returns |
 |---|---|---|
-| `search_files` | `query`, `limit` (default 8, at most 20) | The same as [Search](#search) |
+| `search_files` | `query`, `limit` (default 8, at most 20) | `results`: a list with `file_id`, `file_name`, `location` ([form](#locations)), `score` and `text` |
 | `read_file` | `file_id`, `page` (default 1) | The same as [Read the text](#read-the-text) |
 | `list_files` | `page`, `page_size` (default 50) | The same as [List files](#list-files) |
 | `add_file` | `path`, the full path of a file on disk | `result` and `file`, as in [Upload](#upload-a-file) |
@@ -299,7 +336,8 @@ await client.callTool(
 | `FILE_NOT_READY` | 409 | Wait until the file is `ready`, or show why it failed |
 | `FILE_TOO_LARGE` | 413 | Show the limit from the message |
 | `UNSUPPORTED_TYPE` | 415 | Show the supported types from the message |
-| `EXTRACTION_FAILED` | 422 | The file is damaged, has a password or took too long. Show the message |
+| `NOT_FAILED` | 409 | Only a failed document can be retried |
+| `EXTRACTION_FAILED` | 422 | The file is damaged, in an old format or took too long. Show the message |
 | `INTERNAL_ERROR` | 500 | Show a general error and check the library's log |
 | `EMBEDDING_UNAVAILABLE` | 503 | Ollama is not running, or the model is missing. The message says how to fix it |
 
@@ -308,6 +346,7 @@ Only in a file's `error` field:
 | Code | Meaning |
 |---|---|
 | `NO_TEXT_FOUND` | The file has no text. A PDF may be scanned |
+| `PASSWORD_PROTECTED` | The file has a password. Ask the user to remove it and upload the file again |
 
 `EXTRACTION_FAILED` and `EMBEDDING_UNAVAILABLE` can also appear there.
 
