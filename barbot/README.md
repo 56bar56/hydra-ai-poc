@@ -21,13 +21,13 @@ npm run build
 
 3. Restart `npm run dev`. The mock is now off.
 
-The dev server adds the token to each request, so it never reaches the browser. The token usage shows as unavailable, because `/api/usage` belongs to the agent loop, which does not exist yet.
+The dev server adds the token to each request, so it never reaches the browser. Chat fails and token usage shows as unavailable in this mode, because `/api/chat` and `/api/usage` belong to the agent loop, which does not exist yet.
 
 Fonts and icons are bundled, so the running app needs no internet access.
 
 ## API the UI expects
 
-Types are in [src/api/types.ts](src/api/types.ts). The [MCP server](../MCP-server/docs/api.md#calls-for-the-ui) implements all of it except `/api/usage`.
+Types are in [src/api/types.ts](src/api/types.ts). The [MCP server](../MCP-server/docs/api.md#calls-for-the-ui) implements all of it except `/api/usage` and `/api/chat`.
 
 | Request | Response |
 |---|---|

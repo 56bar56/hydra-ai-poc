@@ -16,13 +16,13 @@ This is a POC for a local demo.
 
 | Part | Status |
 |---|---|
-| UI: layout, Hebrew/English, themes, Documents and Chat screens | Working, against a mock API |
+| UI: layout, Hebrew/English, themes, Documents screen | Working, against the mock API or the real MCP server |
+| UI: Chat screen | Working, against the mock API only, until the agent loop exists |
 | UI: Search screen | Placeholder |
-| API for files, search, usage and storage | Proposed and implemented in the mock; needs team review |
-| Chat API | Proposed and implemented in the mock; needs team review |
-| Agent loop, MCP server, DB, Docker Compose | Not started |
-| API for token usage | Mock only; belongs to the agent loop |
 | MCP server | Working; files are kept in memory until the DB is ready |
+| API for files, search and storage | Implemented in the mock and the MCP server |
+| API for chat and token usage | Implemented in the mock only; needs team review; belongs to the agent loop |
+| Agent loop, DB, Docker Compose | Not started |
 
 Owners are listed in the [README](README.md#parts). Add your name when you take a part.
 
@@ -101,7 +101,7 @@ Setup steps are in the [README](README.md#run-the-ui). Run these in `barbot/`:
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Starts the UI with the mock API |
+| `npm run dev` | Starts the UI with the mock API, or with the real MCP server if `.env.local` is set |
 | `npm test` | Runs the tests |
 | `npm run build` | Checks types and builds |
 
@@ -123,7 +123,7 @@ The folder is called `barbot`, the UI's earlier name.
 
 1. Copy `barbot/.env.example` to `barbot/.env.local`.
 2. Set `BARBOT_API_URL=http://127.0.0.1:3717`, and `BARBOT_API_TOKEN` to the same value as the MCP server's `LIBRARY_API_TOKEN`.
-3. Restart `npm run dev`. The mock is now off, and every `/api` request goes to that address.
+3. Restart `npm run dev`. The mock is now off, and every `/api` request goes to that address. Chat and token usage don't work in this mode until the agent loop exists.
 
 ### What the mock doesn't do
 
