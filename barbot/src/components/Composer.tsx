@@ -6,6 +6,8 @@ import { isBlocked, type ResolvedScope, type Scope } from '../scope'
 import { ScopeMenu } from './ScopeMenu'
 
 interface Props {
+  /** Text to start with, for the user to change and send. */
+  draft: string
   answering: boolean
   scope: ResolvedScope
   /** Missing when the server cannot limit an answer to some documents. */
@@ -14,9 +16,9 @@ interface Props {
   onStop: () => void
 }
 
-export function Composer({ answering, scope, onScopeChange, onSend, onStop }: Props) {
+export function Composer({ draft, answering, scope, onScopeChange, onSend, onStop }: Props) {
   const { t } = usePreferences()
-  const [text, setText] = useState('')
+  const [text, setText] = useState(draft)
   const input = useRef<HTMLTextAreaElement>(null)
   const { readyCount } = scope
   const blocked = isBlocked(scope)
