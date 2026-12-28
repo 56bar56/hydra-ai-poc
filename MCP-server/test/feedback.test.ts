@@ -35,6 +35,12 @@ const feedback: Ui.AnswerFeedback = {
   model: 'Qwen3 4B',
 };
 
+it('saves an answer that cites a section with a long heading path', async () => {
+  const value = Array.from({ length: 9 }, (_, i) => `${i} ${'long heading '.repeat(40)}`).join(' > ');
+  const sources = [{ ...feedback.sources[0]!, location: { kind: 'section', value } }];
+  expect((await call('PUT', `/${randomUUID()}`, { ...feedback, sources })).status).toBe(204);
+});
+
 it('saves, replaces and deletes feedback', async () => {
   const [first, second] = [randomUUID(), randomUUID()];
   expect(await call('PUT', `/${first}`, feedback)).toEqual({ status: 204, body: null });

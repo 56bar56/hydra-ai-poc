@@ -12,7 +12,7 @@ For each question, the agent:
 
 1. Searches the files through the MCP server.
 2. Gives the model the question and the text that was found, as numbered sources. The model can search again with other words.
-3. Streams the answer to the UI, and adds the source behind each `[1]`.
+3. Streams the answer to the UI, and adds the source behind each `[1]`. Brackets inside code stay as they are. When the model searches again, only its last step decides whether an answer was found.
 
 When the model says that the sources have no answer, the UI shows "not found".
 

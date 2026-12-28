@@ -68,8 +68,7 @@ function Answer({ answer, canAnswerAgain, activeNumber, onCite, onAnswerAgain, o
 
         {status === 'done' && !found && (
           <p className="answer-note">
-            {!content && `${t('answerNotFound')} `}
-            {t('notFoundHint')} <Link to="/documents">{t('documents')}</Link>
+            {t('answerNotFound')} {t('notFoundHint')} <Link to="/documents">{t('documents')}</Link>
           </p>
         )}
         {status === 'done' && found && citations.length === 0 && <p className="answer-note caution">{t('noSources')}</p>}

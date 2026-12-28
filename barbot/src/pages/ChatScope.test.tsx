@@ -91,8 +91,8 @@ it('does not send answers from another scope to the model', async () => {
   await screen.findByRole('button', { name: /^Searching in/ })
   await ask('How does rollback work?')
   await choose(/Security/)
-  await ask('And the encryption?')
-  expect(sent[1].messages).toEqual([{ role: 'user', content: 'And the encryption?' }])
+  await ask('And AES-256?')
+  expect(sent[1].messages).toEqual([{ role: 'user', content: 'And AES-256?' }])
 
   // Everything may be used again when all documents are searched.
   await choose(/All documents/)

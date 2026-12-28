@@ -29,7 +29,7 @@ const feedbackSchema = z
         z.object({
           documentId: z.string().max(100),
           documentName: z.string().max(300),
-          location: z.object({ kind: z.enum(SOURCE_KINDS), value: z.string().max(1000) }),
+          location: z.object({ kind: z.enum(SOURCE_KINDS), value: z.string().max(20_000) }),
         }),
       )
       .max(100),

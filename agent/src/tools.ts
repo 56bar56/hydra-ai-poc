@@ -1,5 +1,6 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import type { Source } from './events.ts';
+import { toSource, type SearchResult } from './source.ts';
 
 export interface Tool {
   name: string;
@@ -21,15 +22,6 @@ export interface Tools {
   list: Tool[];
   call: (name: string, input: Record<string, unknown>, signal: AbortSignal) => Promise<ToolResult>;
   close: () => Promise<void>;
-}
-
-interface SearchResults {
-  results: {
-    file_id: string;
-    file_name: string;
-    location: { kind: string; page?: number; slide?: number; sheet?: string; headings?: string[] };
-    text: string;
-  }[];
 }
 
 export interface FileList {
@@ -59,7 +51,7 @@ export async function connectTools(url: string, token: string, allowed: string[]
       return {
         text,
         isError: false,
-        sources: (result.structuredContent as unknown as SearchResults).results.map(toSource),
+        sources: (result.structuredContent as unknown as { results: SearchResult[] }).results.map(toSource),
       };
     },
     close: () => client.close(),
@@ -95,14 +87,4 @@ function withoutFileIds(parameters: Record<string, unknown>): Record<string, unk
 
 function without(object: Record<string, unknown>, key: string): Record<string, unknown> {
   return Object.fromEntries(Object.entries(object).filter(([name]) => name !== key));
-}
-
-/** The places must be named like in GET /api/documents/:id/passages, so the UI can open them. */
-function toSource({ file_id, file_name, location, text }: SearchResults['results'][number]): Source {
-  const source = { documentId: file_id, documentName: file_name, passage: text.trim() };
-  if (location.kind === 'page' || location.kind === 'slide') {
-    return { ...source, location: { kind: location.kind, value: String(location[location.kind]) } };
-  }
-  if (location.kind === 'sheet') return { ...source, location: { kind: 'sheet', value: location.sheet! } };
-  return { ...source, location: { kind: 'section', value: location.headings?.at(-1) ?? file_name } };
 }

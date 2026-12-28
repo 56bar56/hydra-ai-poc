@@ -121,7 +121,8 @@ export class UploadResultDto {
 
 export class SourceLocationDto {
   @ApiProperty({ enum: ['page', 'slide', 'sheet', 'section'] }) kind!: string;
-  @ApiProperty({ type: String, description: 'Page or slide number, sheet name, or heading' }) value!: string;
+  @ApiProperty({ type: String, description: 'Page or slide number, sheet name, or heading path' })
+  value!: string;
 }
 
 export class PassageDto {
