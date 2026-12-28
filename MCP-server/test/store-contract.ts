@@ -11,6 +11,12 @@ export const STORE_CHECKS: Record<string, (store: LibraryStore) => Promise<void>
     await store.createFile(file);
     assert.deepEqual(await store.getFile(file.id), file);
     assert.equal(await store.getFile(randomUUID()), null);
+    const replacement = { name: 'חדש.pdf', status: 'failed' as const, error: { code: 'X', message: 'why' } };
+    const changes = { version: 3, versionCreatedAt: '2026-03-03T00:00:00.000Z', replacement };
+    await store.updateFile(file.id, changes);
+    assert.deepEqual(await store.getFile(file.id), { ...file, ...changes });
+    await store.updateFile(file.id, { replacement: null });
+    assert.equal((await store.getFile(file.id))?.replacement, null);
   },
 
   'finds nothing for an ID that is not a UUID': async (store) => {
@@ -107,6 +113,53 @@ export const STORE_CHECKS: Record<string, (store: LibraryStore) => Promise<void>
     );
     assert.deepEqual(await wordHits(store, 'old'), []);
     assert.equal((await store.searchByMeaning(vector(1), 10)).length, 1);
+  },
+
+  'keeps collections, and takes deleted files out of them': async (store) => {
+    const [a, b] = [record(), record()];
+    for (const file of [a, b]) await store.createFile(file);
+    const first = {
+      id: randomUUID(),
+      name: 'נהלי HR',
+      description: '',
+      fileIds: [],
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    const second = { ...first, id: randomUUID(), name: 'Second', createdAt: '2026-01-02T00:00:00.000Z' };
+    for (const collection of [first, second]) await store.createCollection(collection);
+    const files = async () => (await store.listCollections()).map(({ fileIds }) => fileIds);
+
+    await store.setFileCollections(a.id, [first.id, second.id, second.id]);
+    await store.setFileCollections(b.id, [second.id]);
+    assert.deepEqual(await files(), [[a.id], [a.id, b.id]]);
+    await store.setFileCollections(b.id, []);
+    await store.updateCollection(first.id, { description: 'HR' });
+    assert.deepEqual((await store.listCollections())[0], { ...first, description: 'HR', fileIds: [a.id] });
+    await store.deleteFile(a.id);
+    assert.deepEqual(await files(), [[], []]);
+    assert.equal(await store.deleteCollection(first.id), true);
+    assert.equal(await store.deleteCollection(first.id), false);
+    assert.equal((await store.listFiles(0, 10)).total, 1);
+  },
+
+  'searches and lists only the given files': async (store) => {
+    const wanted = await add(store, ['one match']);
+    for (let i = 0; i < 5; i++) await add(store, ['match match match']);
+    const only = [wanted.id, randomUUID(), 'a\0b']; // unknown IDs are ignored
+    for (const hits of [
+      await store.searchByWords(['match'], 1, only),
+      await store.searchByMeaning(vector(1), 1, only),
+    ]) {
+      assert.deepEqual(
+        hits.map(({ chunk }) => chunk.fileId),
+        [wanted.id],
+      );
+    }
+    assert.equal((await store.listFiles(0, 10, only)).total, 1);
+    // An empty list means no files. It must never mean all of them.
+    assert.deepEqual(await store.searchByWords(['match'], 9, []), []);
+    assert.deepEqual(await store.searchByMeaning(vector(1), 9, []), []);
+    assert.equal((await store.listFiles(0, 10, [])).total, 0);
   },
 
   'keeps the old content when a replacement fails': async (store) => {
@@ -240,6 +293,9 @@ function record(changes: Partial<FileRecord> = {}): FileRecord {
     progress: null,
     error: null,
     warnings: [],
+    version: 1,
+    versionCreatedAt: '2026-01-01T00:00:00.000Z',
+    replacement: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     ...changes,

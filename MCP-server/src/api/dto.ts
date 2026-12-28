@@ -79,6 +79,21 @@ export class DeletedDto {
 
 // The formats of the UI, from barbot/src/api/types.ts.
 
+export class ReplacementDto {
+  @ApiProperty({ type: String }) name!: string;
+  @ApiProperty({ enum: ['processing', 'failed'] }) status!: string;
+  @ApiProperty({ enum: ['password_protected', 'unreadable', 'internal'], nullable: true }) error!:
+    string | null;
+}
+
+export class CollectionDto {
+  @ApiProperty({ type: String, format: 'uuid' }) id!: string;
+  @ApiProperty({ type: String }) name!: string;
+  @ApiProperty({ type: String }) description!: string;
+  @ApiProperty({ type: [String] }) documentIds!: string[];
+  @ApiProperty({ type: String, format: 'date-time' }) createdAt!: string;
+}
+
 export class DocumentDto {
   @ApiProperty({ type: String, format: 'uuid' }) id!: string;
   @ApiProperty({ type: String }) name!: string;
@@ -88,6 +103,9 @@ export class DocumentDto {
   @ApiProperty({ enum: ['password_protected', 'unreadable', 'internal'], nullable: true }) error!:
     string | null;
   @ApiProperty({ type: String, format: 'date-time' }) uploadedAt!: string;
+  @ApiProperty({ type: Number, description: 'The version in use, from 1' }) version!: number;
+  @ApiProperty({ type: String, format: 'date-time' }) versionUploadedAt!: string;
+  @ApiProperty({ type: ReplacementDto, nullable: true }) replacement!: ReplacementDto | null;
 }
 
 export class RejectedDto {

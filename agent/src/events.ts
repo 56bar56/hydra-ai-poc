@@ -27,6 +27,8 @@ export interface ModelList {
   local: string[];
   /** These need an API key. */
   online: string[];
+  /** Tells the UI that `documentIds` in a question is obeyed. */
+  canLimitDocuments: true;
 }
 
 export type ModelErrorCode = 'invalid_key' | 'unreachable' | 'model_not_found';

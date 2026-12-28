@@ -164,6 +164,7 @@ it('lists the models, starting with the built-in one', async () => {
     current: 'Qwen',
     local: ['Qwen', 'Phi', 'Missing', 'Wrong address', 'Not an address', 'Internet'],
     online: ['Claude', 'GPT', 'Gone'],
+    canLimitDocuments: true,
   });
 });
 

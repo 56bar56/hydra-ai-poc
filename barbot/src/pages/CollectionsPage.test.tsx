@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createMockApi } from '../../mock/handler'
+import { api, ApiError } from '../api/client'
 import { App } from '../App'
 import { PreferencesProvider } from '../preferences'
 
@@ -29,6 +30,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -110,6 +112,71 @@ it('keeps the choices open when saving fails', async () => {
   await userEvent.click(dialog().getByRole('button', { name: 'Save' }))
   expect((await dialog().findByRole('alert')).textContent).toBe('That did not work. Try again.')
   expect(dialog().getByLabelText('Security')).toHaveProperty('checked', true)
+})
+
+/** Opens a collection and uploads there. Node cannot parse a form with jsdom's File, so the mock gets the form as it is. */
+async function uploadIn(collection: string, ...files: File[]) {
+  const send = async (path: string, field: string, file: File) => {
+    const form = new FormData()
+    form.append(field, file)
+    const request = new Request(`http://mock.local/api${path}`, { method: 'POST' })
+    const response = await handle(Object.assign(request, { formData: async () => form }))
+    if (response.status !== 202) throw new ApiError(response.status)
+    return response.json()
+  }
+  vi.spyOn(api, 'uploadDocument').mockImplementation((file) => send('/documents', 'files', file))
+  vi.spyOn(api, 'replaceDocument').mockImplementation((id, file) => send(`/documents/${id}/replacement`, 'file', file))
+  await userEvent.click(await screen.findByRole('link', { name: `Show the documents in ${collection}` }))
+  await screen.findByText(`Files you add here go into "${collection}"`)
+  await userEvent.upload(screen.getByLabelText('Upload files', { selector: 'input' }), files)
+}
+const uploadsDone = () => waitFor(() => expect(screen.queryByRole('list', { name: 'Uploads' })).toBeNull())
+const rowOf = async (name: string) =>
+  within((await within(await screen.findByRole('table')).findByText(name)).closest('tr')!)
+const tagsOf = async (name: string) => (await rowOf(name)).getAllByRole('listitem').map((tag) => tag.textContent)
+
+it('puts files that are uploaded inside a collection in that collection', async () => {
+  renderAt('/collections')
+  await uploadIn('Security', new File(['a'], 'a.md'), new File(['b'], 'b.md'))
+  await uploadsDone()
+  expect(await tagsOf('a.md')).toEqual(['Security'])
+  expect(await tagsOf('b.md')).toEqual(['Security'])
+})
+
+it('keeps the other collections of a document that is replaced from inside a collection', async () => {
+  renderAt('/collections')
+  await uploadIn('Security', new File(['new'], 'API Notes.md'))
+  await userEvent.click(await screen.findByRole('button', { name: 'Replace' }))
+  await uploadsDone()
+  expect((await tagsOf('API Notes.md')).sort()).toEqual(['Security', 'צוות Hydra'])
+})
+
+it('adds a document to the open collection when the same file is uploaded there again', async () => {
+  renderAt('/collections')
+  const file = new File(['same'], 'a.md')
+  await uploadIn('צוות Hydra', file)
+  await uploadsDone()
+  // The file must be ready before the server compares its content.
+  await waitFor(async () => expect((await rowOf('a.md')).getByText('Ready')).toBeTruthy(), { timeout: 10_000 })
+  await userEvent.click(screen.getByRole('link', { name: /^Collections/ }))
+  await uploadIn('Security', file)
+  await userEvent.click(await screen.findByRole('button', { name: 'Replace' }))
+  await uploadsDone()
+  expect((await tagsOf('a.md')).sort()).toEqual(['Security', 'צוות Hydra'])
+}, 20_000)
+
+it('says when a file did not get into the collection, and adds it without a second upload', async () => {
+  renderAt('/collections')
+  await screen.findByRole('heading', { name: 'Security' })
+  const working = handle
+  handle = async (request) => (request.method === 'PUT' ? new Response(null, { status: 500 }) : working(request))
+  await uploadIn('Security', new File(['a'], 'a.md'))
+  expect((await screen.findByRole('alert')).textContent).toMatch('not added to the collection')
+  handle = working
+  await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+  await uploadsDone()
+  expect(await tagsOf('a.md')).toEqual(['Security'])
+  expect(api.uploadDocument).toHaveBeenCalledTimes(1)
 })
 
 it('still shows the documents when the server has no collections API', async () => {

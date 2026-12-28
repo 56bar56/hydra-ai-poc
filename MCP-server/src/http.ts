@@ -21,7 +21,7 @@ export async function createHttpApp(
 ): Promise<NestExpressApplication> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule.register(options), {
     logger: new StderrLogger(),
-    bodyParser: false, // no API call takes a JSON body, and MCP reads its own
+    bodyParser: false, // json-body.ts reads the few JSON bodies of the API, and MCP reads its own
     abortOnError: false,
   });
   app.disable('x-powered-by');

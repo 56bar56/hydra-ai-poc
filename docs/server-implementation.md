@@ -1,5 +1,7 @@
 # Server code for the three features
 
+**Done on 28 December 2026:** the code below is now in `MCP-server/` and `agent/`. This page only explains how it was planned.
+
 For Bar, and for Bar's coding agent. This is complete code for everything in [server-work-for-bar.md](server-work-for-bar.md): collections, document versions and question scope.
 
 **It is a proposal, and it is not in the server yet.** Use all of it, take parts of it, or write your own. The rules in the three descriptions count, not this code.

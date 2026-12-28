@@ -2,10 +2,11 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState, type
 import { api, ApiError } from './api/client'
 import { documentTypeOf, MAX_FILE_BYTES, type KnowledgeDocument, type RejectReason } from './api/types'
 import { useApi } from './api/useApi'
+import { useCollections } from './collections'
 
 const MAX_PARALLEL_UPLOADS = 3
 
-export type UploadError = RejectReason | 'upload_failed' | 'same_content' | 'document_removed'
+export type UploadError = RejectReason | 'upload_failed' | 'same_content' | 'document_removed' | 'not_in_collection'
 
 /** A file that is not in the knowledge base yet: waiting, uploading or refused. */
 export interface Upload {
@@ -21,13 +22,17 @@ export interface Upload {
    * document. "confirm": the user chose this file as a new version.
    */
   question: 'same_name' | 'confirm' | null
+  /** The collection to put the document in, or null for none. */
+  collectionId: string | null
+  /** Set when the file has arrived, but is not in its collection yet. */
+  documentId: string | null
 }
 
 interface Documents {
   documents: KnowledgeDocument[] | null
   failed: boolean
   uploads: Upload[]
-  upload: (files: File[]) => void
+  upload: (files: File[], collectionId?: string | null) => void
   /** Adds a file as a new version. The user confirms it with `answer`. */
   replace: (document: KnowledgeDocument, file: File) => void
   answer: (key: number, choice: 'replace' | 'keep_both') => void
@@ -66,6 +71,7 @@ function validate(file: File): UploadError | null {
 /** Holds the document list and running uploads, so uploads continue when the user changes screens. */
 export function DocumentsProvider({ children }: { children: ReactNode }) {
   const { data: documents, failed, reload, update } = useApi(api.listDocuments, refreshFasterWhileBusy)
+  const { addTo } = useCollections()
   const [uploads, setUploads] = useState<Upload[]>([])
   const queue = useRef<Upload[]>([])
   const active = useRef(0)
@@ -80,14 +86,31 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const startUploads = useCallback(() => {
-    async function send({ key, file, replaces }: Upload) {
+    async function finish(key: number, documentId: string | undefined, collectionId: string | null) {
+      reload()
+      if (documentId && collectionId) {
+        patchUpload(key, { documentId })
+        try {
+          await addTo(documentId, collectionId)
+        } catch {
+          patchUpload(key, { error: 'not_in_collection' })
+          return
+        }
+      }
+      dismissUpload(key)
+    }
+
+    async function send({ key, file, replaces, collectionId, documentId }: Upload) {
       const onProgress = (progress: number) => patchUpload(key, { progress })
       try {
+        if (documentId) {
+          await finish(key, documentId, collectionId)
+          return
+        }
         if (replaces) {
           const document = await api.replaceDocument(replaces.id, file, onProgress)
           update((current) => current.map((item) => (item.id === document.id ? document : item)))
-          dismissUpload(key)
-          reload()
+          await finish(key, document.id, collectionId)
           return
         }
         const result = await api.uploadDocument(file, onProgress)
@@ -98,10 +121,15 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
         }
         const added = new Set(result.accepted.map(({ id }) => id))
         update((current) => [...result.accepted, ...current.filter(({ id }) => !added.has(id))])
-        dismissUpload(key)
-        reload()
+        await finish(key, result.accepted[0]?.id, collectionId)
       } catch (failure) {
-        patchUpload(key, { error: replaces ? replaceError(failure) : 'upload_failed' })
+        const error = replaces ? replaceError(failure) : 'upload_failed'
+        if (replaces && collectionId && error === 'same_content') {
+          // The document is already here, so it only has to go into the collection.
+          await finish(key, replaces.id, collectionId)
+        } else {
+          patchUpload(key, { error })
+        }
       } finally {
         active.current--
         startUploads()
@@ -112,11 +140,13 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
       active.current++
       void send(queue.current.shift()!)
     }
-  }, [dismissUpload, patchUpload, reload, update])
+  }, [addTo, dismissUpload, patchUpload, reload, update])
 
   const add = useCallback(
-    (items: Pick<Upload, 'file' | 'replaces' | 'question'>[]) => {
-      const added = items.map((item) => ({ ...item, key: nextKey.current++, progress: 0, error: validate(item.file) }))
+    (items: Pick<Upload, 'file' | 'replaces' | 'question' | 'collectionId'>[]) => {
+      const added = items.map((item) => ({
+        ...item, key: nextKey.current++, progress: 0, error: validate(item.file), documentId: null,
+      }))
       setUploads((current) => [...current, ...added])
       queue.current.push(...added.filter(({ error, question }) => !error && !question))
       startUploads()
@@ -125,7 +155,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
   )
 
   const upload = useCallback(
-    (files: File[]) => {
+    (files: File[], collectionId: string | null = null) => {
       add(
         files.map((file) => {
           const name = file.name.toLowerCase()
@@ -134,6 +164,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
             file,
             replaces: existing ? { id: existing.id, name: existing.name } : null,
             question: existing ? 'same_name' : null,
+            collectionId,
           }
         }),
       )
@@ -142,7 +173,8 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
   )
 
   const replace = useCallback(
-    ({ id, name }: KnowledgeDocument, file: File) => add([{ file, replaces: { id, name }, question: 'confirm' }]),
+    ({ id, name }: KnowledgeDocument, file: File) =>
+      add([{ file, replaces: { id, name }, question: 'confirm', collectionId: null }]),
     [add],
   )
 

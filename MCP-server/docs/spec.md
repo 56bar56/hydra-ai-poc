@@ -117,9 +117,9 @@ Every tool has input and output schemas and returns structured results. File IDs
 |---|---|---|
 | `add_file` | `path` | File details and `added`, `updated` or `already_exists` |
 | `save_text` | `name`, `text`, `overwrite` (default `false`) | File details and `added` or `updated` |
-| `list_files` | `page`, `page_size` (default 50, at most 200) | Files with ID, name, type, size, status and dates |
+| `list_files` | `page`, `page_size` (default 50, at most 200), `file_ids` (only these files) | Files with ID, name, type, size, status and dates |
 | `read_file` | `file_id`, `page` (default 1) | Text, `page`, `total_pages`, `next_page`, and where the page starts and ends |
-| `search_files` | `query`, `limit` (default 8, at most 20) | Matching parts with file ID, file name, location, text and score |
+| `search_files` | `query`, `limit` (default 8, at most 20), `file_ids` (only these files) | Matching parts with file ID, file name, location, text and score |
 | `delete_file` | `file_id` | ID and name of the deleted file |
 
 - **`add_file`** waits until indexing finishes and sends MCP progress updates if the client asks for them. If the client disconnects, indexing continues. Calling it again waits for the same job.
@@ -150,6 +150,10 @@ The UI in `barbot/` has its own contract, in [barbot/README.md](../../barbot/REA
 | `GET`, `POST /api/documents` | List all, or upload several files. Refused files do not stop the others |
 | `DELETE /api/documents/{id}` | Delete |
 | `POST /api/documents/{id}/retry` | Index a failed file again from our copy |
+| `POST`, `DELETE /api/documents/{id}/replacement` | Upload a new version, or cancel it |
+| `PUT /api/documents/{id}/collections` | Choose the document's collections |
+| `GET`, `POST /api/collections` | List or create collections |
+| `PATCH`, `DELETE /api/collections/{id}` | Change or delete a collection |
 | `GET /api/documents/{id}/content` | Download the original file |
 | `GET /api/documents/{id}/passages` | The text by page, slide, sheet or heading |
 | `GET /api/search?q=...&limit=8` | Search |

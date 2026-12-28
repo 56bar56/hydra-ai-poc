@@ -2,7 +2,7 @@ import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import type * as Ui from '../../barbot/src/api/types.ts';
-import type { toDocument, toPassages, toSearchHit } from '../src/api/ui-format.ts';
+import type { toCollection, toDocument, toPassages, toSearchHit } from '../src/api/ui-format.ts';
 import { FakeEmbedder, startApp, tempFolder, TOKEN, type TestApp } from './helpers/app.ts';
 import { makePdf } from './helpers/pdf.ts';
 
@@ -12,6 +12,7 @@ export type Contract = [
   Fits<ReturnType<typeof toDocument>, Ui.KnowledgeDocument>,
   Fits<ReturnType<typeof toPassages>, Ui.Passage[]>,
   Fits<ReturnType<typeof toSearchHit>, Ui.SearchHit>,
+  Fits<ReturnType<typeof toCollection>, Ui.Collection>,
 ];
 
 let app: TestApp;
@@ -67,6 +68,9 @@ it('takes an upload from processing to ready', async () => {
         status: 'processing',
         error: null,
         uploadedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/),
+        version: 1,
+        versionUploadedAt: expect.any(String),
+        replacement: null,
       },
     ],
     rejected: [],

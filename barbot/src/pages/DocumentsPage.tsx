@@ -28,7 +28,10 @@ export function DocumentsPage() {
   const { documents, failed, uploads, upload, retry, remove } = useDocuments()
   const { collections } = useCollections()
   const [searchParams, setSearchParams] = useSearchParams()
-  const collection = collections?.find(({ id }) => id === searchParams.get('collection'))
+  const collectionId = searchParams.get('collection')
+  const collection = collections?.find(({ id }) => id === collectionId)
+  // New files go into the open collection, also while the list of collections is still loading.
+  const uploadTo = collections ? collection?.id : collectionId
   const [name, setName] = useState('')
   const [type, setType] = useState<DocumentType | 'all'>('all')
   const [status, setStatus] = useState<StatusFilter>('all')
@@ -63,7 +66,7 @@ export function DocumentsPage() {
     if (!event.dataTransfer.types.includes('Files')) return
     event.preventDefault()
     setDragging(false)
-    upload([...event.dataTransfer.files])
+    upload([...event.dataTransfer.files], uploadTo)
   }
 
   async function onRetry(id: string) {
@@ -91,14 +94,14 @@ export function DocumentsPage() {
           aria-label={t('uploadFiles')}
           accept={DOCUMENT_TYPES.map((extension) => `.${extension}`).join(',')}
           onChange={(event) => {
-            upload([...(event.target.files ?? [])])
+            upload([...(event.target.files ?? [])], uploadTo)
             event.target.value = ''
           }}
         />
       </div>
 
       <div className={dragging ? 'drop-zone dragging' : 'drop-zone'}>
-        <span>{t('dropHint')}</span>
+        <span>{collection ? t('dropHintCollection', { name: collection.name }) : t('dropHint')}</span>
         <small>{t('uploadLimits')}</small>
       </div>
 
@@ -158,7 +161,7 @@ export function DocumentsPage() {
           </div>
 
           {visible!.length === 0 ? (
-            <p className="table-message">{t('noMatches')}</p>
+            <p className="table-message">{t(collection?.documentIds.length === 0 ? 'emptyCollection' : 'noMatches')}</p>
           ) : (
             <table className="documents-table">
               <thead>

@@ -2,13 +2,13 @@ import { spawn } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/client';
-import { Client as DatabaseClient } from 'pg';
+import { Client as DatabaseClient, Pool } from 'pg';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { FileRecord } from '../src/library/types.ts';
-import { SCHEMA_UPDATES } from '../src/stores/postgres-schema.ts';
+import { SCHEMA_UPDATES, updateSchema } from '../src/stores/postgres-schema.ts';
 import { PostgresStore } from '../src/stores/postgres-store.ts';
-import { FakeEmbedder, startApp, tempFolder, type TestApp } from './helpers/app.ts';
+import { FakeEmbedder, startApp, tempFolder, TOKEN, type TestApp } from './helpers/app.ts';
 import { createDatabase } from './helpers/database.ts';
 import { makePdf } from './helpers/pdf.ts';
 
@@ -70,6 +70,35 @@ describe('a library on PostgreSQL', () => {
     expect(await app.readAll(file.id)).toBe('before\ufffdafter \ufffd end');
   });
 
+  it('replaces a document in a collection, and searches only the chosen documents', async () => {
+    const { id } = await app.addUpload('plan.md', 'the old plan');
+    const other = await app.addUpload('other.md', 'the other plan');
+    const send = (method: string, path: string, body: unknown) =>
+      fetch(app.url + path, {
+        method,
+        body: JSON.stringify(body),
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${TOKEN}` },
+      });
+    const created = await send('POST', '/api/collections', { name: 'Plans \0 2027' });
+    expect(created.status).toBe(201);
+    const collection = (await created.json()) as { id: string };
+    const chosen = await send('PUT', `/api/documents/${id}/collections`, { collectionIds: [collection.id] });
+    expect(chosen.status).toBe(204);
+
+    const form = new FormData();
+    form.append('file', new Blob(['the new plan']), 'plan v2.md');
+    await app.api(`/api/documents/${id}/replacement`, { method: 'POST', body: form });
+    await expect
+      .poll(async () => (await app.api('/api/documents')).body)
+      .toContainEqual(expect.objectContaining({ id, name: 'plan v2.md', version: 2, replacement: null }));
+    expect((await app.api('/api/collections')).body).toMatchObject([{ documentIds: [id] }]);
+    const { data } = await app.tool('search_files', { query: 'plan', file_ids: [id] });
+    expect(data.results.map((hit: { text: string }) => hit.text)).toEqual(['the new plan']);
+
+    for (const file of [id, other.id]) await app.api(`/api/files/${file}`, { method: 'DELETE' });
+    expect((await app.api('/api/collections')).body).toMatchObject([{ documentIds: [] }]);
+  });
+
   it('answers with "not found" for an ID that is not a UUID', async () => {
     expect((await app.api('/api/files/abc')).body.error.code).toBe('FILE_NOT_FOUND');
   });
@@ -94,6 +123,9 @@ describe('the schema', () => {
     progress: null,
     error: null,
     warnings: [],
+    version: 1,
+    versionCreatedAt: '2026-01-01T00:00:00.123Z',
+    replacement: null,
     createdAt: '2026-01-01T00:00:00.123Z',
     updatedAt: '2026-01-02T00:00:00.000Z',
   };
@@ -134,6 +166,27 @@ describe('the schema', () => {
     const newer = [...SCHEMA_UPDATES, 'ALTER TABLE files ADD COLUMN note text'];
     await expectFile(newer);
     await expectFile(newer);
+  });
+
+  it('is updated from version 1, from before collections and document versions', async () => {
+    const pool = new Pool({ connectionString: database.url });
+    try {
+      await updateSchema(pool, SCHEMA_UPDATES.slice(0, 1));
+      await pool.query(
+        `INSERT INTO files (id, name, type, origin, size_bytes, sha256, status, warnings, created_at, updated_at)
+         VALUES ($1, $2, 'pdf', 'upload', $3, 'abc', 'ready', '[]', $4, $5)`,
+        [file.id, file.name, file.sizeBytes, file.createdAt, file.updatedAt],
+      );
+      const page = '{"kind":"page","page":3}';
+      await pool.query(`INSERT INTO sections VALUES ($1, 0, 'נוהל', '${page}')`, [file.id]);
+      await pool.query(`INSERT INTO chunks VALUES ('c1', $1, 0, 'נוהל', 'נוהל', '{נוהל}', '${page}', $2)`, [
+        file.id,
+        JSON.stringify(embedding),
+      ]);
+    } finally {
+      await pool.end();
+    }
+    await expectFile(SCHEMA_UPDATES);
   });
 
   it('stays as it was when an update fails', async () => {

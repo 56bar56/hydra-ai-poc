@@ -51,7 +51,7 @@ The API documentation is at http://127.0.0.1:3717/docs. To use it with the UI, s
 To start again with an empty library, run this. It deletes everything in the development database:
 
 ```sh
-docker compose exec postgres psql -U library -c "DROP TABLE schema_version, sections, chunks, files"
+docker compose exec postgres psql -U library -c "DROP TABLE schema_version, collection_files, collections, sections, chunks, files"
 ```
 
 ## Settings
