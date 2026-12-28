@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
+import { isAnswering, useChats } from '../chats'
 import { isWorking, useDocuments } from '../documents'
 
 const CLICKS = 5
 const MAX_PAUSE_MS = 1500
 const CRACK_MS = 380
-const WORKING_STATUS = '.status-processing, .status-uploading, .upload-percent'
+/** The part of a crack after which the tip lands. */
+const HIT_PART = 0.5
+const WORKING_STATUS = '.status-processing, .status-uploading, .upload-percent, .working'
 
 /** Points of the lash, from the handle to the tip. The mouse is at 0,0, and a crack lands there. */
 const REST = [56, 62, 44, 30, 92, 22, 86, 62, 82, 92, 104, 104, 92, 128]
@@ -16,35 +19,63 @@ const toPath = ([x, y, ...curves]: number[]) => `M${x} ${y}C${curves.join(' ')}`
 
 function lashAt(part: number): number[] {
   if (part < 0.35) return mix(REST, BACK, part / 0.35)
-  if (part < 0.5) return mix(BACK, HIT, (part - 0.35) / 0.15)
-  return mix(HIT, REST, (part - 0.5) / 0.5)
+  if (part < HIT_PART) return mix(BACK, HIT, (part - 0.35) / (HIT_PART - 0.35))
+  return mix(HIT, REST, (part - HIT_PART) / (1 - HIT_PART))
 }
 
 let audio: AudioContext | undefined
 
-/** A short burst of noise. Without sound support, the whip is silent. */
+/** Noise that gets quieter. `fade` is the time in seconds in which most of it is gone. */
+function noise(context: AudioContext, seconds: number, fade: number): AudioBuffer {
+  const buffer = context.createBuffer(1, context.sampleRate * seconds, context.sampleRate)
+  const samples = buffer.getChannelData(0)
+  for (let i = 0; i < samples.length; i++) {
+    samples[i] = (Math.random() * 2 - 1) * Math.exp(-i / context.sampleRate / fade)
+  }
+  return buffer
+}
+
+/** The whip swings through the air, cracks when it lands, and echoes. Without sound support, it is silent. */
 function playCrack() {
   try {
     audio ??= new AudioContext()
-    const buffer = audio.createBuffer(1, audio.sampleRate * 0.12, audio.sampleRate)
-    const samples = buffer.getChannelData(0)
-    for (let i = 0; i < samples.length; i++) samples[i] = (Math.random() * 2 - 1) * (1 - i / samples.length) ** 6
-    const source = new AudioBufferSourceNode(audio, { buffer })
-    const filter = new BiquadFilterNode(audio, { type: 'highpass', frequency: 1400 })
-    source.connect(filter).connect(new GainNode(audio, { gain: 0.35 })).connect(audio.destination)
-    source.start(audio.currentTime + (CRACK_MS * 0.45) / 1000)
+    const context = audio
+    void context.resume()
+    const play = (buffer: AudioBuffer, at: number, volume: GainNode, filter: BiquadFilterNode) => {
+      const source = new AudioBufferSourceNode(context, { buffer })
+      source.connect(filter).connect(volume).connect(context.destination)
+      source.start(at)
+    }
+    const now = context.currentTime
+    const hit = now + (CRACK_MS * HIT_PART) / 1000
+
+    const swing = new BiquadFilterNode(context, { type: 'bandpass', Q: 1.5, frequency: 300 })
+    swing.frequency.setValueAtTime(300, now)
+    swing.frequency.exponentialRampToValueAtTime(2500, hit)
+    const swingVolume = new GainNode(context, { gain: 0 })
+    swingVolume.gain.setValueAtTime(0, now)
+    swingVolume.gain.linearRampToValueAtTime(0.5, hit)
+    play(noise(context, hit - now, 1), now, swingVolume, swing)
+
+    for (const [delay, gain, fade] of [[0, 0.9, 0.03], [0.09, 0.25, 0.05], [0.19, 0.1, 0.08]]) {
+      const filter = new BiquadFilterNode(context, { type: 'highpass', frequency: 700 })
+      play(noise(context, 0.4, fade), hit + delay, new GainNode(context, { gain }), filter)
+    }
   } catch {
     // Only a joke, so it must never break the page.
   }
 }
 
 /**
- * Easter egg: five quick clicks on the status of a file that is being uploaded or processed give you a whip,
- * until all files are done or Escape is pressed. It does not make them any faster.
+ * Easter egg: five quick clicks on the status of a file that is being uploaded or processed, or on the line that
+ * shows that the assistant is thinking, give you a whip. It goes away when all files and answers are done, or
+ * when Escape is pressed. It does not make anything faster.
  */
 export function Whip() {
   const { documents, uploads } = useDocuments()
-  const working = !!documents?.some(isWorking) || uploads.some(({ error, question }) => !error && !question)
+  const { chats } = useChats()
+  const working =
+    !!documents?.some(isWorking) || uploads.some(({ error, question }) => !error && !question) || chats.some(isAnswering)
   const [start, setStart] = useState<{ x: number; y: number } | null>(null)
 
   if (!working && start) setStart(null)
@@ -93,7 +124,7 @@ function Lash({ start, onPutAway }: { start: { x: number; y: number }; onPutAway
       frame = requestAnimationFrame(draw)
       target?.animate?.(
         [0, -5, 5, -3, 3, 0].map((x) => ({ transform: `translateX(${x}px)` })),
-        { duration: 260, delay: CRACK_MS * 0.45 },
+        { duration: 260, delay: CRACK_MS * HIT_PART },
       )
     }
     const onMove = (event: PointerEvent) => move(event.clientX, event.clientY)

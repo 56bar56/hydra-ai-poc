@@ -8,6 +8,7 @@ import { App } from '../App'
 import { PreferencesProvider } from '../preferences'
 
 let time: number
+let finishAnswer: () => void
 
 beforeEach(async () => {
   localStorage.setItem('barbot.language', 'en')
@@ -17,8 +18,12 @@ beforeEach(async () => {
   form.append('files', new File(['text'], 'slow.md'))
   const request = new Request('http://mock.local/api/documents', { method: 'POST' })
   await handle(Object.assign(request, { formData: async () => form }))
-  vi.stubGlobal('fetch', (url: string, { method, headers, body }: RequestInit = {}) =>
-    handle(new Request(new URL(url, 'http://mock.local'), { method, headers, body })),
+  const answer = new Promise<Response>((resolve) => {
+    finishAnswer = () =>
+      resolve(new Response('event: delta\ndata: {"text":"Hi"}\n\nevent: done\ndata: {"found":true,"inputTokens":1,"outputTokens":1}\n\n'))
+  })
+  vi.stubGlobal('fetch', async (url: string, { method, headers, body }: RequestInit = {}) =>
+    url === '/api/chat' ? answer : handle(new Request(new URL(url, 'http://mock.local'), { method, headers, body })),
   )
   render(
     <PreferencesProvider>
@@ -59,3 +64,22 @@ it('stays hidden for files that are ready, and Escape puts it away', async () =>
   await userEvent.keyboard('{Escape}')
   expect(whip()).toBeNull()
 })
+
+it('also appears while the assistant is thinking, until the answer is done', async () => {
+  time += 60_000 // the file is ready, so only the answer counts
+  await waitFor(() => expect(statusOf('slow.md').textContent).toBe('Ready'), { timeout: 4000 })
+  await userEvent.click(screen.getByRole('link', { name: 'Chat' }))
+  await userEvent.type(screen.getByRole('textbox'), 'Hello?{Enter}')
+  const thinking = await waitFor(() => {
+    const line = document.querySelector('.working')
+    expect(line).toBeTruthy()
+    return line!
+  })
+  await press(thinking, 4)
+  expect(whip()).toBeNull()
+  await press(thinking, 1)
+  expect(whip()).toBeTruthy()
+  finishAnswer()
+  await screen.findByText('Hi')
+  await waitFor(() => expect(whip()).toBeNull())
+}, 10_000)

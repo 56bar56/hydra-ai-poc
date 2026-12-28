@@ -570,7 +570,7 @@ mark { border-radius: 3px; background: var(--hl); color: inherit; }
 .upload-question { flex: 1 1 260px; color: var(--fg2); font-size: 13px; }
 
 /* The whip, see Whip.tsx */
-.status, .upload-percent { user-select: none; }
+.status, .upload-percent, .working { user-select: none; }
 .whip { position: fixed; top: 0; left: 0; z-index: 100; overflow: visible; pointer-events: none; }
 .whip path { fill: none; stroke-linecap: round; }
 .whip-lash { stroke: #a8683a; stroke-width: 3; }
