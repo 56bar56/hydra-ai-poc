@@ -194,10 +194,10 @@ Write a short guide and a small runnable TypeScript example.
 
 ## 16. Connect the real database
 
-Use the DB worker's SQLite store described in [database.md](database.md).
+Add a PostgreSQL store. See [ADR 1](../../docs/adr/0001-postgres-with-pgvector.md).
 
-- [ ] The store passes the shared tests, and `"store": "sqlite"` turns it on.
+- [ ] The store passes the shared tests, and `"store": "postgres"` turns it on.
 - [ ] Files, saved text and search still work after a restart. File copies move from the temporary folder to a permanent one, set in the config.
-- [ ] Files that were still being indexed when the server stopped are indexed again or marked `failed`.
-- [ ] HTTP mode and stdio mode can use the same library at the same time, and neither treats the other's running job as abandoned.
-- [ ] Starting with a different embedding model than the library was built with gives a clear error.
+- [ ] Files that were still being indexed when the server stopped are indexed again automatically. If our copy is missing, the file is marked `failed`.
+- [ ] A second server process on the same library refuses to start and says why.
+- [ ] With a different embedding model than the library was built with, the server refuses to start and says why.

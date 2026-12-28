@@ -33,6 +33,7 @@ Owners are listed in the [README](README.md#parts). Add your name when you take 
 - It runs on a **closed network**, with no internet access at runtime. Models, packages, fonts and Docker images must all be available locally. Online models are optional: the user connects them with an API key, and `onlineModels` in `agent/agent.config.json` must be empty on a closed network.
 - The MCP server uses **NestJS** and the UI uses **React**.
 - Only the MCP server talks to the DB.
+- The DB is **PostgreSQL with pgvector**, so document details, text and vectors live in one place. Search combines vectors with keywords, because names, numbers and abbreviations need exact matches. See [ADR 1](docs/adr/0001-postgres-with-pgvector.md).
 - The chat model is chosen in a **config file**. Any server with an OpenAI-compatible completions API should work.
 - Supported files: `.docx`, `.xlsx`, `.pdf`, `.md`, `.pptx`.
 - Hebrew and English are both supported, in the interface and in the documents.
@@ -41,7 +42,6 @@ Owners are listed in the [README](README.md#parts). Add your name when you take 
 
 ## Proposed, not agreed yet
 
-- **DB:** PostgreSQL with pgvector, so file details, text and vectors live in one place. Search combines vectors with keywords, because names, numbers and abbreviations need exact matches.
 - **Embedding model:** a local multilingual one, such as BGE-M3. Changing it later means re-indexing every file.
 - **Text extraction:** a small internal Python service, because Python has the stronger document libraries.
 - **Model server:** Ollama in Docker Compose.

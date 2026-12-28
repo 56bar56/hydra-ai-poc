@@ -33,7 +33,7 @@ The harness UI, the real database, user accounts, OCR for scanned files, and gen
 | 2 | MCP SDK | `@modelcontextprotocol/server` v2 with `registerTool`. Never the old `server.tool()` |
 | 3 | Embeddings | BGE-M3, running locally through Ollama |
 | 4 | Privacy | Embedding never sends file text off the computer. The bot's model will probably be local too. If it is in the cloud, it sees whatever the tools return, and that is accepted |
-| 5 | Database | SQLite, built by the DB worker. See [database.md](database.md). We use an in-memory store until it is ready |
+| 5 | Database | PostgreSQL with pgvector. See [ADR 1](../../docs/adr/0001-postgres-with-pgvector.md). We use an in-memory store until it is ready |
 | 6 | Languages | Hebrew and English, including mixed text, from day one |
 | 7 | Users | One user and one shared library per computer. No accounts |
 | 8 | File copies | We keep our own copy of every file. Deleting removes our copy, never the original |
