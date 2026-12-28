@@ -181,7 +181,12 @@ function scoreTerm(term: string, words: string[]): number {
   return (partial / (partial + 1)) * PARTIAL_WEIGHT;
 }
 
+/** Uses plain loops, because `Float32Array.from` with a callback is slow enough to freeze the server. */
 function toUnitVector(values: number[]): Float32Array {
-  const length = Math.hypot(...values) || 1;
-  return Float32Array.from(values, (value) => value / length);
+  let sum = 0;
+  for (const value of values) sum += value * value;
+  const length = Math.sqrt(sum) || 1;
+  const vector = new Float32Array(values.length);
+  for (const [index, value] of values.entries()) vector[index] = value / length;
+  return vector;
 }
