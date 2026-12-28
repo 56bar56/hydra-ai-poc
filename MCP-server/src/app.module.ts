@@ -2,9 +2,11 @@ import { rm } from 'node:fs/promises';
 import { Inject, Logger, Module, type DynamicModule, type OnApplicationShutdown } from '@nestjs/common';
 import { CollectionsController } from './api/collections.controller.ts';
 import { DocumentsController } from './api/documents.controller.ts';
+import { FeedbackController } from './api/feedback.controller.ts';
 import { FilesController } from './api/files.controller.ts';
 import { MAX_FILE_BYTES, UploadReceiver } from './api/upload.ts';
 import type { Config } from './config.ts';
+import { FEEDBACK_STORE, MemoryFeedbackStore } from './feedback/feedback.ts';
 import { OllamaEmbedder, type Embedder } from './library/embedder.ts';
 import { Library } from './library/library.ts';
 import { createRunFolder } from './run-folder.ts';
@@ -32,9 +34,10 @@ export class AppModule implements OnApplicationShutdown {
     const maxFileBytes = Math.floor(config.maxFileSizeMb * 1024 * 1024);
     return {
       module: AppModule,
-      controllers: [CollectionsController, DocumentsController, FilesController],
+      controllers: [CollectionsController, DocumentsController, FeedbackController, FilesController],
       providers: [
         UploadReceiver,
+        { provide: FEEDBACK_STORE, useFactory: () => new MemoryFeedbackStore() },
         { provide: MAX_FILE_BYTES, useValue: maxFileBytes },
         { provide: FILES_DIR, useFactory: () => createRunFolder() },
         {

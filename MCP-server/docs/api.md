@@ -183,6 +183,9 @@ These follow the contract in [barbot/README.md](../../barbot/README.md). The typ
 | `POST /api/collections` | `201` with the collection. Takes `{ "name", "description"? }` |
 | `PATCH /api/collections/{id}` | The collection. Changes only the fields you send |
 | `DELETE /api/collections/{id}` | `204`. Its documents stay |
+| `PUT /api/feedback/{id}` | `204`. Saves the rating of an answer, or replaces it. The format is in [answer-feedback.md](../../docs/answer-feedback.md) |
+| `GET /api/feedback` | All feedback, last saved first |
+| `DELETE /api/feedback/{id}` | `204`. `404` if there is none |
 | `GET /api/documents/{id}/content` | The original file, as a download |
 | `GET /api/documents/{id}/passages` | The text in order, by page, slide, sheet or heading. `409` if it is not ready |
 | `GET /api/search?q=` | [Search](#search) |
@@ -350,6 +353,7 @@ With `file_ids`, `search_files` and `list_files` use only those files, and `tota
 | `ORIGIN_NOT_ALLOWED` | 403 | Add the web page's address to `allowedOrigins` |
 | `FILE_NOT_FOUND` | 404 | Refresh the list. The file was deleted, or the library restarted |
 | `COLLECTION_NOT_FOUND` | 404 | Refresh the list. The collection was deleted, or the library restarted |
+| `FEEDBACK_NOT_FOUND` | 404 | There is no such feedback, so there is nothing to delete |
 | `ROUTE_NOT_FOUND` | 404 | Check the address of the call |
 | `FILE_NOT_READY` | 409 | Wait until the file is `ready`, or show why it failed |
 | `SAME_CONTENT` | 409 | The new version is identical to the one in use. Choose another file |
