@@ -66,7 +66,7 @@ If a running server loses its connection to PostgreSQL, it changes nothing until
 Stop the server and run this. It deletes everything in the development database, and the next start deletes the copies of the files:
 
 ```sh
-docker compose exec postgres psql -U library -c "DROP TABLE schema_version, collection_files, collections, sections, chunks, files"
+docker compose exec postgres psql -U library -c "DROP TABLE IF EXISTS schema_version, collection_files, collections, sections, chunk_words, words, chunks, files"
 ```
 
 ## Settings

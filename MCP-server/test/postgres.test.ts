@@ -192,6 +192,69 @@ describe('the schema', () => {
     await expectFile(SCHEMA_UPDATES);
   });
 
+  it('lists the same words after an update as for new documents, and no words of deleted ones', async () => {
+    const texts = ['נוהל והנוהל נוהל', 'hr נוהל', '...', 'x'.repeat(1800)];
+    const content = {
+      sections: [],
+      chunks: texts.map((text, position) => ({
+        ...chunk,
+        id: `${position}`,
+        position,
+        text,
+        searchText: text,
+        embedding,
+      })),
+      embeddingModel: 'test',
+    };
+    const client = new DatabaseClient({ connectionString: database.url });
+    await client.connect();
+    const readWords = async () => {
+      const words = await client.query('SELECT * FROM words ORDER BY key');
+      const chunks = await client.query(
+        `SELECT position, ARRAY(SELECT unnest(keys) AS key ORDER BY key) AS keys
+         FROM chunk_words ORDER BY file, position`,
+      );
+      return { words: words.rows, chunks: chunks.rows };
+    };
+    try {
+      // The words as version 2 kept them.
+      await updateSchema(client, SCHEMA_UPDATES.slice(0, 2));
+      await client.query(
+        `INSERT INTO files (id, name, type, origin, size_bytes, sha256, status, warnings, version_created_at, created_at, updated_at)
+         VALUES ($1, 'old.pdf', 'pdf', 'upload', 1, 'abc', 'ready', '[]', now(), now(), now())`,
+        [file.id],
+      );
+      await client.query(
+        `INSERT INTO chunks (id, file_id, position, text, search_text, words, location, embedding)
+         SELECT position, $1, position, text, text, CASE text WHEN '...' THEN '{}' ELSE string_to_array(text, ' ') END, '{}', $3
+         FROM unnest($2::text[]) WITH ORDINALITY AS old (text, number), LATERAL (SELECT number - 1 AS position)`,
+        [file.id, texts, JSON.stringify(embedding)],
+      );
+      await withStore(SCHEMA_UPDATES, async (store) => {
+        const updated = await readWords();
+        expect(updated.chunks.map(({ keys }) => keys.length)).toEqual([3, 2, 0, 1]);
+        expect(
+          updated.words.map(({ word, chunk_count }) => `${word.slice(0, 5)} ${chunk_count}`).sort(),
+        ).toEqual(['hr 1', 'xxxxx 1', 'והנוה 1', 'נוהל 1', 'נוהל 2'].sort());
+        await store.commitContent(file, content);
+        expect(await readWords()).toEqual(updated);
+
+        const other = { ...file, id: 'other' };
+        await store.createFile(other);
+        await store.commitContent(other, {
+          ...content,
+          chunks: content.chunks.map((part) => ({ ...part, id: `other ${part.id}`, fileId: 'other' })),
+        });
+        await store.deleteFile('other');
+        expect(await readWords()).toEqual(updated);
+        await store.deleteFile(file.id);
+        expect(await readWords()).toEqual({ words: [], chunks: [] });
+      });
+    } finally {
+      await client.end();
+    }
+  });
+
   it('stays as it was when an update fails', async () => {
     await addFile();
     const broken = [...SCHEMA_UPDATES, 'DELETE FROM files; SELECT 1 / 0'];
