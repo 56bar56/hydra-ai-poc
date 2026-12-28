@@ -1,6 +1,7 @@
-import { FileText, MessageSquare, PanelLeft, Plus, Search, Settings2 } from 'lucide-react'
+import { FileText, Layers, MessageSquare, PanelLeft, Plus, Search, Settings2 } from 'lucide-react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useChats } from '../chats'
+import { useCollections } from '../collections'
 import { useDocuments } from '../documents'
 import { usePreferences } from '../preferences'
 import { Logo } from './Logo'
@@ -14,6 +15,7 @@ interface Props {
 export function Sidebar({ onClose, onNavigate }: Props) {
   const { t } = usePreferences()
   const { documents } = useDocuments()
+  const { collections } = useCollections()
   const { chats } = useChats()
   const inChat = /^\/(chat\/|$)/.test(useLocation().pathname)
 
@@ -43,6 +45,11 @@ export function Sidebar({ onClose, onNavigate }: Props) {
           <FileText size={17} />
           {t('documents')}
           {documents && <span className="nav-count">{documents.length}</span>}
+        </NavLink>
+        <NavLink to="/collections" onClick={onNavigate}>
+          <Layers size={17} />
+          {t('collections')}
+          {collections && <span className="nav-count">{collections.length}</span>}
         </NavLink>
         <NavLink to="/search" onClick={onNavigate}>
           <Search size={17} />

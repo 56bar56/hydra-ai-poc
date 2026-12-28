@@ -7,6 +7,7 @@ import { TokenMeter } from './TokenMeter'
 
 const titles: Record<string, TranslationKey> = {
   documents: 'documents',
+  collections: 'collections',
   search: 'search',
   settings: 'settings',
 }

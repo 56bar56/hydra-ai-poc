@@ -546,3 +546,26 @@ mark { border-radius: 3px; background: var(--hl); color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .thinking { animation: none; }
 }
+
+/* Collections */
+.collection-dot { flex-shrink: 0; width: 9px; height: 9px; border-radius: 50%; }
+.collection-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.collection-cards li { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.collection-cards li:hover { border-color: var(--line2); }
+.collection-cards h2 { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; }
+.collection-cards bdi, .collection-cards p { min-width: 0; overflow-wrap: anywhere; }
+.collection-cards p { color: var(--fg2); font-size: 13px; }
+.collection-cards small { color: var(--fg3); font-size: 12px; }
+.collection-actions { display: flex; align-items: center; margin-top: auto; padding-top: 6px; }
+.collection-actions .button-secondary { margin-inline-end: auto; }
+.collection-tags { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0; padding: 0; list-style: none; font-size: 12px; }
+.collection-tags li { min-width: 0; }
+.collection-tags a { display: flex; align-items: center; gap: 6px; color: var(--fg2); overflow-wrap: anywhere; }
+.collection-tags a:hover { color: var(--fg); text-decoration: underline; }
+.name-cell + .collection-tags { margin-top: 2px; padding-inline-start: 50px; }
+.collection-options { max-height: 50vh; margin-top: 12px; overflow-y: auto; }
+.collection-options bdi { min-width: 0; overflow-wrap: anywhere; }
+.document-collections { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 16px; }
+.field { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; color: var(--fg); font-weight: 500; }
+.field input, .field textarea { padding: 7px 10px; border: 1px solid var(--line2); border-radius: 8px; background: var(--bg); color: var(--fg); font: inherit; font-weight: 400; resize: vertical; }
+.dialog .alert { margin-top: 12px; }

@@ -25,6 +25,26 @@ export interface KnowledgeDocument {
   uploadedAt: string
 }
 
+export const MAX_COLLECTION_NAME = 60
+export const MAX_COLLECTION_DESCRIPTION = 200
+
+/** What a user can write about a collection. */
+export interface CollectionDetails {
+  /** Unique, ignoring upper and lower case. 1 to MAX_COLLECTION_NAME characters. */
+  name: string
+  /** May be empty. Up to MAX_COLLECTION_DESCRIPTION characters. */
+  description: string
+}
+
+/** A named group of documents. A document can be in several collections, or in none. */
+export interface Collection extends CollectionDetails {
+  id: string
+  /** Each document at most once, with any status. Deleted documents are not listed. */
+  documentIds: string[]
+  /** ISO 8601 */
+  createdAt: string
+}
+
 export type RejectReason = 'unsupported_type' | 'too_large'
 
 export interface UploadResult {

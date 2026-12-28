@@ -1,6 +1,10 @@
 import {
   type ChatTurn,
+  type Collection,
+  type CollectionDetails,
   documentTypeOf,
+  MAX_COLLECTION_DESCRIPTION,
+  MAX_COLLECTION_NAME,
   MAX_FILE_BYTES,
   type ModelErrorCode,
   type ModelList,
@@ -12,7 +16,7 @@ import {
   type UploadResult,
 } from '../src/api/types.ts'
 import { answerQuestion, streamEvents } from './chat.ts'
-import { seedDocuments, seedPassages } from './seed.ts'
+import { seedCollections, seedDocuments, seedPassages } from './seed.ts'
 
 const PROCESSING_MS = 4000
 const TOTAL_BYTES = 10 * 1024 ** 3
@@ -34,6 +38,10 @@ export function createMockApi(now: () => number = Date.now, chatDelayMs = 40) {
       { document: { ...document }, content: new Blob([`Mock content of ${document.name}`]), doneAt: null },
     ]),
   )
+  const collections = new Map<string, Collection>(
+    seedCollections.map((collection) => [collection.id, structuredClone(collection)]),
+  )
+  let nextCollectionId = collections.size + 1
   const failOnce = new Set<string>()
   let nextId = entries.size + 1
   let usedTokens = 742_000
@@ -103,10 +111,10 @@ export function createMockApi(now: () => number = Date.now, chatDelayMs = 40) {
   /** The key "wrong" is refused, and "Offline model" never answers. */
   async function changeModel(request: Request): Promise<Response> {
     const { label, apiKey } = (await request.json()) as { label: string; apiKey?: string }
-    const refuse = (code: ModelErrorCode) => Response.json({ error: { code, message: code } }, { status: 422 })
-    if (![...models.local, ...models.online].includes(label)) return refuse('model_not_found')
-    if (label === 'Offline model') return refuse('unreachable')
-    if (models.online.includes(label) && (!apiKey || apiKey === 'wrong')) return refuse('invalid_key')
+    const refuseModel = (code: ModelErrorCode) => refuse(422, code)
+    if (![...models.local, ...models.online].includes(label)) return refuseModel('model_not_found')
+    if (label === 'Offline model') return refuseModel('unreachable')
+    if (models.online.includes(label) && (!apiKey || apiKey === 'wrong')) return refuseModel('invalid_key')
     models.current = label
     return Response.json(models)
   }
@@ -119,7 +127,63 @@ export function createMockApi(now: () => number = Date.now, chatDelayMs = 40) {
     return [{ location: { kind: 'section', value: document.name }, text }]
   }
 
-  async function documentRoute(method: string, id: string, action?: string): Promise<Response> {
+  const refuse = (status: number, code: string) => Response.json({ error: { code, message: code } }, { status })
+
+  /** The new details of a collection, or the response that refuses them. */
+  async function readDetails(request: Request, current?: Collection): Promise<CollectionDetails | Response> {
+    const body = (await request.json()) as Partial<CollectionDetails>
+    const name = (body.name ?? current?.name ?? '').trim()
+    const description = (body.description ?? current?.description ?? '').trim()
+    if (!name || name.length > MAX_COLLECTION_NAME || description.length > MAX_COLLECTION_DESCRIPTION) {
+      return refuse(400, 'INVALID_INPUT')
+    }
+    const taken = [...collections.values()].some(
+      (other) => other !== current && other.name.toLowerCase() === name.toLowerCase(),
+    )
+    return taken ? refuse(409, 'COLLECTION_EXISTS') : { name, description }
+  }
+
+  async function collectionRoute(request: Request, id?: string): Promise<Response> {
+    if (!id) {
+      if (request.method === 'GET') {
+        return Response.json([...collections.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt)))
+      }
+      if (request.method !== 'POST') return empty(405)
+      const details = await readDetails(request)
+      if (details instanceof Response) return details
+      const collection: Collection = {
+        id: `col-${nextCollectionId++}`,
+        ...details,
+        documentIds: [],
+        createdAt: new Date(now()).toISOString(),
+      }
+      collections.set(collection.id, collection)
+      return Response.json(collection, { status: 201 })
+    }
+
+    const collection = collections.get(id)
+    if (!collection) return refuse(404, 'COLLECTION_NOT_FOUND')
+    if (request.method === 'DELETE') {
+      collections.delete(id)
+      return empty(204)
+    }
+    if (request.method !== 'PATCH') return empty(405)
+    const details = await readDetails(request, collection)
+    return details instanceof Response ? details : Response.json(Object.assign(collection, details))
+  }
+
+  async function setCollections(request: Request, documentId: string): Promise<Response> {
+    const { collectionIds } = (await request.json()) as { collectionIds: string[] }
+    if (!collectionIds.every((id) => collections.has(id))) return refuse(404, 'COLLECTION_NOT_FOUND')
+    for (const collection of collections.values()) {
+      collection.documentIds = collection.documentIds.filter((id) => id !== documentId)
+      if (collectionIds.includes(collection.id)) collection.documentIds.push(documentId)
+    }
+    return empty(204)
+  }
+
+  async function documentRoute(request: Request, id: string, action?: string): Promise<Response> {
+    const { method } = request
     const entry = entries.get(id)
     if (!entry) return empty(404)
     const { document } = entry
@@ -127,8 +191,12 @@ export function createMockApi(now: () => number = Date.now, chatDelayMs = 40) {
     if (method === 'DELETE' && !action) {
       entries.delete(id)
       failOnce.delete(id)
+      for (const collection of collections.values()) {
+        collection.documentIds = collection.documentIds.filter((documentId) => documentId !== id)
+      }
       return empty(204)
     }
+    if (method === 'PUT' && action === 'collections') return setCollections(request, id)
     if (method === 'POST' && action === 'retry') {
       if (document.status !== 'failed') return empty(409)
       document.status = 'processing'
@@ -157,7 +225,7 @@ export function createMockApi(now: () => number = Date.now, chatDelayMs = 40) {
     if (rest.length) return empty(404)
 
     if (resource === 'documents') {
-      if (id) return documentRoute(request.method, decodeURIComponent(id), action)
+      if (id) return documentRoute(request, decodeURIComponent(id), action)
       if (request.method === 'POST') return upload(request)
       if (request.method === 'GET') {
         const documents = [...entries.values()].map((entry) => entry.document)
@@ -166,6 +234,9 @@ export function createMockApi(now: () => number = Date.now, chatDelayMs = 40) {
       return empty(405)
     }
 
+    if (resource === 'collections' && !action) {
+      return collectionRoute(request, id && decodeURIComponent(id))
+    }
     if (resource === 'chat' && request.method === 'POST' && !id) return chat(request)
     if (resource === 'models' && request.method === 'PUT' && !id) return changeModel(request)
     if (request.method !== 'GET' || id) return empty(404)
