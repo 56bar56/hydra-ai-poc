@@ -1,3 +1,10 @@
-export function Logo({ large = false }: { large?: boolean }) {
-  return <span className={large ? 'logo logo-large' : 'logo'} aria-hidden="true" />
+import { Constellation } from './Constellation'
+
+/** While an answer is written, the stars light up one after the other. */
+export function Logo({ working = false }: { working?: boolean }) {
+  return (
+    <span className={working ? 'logo is-working' : 'logo'} aria-hidden="true">
+      <Constellation />
+    </span>
+  )
 }

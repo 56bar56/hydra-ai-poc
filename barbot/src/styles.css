@@ -1,56 +1,64 @@
-/* Colour tokens from the Knowledge AI prototype. */
+/* Colour tokens of MAZAL AI. DESIGN.md explains them. */
 html {
-  --bg:oklch(0.99 0.002 265);
-  --side:oklch(0.975 0.004 265);
+  --bg:oklch(0.982 0.009 245);
   --surface:oklch(1 0 0);
-  --subtle:oklch(0.97 0.004 265);
-  --hover:oklch(0.945 0.006 265);
-  --active:oklch(0.93 0.012 268);
-  --line:oklch(0.92 0.006 265);
-  --line2:oklch(0.86 0.01 265);
-  --fg:oklch(0.22 0.02 265);
-  --fg2:oklch(0.44 0.02 265);
-  --fg3:oklch(0.56 0.015 265);
-  --accent:oklch(0.5 0.16 268);
-  --accent-soft:oklch(0.95 0.03 268);
-  --accent-fg:oklch(0.45 0.16 268);
-  --on-accent:oklch(0.99 0 0);
-  --ok:oklch(0.56 0.13 155);
-  --warn:oklch(0.66 0.14 70);
-  --err:oklch(0.55 0.18 25);
-  --err-soft:oklch(0.97 0.02 25);
-  --hl:oklch(0.93 0.07 95);
-  --skel:oklch(0.93 0.005 265);
-  --shadow-sm:0 1px 2px oklch(0.2 0.02 265 / 0.08);
-  --shadow:0 1px 2px oklch(0.2 0.02 265 / 0.05),0 8px 24px oklch(0.2 0.02 265 / 0.08);
-  --shadow-lg:0 12px 40px oklch(0.2 0.02 265 / 0.16);
+  --subtle:oklch(0.962 0.016 245);
+  --hover:oklch(0.935 0.024 245);
+  --active:oklch(0.91 0.04 250);
+  --line:oklch(0.905 0.022 250);
+  --line2:oklch(0.82 0.04 255);
+  --fg:oklch(0.24 0.075 265);
+  --fg2:oklch(0.43 0.06 262);
+  --fg3:oklch(0.54 0.045 260);
+  --accent:oklch(0.49 0.22 263);
+  --accent-soft:oklch(0.93 0.045 252);
+  --accent-fg:oklch(0.45 0.21 263);
+  --on-accent:oklch(0.99 0.005 250);
+  --question:oklch(0.49 0.22 263);
+  --on-question:oklch(0.99 0.005 250);
+  --gold:oklch(0.845 0.16 84);
+  --gold-deep:oklch(0.76 0.165 74);
+  --on-gold:oklch(0.23 0.07 265);
+  --sky:oklch(0.76 0.13 225);
+  --seed:oklch(0.62 0.22 14);
+  --night:oklch(0.24 0.11 266);
+  --night-deep:oklch(0.17 0.075 268);
+  --ok:oklch(0.53 0.13 165);
+  --warn:oklch(0.58 0.14 62);
+  --err:oklch(0.54 0.2 18);
+  --err-soft:oklch(0.96 0.025 15);
+  --hl:oklch(0.92 0.105 92);
+  --shadow-sm:0 1px 2px oklch(0.3 0.1 265 / 0.1);
+  --shadow:0 1px 2px oklch(0.3 0.1 265 / 0.06),0 8px 24px oklch(0.3 0.1 265 / 0.1);
+  --shadow-lg:0 14px 44px oklch(0.3 0.12 265 / 0.2);
 }
 
 html[data-theme="dark"] {
-  --bg:oklch(0.19 0.01 265);
-  --side:oklch(0.165 0.01 265);
-  --surface:oklch(0.215 0.012 265);
-  --subtle:oklch(0.235 0.012 265);
-  --hover:oklch(0.26 0.013 265);
-  --active:oklch(0.285 0.025 268);
-  --line:oklch(0.28 0.012 265);
-  --line2:oklch(0.35 0.015 265);
-  --fg:oklch(0.93 0.006 265);
-  --fg2:oklch(0.76 0.012 265);
-  --fg3:oklch(0.62 0.012 265);
-  --accent:oklch(0.64 0.14 268);
-  --accent-soft:oklch(0.3 0.05 268);
-  --accent-fg:oklch(0.8 0.1 268);
-  --on-accent:oklch(0.16 0.02 268);
-  --ok:oklch(0.72 0.13 155);
-  --warn:oklch(0.78 0.13 75);
-  --err:oklch(0.7 0.15 25);
-  --err-soft:oklch(0.26 0.03 25);
-  --hl:oklch(0.42 0.08 95);
-  --skel:oklch(0.27 0.01 265);
+  --bg:oklch(0.185 0.045 268);
+  --surface:oklch(0.225 0.055 267);
+  --subtle:oklch(0.245 0.058 267);
+  --hover:oklch(0.28 0.066 266);
+  --active:oklch(0.33 0.09 265);
+  --line:oklch(0.305 0.06 266);
+  --line2:oklch(0.4 0.075 265);
+  --fg:oklch(0.955 0.013 245);
+  --fg2:oklch(0.81 0.035 250);
+  --fg3:oklch(0.69 0.045 255);
+  --accent:oklch(0.74 0.135 245);
+  --accent-soft:oklch(0.34 0.1 260);
+  --accent-fg:oklch(0.84 0.095 240);
+  --on-accent:oklch(0.19 0.06 266);
+  --question:oklch(0.45 0.19 264);
+  --night:oklch(0.205 0.085 267);
+  --night-deep:oklch(0.145 0.055 268);
+  --ok:oklch(0.8 0.14 168);
+  --warn:oklch(0.83 0.14 80);
+  --err:oklch(0.74 0.16 15);
+  --err-soft:oklch(0.29 0.08 12);
+  --hl:oklch(0.47 0.1 82);
   --shadow-sm:0 1px 2px oklch(0 0 0 / 0.3);
   --shadow:0 1px 2px oklch(0 0 0 / 0.3),0 8px 24px oklch(0 0 0 / 0.35);
-  --shadow-lg:0 12px 40px oklch(0 0 0 / 0.5);
+  --shadow-lg:0 14px 44px oklch(0 0 0 / 0.5);
 }
 
 * { box-sizing: border-box; }
@@ -85,11 +93,9 @@ h1, h2, p { margin: 0; }
   display: flex;
   flex-direction: column;
   padding: 0 10px 10px;
-  background: var(--side);
   border-inline-end: 1px solid var(--line);
 }
 .sidebar-top { height: 56px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; }
-.brand { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; }
 .backdrop { display: none; }
 
 .nav { display: flex; flex-direction: column; gap: 2px; }
@@ -200,24 +206,8 @@ h1, h2, p { margin: 0; }
 .meter > span { background: var(--accent); border-radius: 2px; }
 .meter > .meter-warning { background: var(--warn); }
 
-.logo { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: var(--accent); }
-.logo::after { content: ''; width: 8px; height: 8px; border-radius: 1.5px; background: var(--on-accent); transform: rotate(45deg); }
-.logo-large { width: 40px; height: 40px; border-radius: 11px; background: var(--accent-soft); }
-.logo-large::after { width: 13px; height: 13px; background: var(--accent); }
 
 /* Pages */
-.centered {
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  padding: 48px 20px;
-  text-align: center;
-  color: var(--fg2);
-}
-.centered h2 { color: var(--fg); font-size: 26px; font-weight: 600; text-wrap: balance; }
 .notice { padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--subtle); font-size: 13px; }
 
 .settings { max-width: 640px; margin: 0 auto; padding: 32px 24px; }
@@ -403,9 +393,10 @@ button.button-primary:disabled { opacity: 0.6; cursor: default; }
 .question {
   max-width: 100%;
   padding: 10px 14px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--subtle);
+  border-radius: 18px;
+  border-end-end-radius: 5px;
+  background: var(--question);
+  color: var(--on-question);
   font-size: 15px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -417,7 +408,6 @@ button.button-primary:disabled { opacity: 0.6; cursor: default; }
 .answer-note a, .scope a { color: var(--accent-fg); font-weight: 500; }
 .answer-note a:hover, .scope a:hover { text-decoration: underline; }
 .caution { color: var(--warn); }
-.thinking { color: var(--fg2); animation: pulse 1.4s infinite; }
 
 .answer-text { font-size: 15px; line-height: 1.65; overflow-wrap: anywhere; }
 .answer-text > * { margin: 0 0 12px; }
@@ -499,7 +489,7 @@ button.button-primary:disabled { opacity: 0.6; cursor: default; }
   line-height: 1.5;
 }
 .composer textarea::placeholder { color: var(--fg3); }
-.send-button { display: grid; place-items: center; width: 34px; height: 34px; flex-shrink: 0; border: 0; border-radius: 8px; background: var(--accent); color: var(--on-accent); }
+.send-button { display: grid; place-items: center; width: 34px; height: 34px; flex-shrink: 0; border: 0; border-radius: 50%; background: var(--gold); color: var(--on-gold); }
 .send-button:disabled { background: var(--line2); color: var(--fg3); cursor: default; }
 .disclaimer { margin-top: 8px; color: var(--fg3); font-size: 12px; text-align: center; }
 
@@ -544,9 +534,6 @@ mark { border-radius: 3px; background: var(--hl); color: inherit; }
   .composer-area { padding: 0 16px 10px; }
   .answer { flex-direction: column; gap: 8px; }
   .answer-body { align-self: stretch; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .thinking { animation: none; }
 }
 
 /* Collections */

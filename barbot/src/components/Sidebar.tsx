@@ -4,7 +4,8 @@ import { useChats } from '../chats'
 import { useCollections } from '../collections'
 import { useDocuments } from '../documents'
 import { usePreferences } from '../preferences'
-import { Logo } from './Logo'
+import { Brand } from './Brand'
+import { Sky } from './Sky'
 import { StorageMeter } from './StorageMeter'
 
 interface Props {
@@ -21,11 +22,9 @@ export function Sidebar({ onClose, onNavigate }: Props) {
 
   return (
     <aside className="sidebar">
+      <Sky />
       <div className="sidebar-top">
-        <div className="brand">
-          <Logo />
-          Knowledge AI
-        </div>
+        <Brand />
         <button className="icon-button" onClick={onClose} aria-label={t('closeSidebar')} title={t('closeSidebar')}>
           <PanelLeft className="flip-rtl" size={17} />
         </button>
