@@ -1,6 +1,7 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { Client } from 'pg';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -70,6 +71,27 @@ describe('the benchmark command', () => {
     } finally {
       await store.close();
     }
+  });
+
+  it('gives no result when the computer slept, because the times would be wrong', async () => {
+    const child = spawn(process.execPath, [MAIN, '--sizes', '1000', '--rounds', '1', '--out', folder.path], {
+      env: { ...process.env, TEST_DATABASE_URL: library.url },
+    });
+    let stderr = '';
+    const pause = new Promise<void>((resolve) => {
+      child.stderr.on('data', (data) => {
+        stderr += data;
+        if (String(data).includes('Adding documents')) resolve();
+      });
+    });
+    const exit = new Promise((resolve) => child.on('exit', resolve));
+    await pause;
+    child.kill('SIGSTOP'); // stands for a computer that sleeps
+    await sleep(4000);
+    child.kill('SIGCONT');
+    expect(await exit).toBe(1);
+    expect(stderr).toMatch(/paused for \d+ seconds/);
+    expect(await readdir(folder.path)).toEqual([]);
   });
 
   it('says what is wrong with an argument or a file, without a stack trace', async () => {

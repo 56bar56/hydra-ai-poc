@@ -7,7 +7,7 @@ import { compareResults, formatResult, type BenchmarkResult } from './report.ts'
 import { runBenchmark } from './run.ts';
 
 const EVERYDAY_SIZES = [1000, 5000];
-const FULL_SIZES = [10_000, 50_000, 100_000, 200_000];
+const FULL_SIZES = [10_000, 50_000, 200_000];
 
 const USAGE = `Measures how fast the PostgreSQL store searches, in a database of its own that is deleted afterwards.
 
@@ -16,7 +16,7 @@ const USAGE = `Measures how fast the PostgreSQL store searches, in a database of
   pnpm bench --sizes 1000,20000             Other sizes, in multiples of ${SIZE_STEP}
   pnpm bench --compare before.json after.json
 
-  --rounds 5    How often each question is asked
+  --rounds 3    How often each question is asked
   --out FOLDER  Where to save the result`;
 
 async function main(): Promise<void> {
@@ -27,7 +27,7 @@ async function main(): Promise<void> {
       full: { type: 'boolean' },
       compare: { type: 'boolean' },
       sizes: { type: 'string' },
-      rounds: { type: 'string', default: '5' },
+      rounds: { type: 'string', default: '3' },
       out: { type: 'string', default: join(import.meta.dirname, 'results') },
     },
   });

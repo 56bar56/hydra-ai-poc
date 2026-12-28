@@ -25,6 +25,9 @@ const SETTINGS = [
   'jit',
 ];
 
+const HEARTBEAT_MS = 500;
+const LONGEST_GAP_MS = 3000;
+
 export interface BenchmarkOptions {
   /** An empty database that only this benchmark uses. */
   databaseUrl: string;
@@ -38,6 +41,8 @@ export interface BenchmarkOptions {
 /** Fills the database step by step, and measures the searches at each size. */
 export async function runBenchmark(options: BenchmarkOptions): Promise<BenchmarkResult> {
   const { databaseUrl, sizes, rounds, log } = options;
+  const commit = readCommit(); // now, because the code may be changed during a long run
+  const watch = watchForPauses();
   const store = await PostgresStore.open({ databaseUrl, embeddingModel: EMBEDDING_MODEL });
   const client = new Client({ connectionString: databaseUrl });
   try {
@@ -55,11 +60,12 @@ export async function runBenchmark(options: BenchmarkOptions): Promise<Benchmark
       await client.query('VACUUM ANALYZE');
       log(`Searching ${chunks} chunks`);
       measured.push({ chunks, times: await measureSearches(store, rounds) });
+      watch.check();
     }
     return {
       dataVersion: DATA_VERSION,
       date: new Date().toISOString(),
-      commit: readCommit(),
+      commit,
       machine: {
         cpu: cpus()[0]?.model ?? 'unknown',
         cores: availableParallelism(),
@@ -71,9 +77,32 @@ export async function runBenchmark(options: BenchmarkOptions): Promise<Benchmark
       sizes: measured,
     };
   } finally {
+    watch.stop();
     await client.end();
     await store.close();
   }
+}
+
+/** Notices when the computer slept. The clock runs on, so a search at that moment seems to take minutes. */
+function watchForPauses(): { check: () => void; stop: () => void } {
+  let last = performance.now();
+  let longest = 0;
+  const beat = () => {
+    const now = performance.now();
+    longest = Math.max(longest, now - last);
+    last = now;
+  };
+  const timer = setInterval(beat, HEARTBEAT_MS);
+  return {
+    check: () => {
+      beat();
+      if (longest <= LONGEST_GAP_MS) return;
+      throw new Error(
+        `The benchmark was paused for ${Math.round(longest / 1000)} seconds, so its times are wrong. Keep the computer awake and run it again. On a Mac, keep it open and plugged in, and use: caffeinate -i pnpm bench`,
+      );
+    },
+    stop: () => clearInterval(timer),
+  };
 }
 
 async function measureSearches(store: LibraryStore, rounds: number): Promise<Record<SearchKind, Times>> {
