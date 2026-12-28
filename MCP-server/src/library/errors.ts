@@ -19,6 +19,7 @@ export type ErrorCode =
   | 'NOT_FAILED'
   | 'ORIGINAL_MISSING'
   | 'EMBEDDING_UNAVAILABLE'
+  | 'LIBRARY_UNAVAILABLE'
   | 'INTERNAL_ERROR';
 
 /** An error whose message is safe and useful to show to the bot or the user. */
@@ -31,6 +32,9 @@ export class LibraryError extends Error {
     this.code = code;
   }
 }
+
+/** A problem in the setup that the person starting the server must fix. */
+export class ConfigError extends Error {}
 
 export function describeError(error: unknown): { code: ErrorCode; message: string } {
   if (error instanceof LibraryError) return { code: error.code, message: error.message };

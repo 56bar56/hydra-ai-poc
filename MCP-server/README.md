@@ -4,7 +4,7 @@ A file library for our AI bot. Users upload files, and the bot can list, read an
 
 - The UI in [barbot/](../barbot/) uses the **HTTP API** at `/api`.
 - The bot uses **MCP** at `/mcp`.
-- Local tools such as Claude Code can start it over **stdio**.
+- Local tools such as Claude Code connect to `/mcp` too, or start their own server over **stdio**.
 
 ## Start
 
@@ -46,9 +46,18 @@ The API documentation is at http://127.0.0.1:3717/docs. To use it with the UI, s
 
 3. Set `"store": "postgres"` in `library.config.json` and start the server. It creates or updates the tables by itself.
 
-**Not ready for real use yet.** Documents stay in the database after a restart, but our copies of the original files do not, so downloading one or retrying a failed one returns `ORIGINAL_MISSING`. Documents that were still being indexed stay `processing`. Only one server may use a database at a time.
+**Not ready for real use yet.** Documents stay in the database after a restart, but our copies of the original files do not, so downloading one or retrying a failed one returns `ORIGINAL_MISSING`. Documents that were still being indexed stay `processing`.
 
-To start again with an empty library, run this. It deletes everything in the development database:
+### When the server refuses to start
+
+- **The library is in use by another server.** Only one server can use a library at a time, in HTTP or stdio mode. Many people and programs can use that one server together, so connect to it instead of starting a second one. After a server was killed, just start it again. If its whole computer crashed, wait a minute first.
+- **The library was built with another embedding model.** Vectors from different models cannot be compared. Set `embeddingModel` back to the model named in the message, or empty the library as shown below and add the documents again.
+
+If a running server loses its connection to PostgreSQL, it changes nothing until it has the library again. Until then, changes return `LIBRARY_UNAVAILABLE`, and indexing waits and then carries on.
+
+### Empty the library
+
+Stop the server and run this. It deletes everything in the development database:
 
 ```sh
 docker compose exec postgres psql -U library -c "DROP TABLE schema_version, collection_files, collections, sections, chunks, files"
@@ -60,11 +69,19 @@ Copy `library.config.example.json` to `library.config.json` and edit it. The bot
 
 ## Use it from Claude Code
 
+Start the server with `pnpm start`, then connect Claude Code to it over `/mcp`, with your `LIBRARY_API_TOKEN`:
+
+```sh
+claude mcp add --transport http file-library http://127.0.0.1:3717/mcp --header "Authorization: Bearer YOUR_TOKEN"
+```
+
+Claude Code then uses the same library as the UI. Do not let it start a second server on a PostgreSQL library, because that one [refuses to start](#when-the-server-refuses-to-start).
+
+Without a running server, Claude Code can start its own over stdio. To use a config file in this mode, set `LIBRARY_CONFIG` to its full path.
+
 ```sh
 claude mcp add file-library -- node C:/path/to/hydra-ai-poc/MCP-server/dist/main.js --stdio
 ```
-
-To use a config file in this mode, set `LIBRARY_CONFIG` to its full path.
 
 ## Develop
 

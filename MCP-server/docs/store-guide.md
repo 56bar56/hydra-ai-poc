@@ -12,7 +12,8 @@ A store saves the library's data and runs its two searches. The interface is in 
    ```ts
    export const STORES = {
      memory: () => new MemoryStore(),
-     postgres: ({ databaseUrl }) => PostgresStore.open(requireUrl(databaseUrl)),
+     postgres: ({ databaseUrl, ...options }) =>
+       PostgresStore.open({ ...options, databaseUrl: requireUrl(databaseUrl) }),
    };
    ```
 
@@ -32,6 +33,7 @@ Add an entry to the end of `SCHEMA_UPDATES` in [src/stores/postgres-schema.ts](.
 
 ## Rules that are easy to miss
 
+- A store that keeps its data must let only one server use it, and refuse another `embeddingModel` than its vectors were made with. Throw a `ConfigError` that says what to do. When it cannot be reached, throw `LIBRARY_UNAVAILABLE`, and indexing tries again later. In the PostgreSQL store, [postgres-hold.ts](../src/stores/postgres-hold.ts) does this, and every change must go through its `write`.
 - `commitContent` is all or nothing, and must fail if the file was deleted.
 - Two files may have the same `sha256`.
 - `updateFile` ignores an ID that does not exist.

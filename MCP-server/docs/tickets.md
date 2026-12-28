@@ -10,7 +10,7 @@ These tickets build what is described in [spec.md](spec.md). Each one works end 
 - Nothing except MCP messages goes to stdout in stdio mode.
 - Swagger matches any API change.
 
-**Status on 2026-12-27:** tickets 1 to 12, 14 and 15 are built. Ticket 13 is on hold until we have real files. Ticket 16 waits for the DB worker.
+**Status on 2026-12-28:** tickets 1 to 12, 14 and 15 are built. Ticket 13 is on hold until we have real files. Ticket 16 is partly built.
 
 | # | Ticket | Needs |
 |---|---|---|
@@ -199,5 +199,5 @@ Add a PostgreSQL store. See [ADR 1](../../docs/adr/0001-postgres-with-pgvector.m
 - [x] The store passes the shared tests, and `"store": "postgres"` turns it on.
 - [ ] Files, saved text and search still work after a restart. File copies move from the temporary folder to a permanent one, set in the config.
 - [ ] Files that were still being indexed when the server stopped are indexed again automatically. If our copy is missing, the file is marked `failed`.
-- [ ] A second server process on the same library refuses to start and says why.
-- [ ] With a different embedding model than the library was built with, the server refuses to start and says why.
+- [x] A second server process on the same library refuses to start and says why.
+- [x] With a different embedding model than the library was built with, the server refuses to start and says why.

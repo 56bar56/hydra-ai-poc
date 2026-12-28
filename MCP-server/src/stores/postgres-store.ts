@@ -1,4 +1,4 @@
-import { Pool, type PoolClient } from 'pg';
+import { Pool, type Client, type QueryResult, type QueryResultRow } from 'pg';
 import { splitWords } from '../library/clean-text.ts';
 import { LibraryError } from '../library/errors.ts';
 import type { LibraryStore } from '../library/store.ts';
@@ -11,9 +11,16 @@ import type {
   Location,
   Section,
 } from '../library/types.ts';
-import { SCHEMA_UPDATES, updateSchema } from './postgres-schema.ts';
+import {
+  CONNECT_TIMEOUT_MS,
+  isConnectionProblem,
+  LibraryHold,
+  modelNames,
+  throwClearly,
+  type HoldOptions,
+} from './postgres-hold.ts';
+import { SCHEMA_UPDATES } from './postgres-schema.ts';
 
-const CONNECT_TIMEOUT_MS = 10_000;
 const INSERT_BATCH = 100;
 // A partial match must always score lower than an exact one, which scores at least 0.5.
 const PARTIAL_WEIGHT = 0.4;
@@ -70,34 +77,45 @@ const HIT_COLUMNS = 'c.id, c.file_id, c.position, c.text, c.search_text, c.locat
 
 /** Keeps the library in PostgreSQL, with pgvector for meaning and pg_trgm for parts of words. */
 export class PostgresStore implements LibraryStore {
+  /** For reading. Changes go through the hold. */
   readonly #pool: Pool;
+  readonly #hold: LibraryHold;
 
-  private constructor(pool: Pool) {
+  readonly #modelNames: string[];
+
+  private constructor(pool: Pool, hold: LibraryHold, embeddingModel: string) {
     this.#pool = pool;
+    this.#hold = hold;
+    this.#modelNames = modelNames(embeddingModel);
   }
 
-  /** Connects, and updates an older schema first. */
-  static async open(databaseUrl: string, updates = SCHEMA_UPDATES): Promise<PostgresStore> {
+  /** Takes the library for this process, and updates an older schema. */
+  static async open({
+    updates = SCHEMA_UPDATES,
+    ...options
+  }: Omit<HoldOptions, 'updates'> & { updates?: readonly string[] }): Promise<PostgresStore> {
+    const { databaseUrl } = options;
+    const hold = await LibraryHold.take({ ...options, updates });
     const pool = new Pool({ connectionString: databaseUrl, connectionTimeoutMillis: CONNECT_TIMEOUT_MS });
     // An unused connection that breaks is replaced by the next query, which reports any lasting problem.
     pool.on('error', () => undefined);
-    try {
-      await updateSchema(pool, updates);
-    } catch (error) {
-      await pool.end();
-      throw error;
-    }
-    return new PostgresStore(pool);
+    return new PostgresStore(pool, hold, options.embeddingModel);
+  }
+
+  async whenWritable(): Promise<void> {
+    await this.#hold.whenHeld();
   }
 
   async createFile(file: FileRecord): Promise<void> {
     const { columns, values } = toColumns(file);
     const places = columns.map((_, i) => `$${i + 1}`);
-    await this.#pool.query(`INSERT INTO files (${columns.join(', ')}) VALUES (${places.join(', ')})`, values);
+    await this.#hold.write((client) =>
+      client.query(`INSERT INTO files (${columns.join(', ')}) VALUES (${places.join(', ')})`, values),
+    );
   }
 
   async updateFile(id: string, changes: Partial<Omit<FileRecord, 'id'>>): Promise<void> {
-    if (Object.keys(changes).length > 0) await updateRow(this.#pool, id, changes);
+    if (Object.keys(changes).length > 0) await this.#hold.write((client) => updateRow(client, id, changes));
   }
 
   async getFile(id: string): Promise<FileRecord | null> {
@@ -123,14 +141,13 @@ export class PostgresStore implements LibraryStore {
   ): Promise<{ files: FileRecord[]; total: number }> {
     const ids = toIdList(fileIds);
     const [page, count] = await Promise.all([
-      this.#pool.query<FileRow>(
+      this.#read<FileRow>(
         `SELECT * FROM files f WHERE ${isIn('$3')} ORDER BY added DESC OFFSET $1 LIMIT $2`,
         [offset, limit, ids],
       ),
-      this.#pool.query<{ total: number }>(
-        `SELECT count(*)::integer AS total FROM files f WHERE ${isIn('$1')}`,
-        [ids],
-      ),
+      this.#read<{ total: number }>(`SELECT count(*)::integer AS total FROM files f WHERE ${isIn('$1')}`, [
+        ids,
+      ]),
     ]);
     return { files: page.rows.map(toRecord), total: count.rows[0]!.total };
   }
@@ -153,7 +170,7 @@ export class PostgresStore implements LibraryStore {
   }
 
   async getSections(fileId: string): Promise<Section[]> {
-    const { rows } = await this.#pool.query<Section>(
+    const { rows } = await this.#read<Section>(
       'SELECT text, location FROM sections WHERE file_id = $1 ORDER BY position',
       [fileId],
     );
@@ -162,12 +179,14 @@ export class PostgresStore implements LibraryStore {
 
   async deleteFile(id: string): Promise<boolean> {
     // The sections, chunks and places in collections go with it, see ON DELETE CASCADE in the schema.
-    const { rowCount } = await this.#pool.query('DELETE FROM files WHERE id = $1', [id]);
+    const { rowCount } = await this.#hold.write((client) =>
+      client.query('DELETE FROM files WHERE id = $1', [id]),
+    );
     return rowCount === 1;
   }
 
   async listCollections(): Promise<CollectionRecord[]> {
-    const { rows } = await this.#pool.query<CollectionRow>(
+    const { rows } = await this.#read<CollectionRow>(
       `SELECT id, name, description, created_at, ARRAY(
          SELECT file_id FROM collection_files WHERE collection_id = c.id ORDER BY added
        ) AS file_ids
@@ -183,9 +202,13 @@ export class PostgresStore implements LibraryStore {
   }
 
   async createCollection({ id, name, description, createdAt }: CollectionRecord): Promise<void> {
-    await this.#pool.query(
-      'INSERT INTO collections (id, name, description, created_at) VALUES ($1, $2, $3, $4)',
-      [id, storableText(name), storableText(description), createdAt],
+    await this.#hold.write((client) =>
+      client.query('INSERT INTO collections (id, name, description, created_at) VALUES ($1, $2, $3, $4)', [
+        id,
+        storableText(name),
+        storableText(description),
+        createdAt,
+      ]),
     );
   }
 
@@ -193,15 +216,19 @@ export class PostgresStore implements LibraryStore {
     id: string,
     { name, description }: Partial<Pick<CollectionRecord, 'name' | 'description'>>,
   ): Promise<void> {
-    await this.#pool.query(
-      `UPDATE collections SET name = coalesce($2, name), description = coalesce($3, description)
-       WHERE id = $1`,
-      [id, name && storableText(name), description && storableText(description)],
+    await this.#hold.write((client) =>
+      client.query(
+        `UPDATE collections SET name = coalesce($2, name), description = coalesce($3, description)
+         WHERE id = $1`,
+        [id, name && storableText(name), description && storableText(description)],
+      ),
     );
   }
 
   async deleteCollection(id: string): Promise<boolean> {
-    const { rowCount } = await this.#pool.query('DELETE FROM collections WHERE id = $1', [id]);
+    const { rowCount } = await this.#hold.write((client) =>
+      client.query('DELETE FROM collections WHERE id = $1', [id]),
+    );
     return rowCount === 1;
   }
 
@@ -217,14 +244,16 @@ export class PostgresStore implements LibraryStore {
   }
 
   async searchByMeaning(embedding: number[], limit: number, fileIds?: string[]): Promise<ChunkHit[]> {
+    // While this server had lost the library, another one may have filled it with another model's vectors.
     // There is no vector index on purpose, so this compares every vector and misses nothing.
-    const { rows } = await this.#pool.query<HitRow>(
+    const { rows } = await this.#read<HitRow>(
       `SELECT ${HIT_COLUMNS}
        FROM chunks c JOIN files f ON f.id = c.file_id
        WHERE f.status = 'ready' AND ${isIn('$3')}
+         AND (f.embedding_model IS NULL OR f.embedding_model = ANY($4::text[]))
        ORDER BY c.embedding <=> $1::vector, f.added, c.position
        LIMIT $2`,
-      [toVector(embedding), limit, toIdList(fileIds)],
+      [toVector(embedding), limit, toIdList(fileIds), this.#modelNames],
     );
     return rows.map(toHit);
   }
@@ -243,7 +272,7 @@ export class PostgresStore implements LibraryStore {
         WHERE f.status = 'ready' AND ${isIn('$2')} AND c.search_text LIKE ${pattern}`;
     });
     // Rare terms count for more. More matches score higher, but with smaller and smaller steps.
-    const { rows } = await this.#pool.query<HitRow>(
+    const { rows } = await this.#read<HitRow>(
       `WITH matches AS MATERIALIZED (${matches.join(' UNION ALL ')}),
        total AS (
          SELECT count(*) AS chunks FROM chunks c JOIN files f ON f.id = c.file_id
@@ -273,35 +302,35 @@ export class PostgresStore implements LibraryStore {
 
   async close(): Promise<void> {
     await this.#pool.end();
+    await this.#hold.release();
   }
 
   /** The oldest match. */
   async #findFile(condition: string, value: string): Promise<FileRecord | null> {
     if (value.includes('\0')) return null; // PostgreSQL refuses this character, so nothing stored has it
-    const { rows } = await this.#pool.query<FileRow>(
+    const { rows } = await this.#read<FileRow>(
       `SELECT * FROM files WHERE ${condition} ORDER BY added LIMIT 1`,
       [value],
     );
     return rows[0] ? toRecord(rows[0]) : null;
   }
 
-  async #transaction(action: (client: PoolClient) => Promise<void>): Promise<void> {
-    const client = await this.#pool.connect();
-    let broken = false;
-    // The pool watches only unused connections. Without this, a lost connection would stop the server.
-    const onError = () => (broken = true);
-    client.on('error', onError);
-    try {
-      await client.query('BEGIN');
-      await action(client);
-      await client.query('COMMIT');
-    } catch (error) {
-      await client.query('ROLLBACK').catch(() => (broken = true));
-      throw error;
-    } finally {
-      if (!broken) client.off('error', onError);
-      client.release(broken);
-    }
+  async #read<Row extends QueryResultRow>(sql: string, values: unknown[] = []): Promise<QueryResult<Row>> {
+    return this.#pool.query<Row>(sql, values).catch(throwClearly);
+  }
+
+  async #transaction(action: (client: Client) => Promise<void>): Promise<void> {
+    await this.#hold.write(async (client) => {
+      try {
+        await client.query('BEGIN');
+        await action(client);
+        await client.query('COMMIT');
+      } catch (error) {
+        // PostgreSQL itself undoes the changes of a lost connection.
+        if (!isConnectionProblem(error)) await client.query('ROLLBACK');
+        throw error;
+      }
+    });
   }
 }
 
@@ -316,21 +345,17 @@ function toColumns(fields: Partial<FileRecord>): { columns: string[]; values: un
 }
 
 /** Returns false if there is no such file. */
-async function updateRow(
-  database: Pool | PoolClient,
-  id: string,
-  changes: Partial<FileRecord>,
-): Promise<boolean> {
+async function updateRow(client: Client, id: string, changes: Partial<FileRecord>): Promise<boolean> {
   const { columns, values } = toColumns(changes);
   const assignments = columns.map((column, i) => `${column} = $${i + 2}`);
-  const { rowCount } = await database.query(`UPDATE files SET ${assignments.join(', ')} WHERE id = $1`, [
+  const { rowCount } = await client.query(`UPDATE files SET ${assignments.join(', ')} WHERE id = $1`, [
     id,
     ...values,
   ]);
   return rowCount === 1;
 }
 
-async function insertSections(client: PoolClient, fileId: string, sections: Section[]): Promise<void> {
+async function insertSections(client: Client, fileId: string, sections: Section[]): Promise<void> {
   for (let start = 0; start < sections.length; start += INSERT_BATCH) {
     const batch = sections.slice(start, start + INSERT_BATCH);
     await client.query(
@@ -346,7 +371,7 @@ async function insertSections(client: PoolClient, fileId: string, sections: Sect
   }
 }
 
-async function insertChunks(client: PoolClient, fileId: string, chunks: Chunk[]): Promise<void> {
+async function insertChunks(client: Client, fileId: string, chunks: Chunk[]): Promise<void> {
   for (let start = 0; start < chunks.length; start += INSERT_BATCH) {
     const batch = chunks.slice(start, start + INSERT_BATCH);
     await client.query(

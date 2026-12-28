@@ -10,7 +10,7 @@ describe.each(Object.entries(STORES))('the %s store', (name, create) => {
   it.each(Object.entries(STORE_CHECKS))('%s', async (_check, run) => {
     const database = name === 'memory' ? null : await createDatabase();
     try {
-      const store = await create({ databaseUrl: database?.url });
+      const store = await create({ databaseUrl: database?.url, embeddingModel: 'test' });
       try {
         await run(store);
       } finally {

@@ -1,5 +1,6 @@
 import 'reflect-metadata';
-import { ConfigError, loadConfig, loadDatabaseUrl, loadToken } from './config.ts';
+import { loadConfig, loadDatabaseUrl, loadToken } from './config.ts';
+import { ConfigError } from './library/errors.ts';
 
 try {
   const config = loadConfig();

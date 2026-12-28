@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { access, mkdir, open, readdir, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { splitIntoChunks } from './chunker.ts';
 import { cleanText, queryTerms, toSearchText } from './clean-text.ts';
 import type { Embedder } from './embedder.ts';
@@ -34,6 +35,8 @@ const EMBED_BATCH = 16;
 const PARALLEL_READS = 2;
 /** Files that were read wait in memory for the embedding model. Above this, no new file is read. */
 const MAX_WAITING_CHARS = 32 * 1024 * 1024;
+/** How often indexing checks whether a lost library is back. */
+const STORE_RETRY_MS = 500;
 /** The score of a result that is first in both lists. */
 export const MAX_SCORE = 2 / (RRF_K + 1);
 
@@ -187,7 +190,7 @@ export class Library {
   async retry(id: string): Promise<FileRecord> {
     return this.#exclusive(async () => {
       const failed = await this.getFile(id);
-      if (failed.status !== 'failed') {
+      if (!(await this.#needsRestart(failed))) {
         throw new LibraryError(
           'NOT_FAILED',
           `"${failed.name}" has not failed, so there is nothing to retry.`,
@@ -352,8 +355,8 @@ export class Library {
     try {
       const { outcome, job } = await this.#exclusive(async () => {
         const existing = await this.#store.findSavedTextByName(name);
-        // A failed file has no content to protect, so saving again is a retry.
-        if (existing && !overwrite && existing.status !== 'failed') {
+        // Without content there is nothing to protect, so saving again is a retry.
+        if (existing && !overwrite && !(await this.#needsRestart(existing))) {
           throw new LibraryError(
             'NAME_EXISTS',
             `A saved text named "${existing.name}" already exists. Choose another name, or set overwrite to true to replace it.`,
@@ -423,7 +426,7 @@ export class Library {
           const job = this.#jobs.get(samePath.id);
           // A job may already be replacing this file with the same new content.
           if (job?.file.sha256 === sha256) return { outcome: 'already_exists', file: samePath, job };
-          if (samePath.sha256 !== sha256 || samePath.status === 'failed') {
+          if (samePath.sha256 !== sha256 || (await this.#needsRestart(samePath))) {
             await this.#stopJob(samePath.id, 'This file was replaced by a newer version.');
             const file = newRecord({
               ...source,
@@ -441,7 +444,7 @@ export class Library {
         }
 
         const sameContent = await this.#store.findByHash(sha256);
-        if (sameContent?.status === 'failed') {
+        if (sameContent && (await this.#needsRestart(sameContent))) {
           const { id, name, type, origin, sourcePath, createdAt } = sameContent;
           const file = newRecord({ id, name, type, origin, sourcePath, createdAt, sizeBytes, sha256 });
           return { outcome: 'updated', file, job: await this.#start(file, incoming, onProgress) };
@@ -496,11 +499,19 @@ export class Library {
     const order = ++this.#lastOrder;
     let chars = 0;
     const isReplacement = async () => (await this.#store.getFile(file.id))?.status === 'ready';
+    /** Another server may have changed the document while this one had lost the library. */
+    const checkUnchanged = async () => {
+      const current = await this.#store.getFile(file.id);
+      if (current && !isWaitingFor(current, file)) throw new SupersededError(file.name);
+    };
     try {
       const report = async (stage: Progress['stage'], percent: number) => {
         signal.throwIfAborted();
         const progress = { stage, percent };
-        if (!(await isReplacement())) await this.#store.updateFile(file.id, { progress });
+        await this.#whenAvailable(signal, async () => {
+          await checkUnchanged();
+          if (!(await isReplacement())) await this.#store.updateFile(file.id, { progress });
+        });
         for (const listener of listeners) listener(progress);
       };
 
@@ -554,34 +565,57 @@ export class Library {
         warnings,
         updatedAt: new Date().toISOString(),
       };
-      await this.#store.commitContent(ready, { sections, chunks, embeddingModel: embedder.model });
+      await this.#whenAvailable(signal, async () => {
+        await checkUnchanged();
+        await this.#store.commitContent(ready, { sections, chunks, embeddingModel: embedder.model });
+      });
       await this.#removeOtherCopies(copy);
       return ready;
     } catch (error) {
-      // Keep the copy of a failed file, so it can be retried. Other copies are of no use.
-      // No newer job uses them yet, because it starts only after this one has ended.
-      if ((await this.#store.getFile(file.id))?.sha256 === file.sha256) await this.#removeOtherCopies(copy);
-      else await rm(copy, { force: true });
       const reason = signal.aborted ? signal.reason : error;
+      const isStopped = signal.aborted || error instanceof SupersededError;
+      await this.#whenAvailable(signal, async () => {
+        // Keep the copy of a failed file, so it can be retried. Other copies are of no use.
+        // No newer job uses them yet, because it starts only after this one has ended.
+        if ((await this.#store.getFile(file.id))?.sha256 === file.sha256) await this.#removeOtherCopies(copy);
+        else await rm(copy, { force: true });
+      });
       if (!(reason instanceof LibraryError) || reason.cause) {
         this.#options.logError(`Indexing file ${file.id} failed`, reason);
       }
-      if (!signal.aborted && (await isReplacement())) {
-        await this.#store.updateFile(file.id, {
-          replacement: { name: file.name, status: 'failed', error: describeError(reason) },
-        });
-      } else if (!signal.aborted) {
-        await this.#store.updateFile(file.id, {
-          status: 'failed',
-          progress: null,
-          error: describeError(reason),
-          updatedAt: new Date().toISOString(),
+      if (!isStopped) {
+        await this.#whenAvailable(signal, async () => {
+          const changes = (await isReplacement())
+            ? { replacement: { name: file.name, status: 'failed' as const, error: describeError(reason) } }
+            : {
+                status: 'failed' as const,
+                progress: null,
+                error: describeError(reason),
+                updatedAt: new Date().toISOString(),
+              };
+          await this.#store.updateFile(file.id, changes);
         });
       }
       throw reason;
     } finally {
       this.#waitingChars -= chars;
       this.#reading.wake();
+    }
+  }
+
+  /** Repeats a step of indexing while the library is lost, so the file does not fail because of it. */
+  async #whenAvailable(signal: AbortSignal, step: () => Promise<void>): Promise<void> {
+    for (;;) {
+      try {
+        await this.#store.whenWritable();
+        return await step();
+      } catch (error) {
+        const isLost = error instanceof LibraryError && error.code === 'LIBRARY_UNAVAILABLE';
+        if (!isLost || signal.aborted) throw error;
+      }
+      await sleep(STORE_RETRY_MS, undefined, { signal }).catch(() => {
+        throw signal.reason;
+      });
     }
   }
 
@@ -597,6 +631,14 @@ export class Library {
     }
   }
 
+  /** Whether a file has no content, and nothing is indexing it. */
+  async #needsRestart(file: FileRecord): Promise<boolean> {
+    if (file.status !== 'processing') return file.status === 'failed';
+    if (this.#jobs.has(file.id)) return false;
+    // Its job may have ended after the file was read. Otherwise the connection broke before the job started.
+    return (await this.#store.getFile(file.id))?.status !== 'ready';
+  }
+
   async #stopJob(id: string, message: string): Promise<void> {
     const job = this.#jobs.get(id);
     if (!job) return;
@@ -604,11 +646,33 @@ export class Library {
     await job.done.catch(() => undefined);
   }
 
+  /** Checks and changes the list of files, when nothing else does. */
   async #exclusive<T>(action: () => Promise<T>): Promise<T> {
-    const result = this.#lock.then(action);
+    const result = this.#lock.then(async () => {
+      await this.#store.whenWritable();
+      return action();
+    });
     this.#lock = result.catch(() => undefined);
     return result;
   }
+}
+
+/** Ends a job whose document was changed by another server. Not a failure of the document. */
+class SupersededError extends LibraryError {
+  constructor(name: string) {
+    super(
+      'FILE_NOT_FOUND',
+      `"${name}" was changed by another server while it was being indexed. List the files to see its current state.`,
+    );
+  }
+}
+
+/** Whether the stored document still expects the result of indexing `file`. */
+function isWaitingFor(current: FileRecord, file: FileRecord): boolean {
+  if (current.status !== 'ready') return current.status === 'processing' && current.sha256 === file.sha256;
+  // The connection can break just after the result was saved. Saving it again changes nothing.
+  if (current.version === file.version && current.sha256 === file.sha256) return true;
+  return current.replacement?.status === 'processing' && current.version === file.version - 1;
 }
 
 async function follow(job: Job, onProgress?: ProgressListener): Promise<FileRecord> {

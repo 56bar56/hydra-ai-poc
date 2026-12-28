@@ -365,6 +365,7 @@ With `file_ids`, `search_files` and `list_files` use only those files, and `tota
 | `EXTRACTION_FAILED` | 422 | The file is damaged, in an old format or took too long. Show the message |
 | `INTERNAL_ERROR` | 500 | Show a general error and check the library's log |
 | `EMBEDDING_UNAVAILABLE` | 503 | Ollama is not running, or the model is missing. The message says how to fix it |
+| `LIBRARY_UNAVAILABLE` | 503 | The server lost its connection to the library. It tries again by itself, so repeat the call after a moment |
 
 Only in a file's `error` field:
 

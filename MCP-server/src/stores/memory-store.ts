@@ -30,6 +30,8 @@ export class MemoryStore implements LibraryStore {
   readonly #files = new Map<string, StoredFile>();
   readonly #collections = new Map<string, CollectionRecord>();
 
+  async whenWritable(): Promise<void> {}
+
   async createFile(file: FileRecord): Promise<void> {
     if (this.#files.has(file.id)) throw new Error(`File ${file.id} already exists`);
     this.#files.set(file.id, { record: structuredClone(file), sections: [], chunks: [] });
