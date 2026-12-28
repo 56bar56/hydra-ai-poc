@@ -1,5 +1,5 @@
 import { MAX_SCORE, type SearchHit } from '../library/library.ts';
-import type { FileRecord, FileType, Location, Section } from '../library/types.ts';
+import type { CollectionRecord, FileRecord, FileType, Location, Section } from '../library/types.ts';
 
 // The formats the UI expects. They are defined in barbot/src/api/types.ts, and
 // test/documents-api.test.ts checks that both stay the same.
@@ -26,7 +26,18 @@ export function toDocument(file: FileRecord) {
     status: file.status,
     error: file.error && toDocumentError(file.error.code),
     uploadedAt: file.createdAt,
+    version: file.version,
+    versionUploadedAt: file.versionCreatedAt,
+    replacement: file.replacement && {
+      name: file.replacement.name,
+      status: file.replacement.status,
+      error: file.replacement.error && toDocumentError(file.replacement.error.code),
+    },
   };
+}
+
+export function toCollection({ id, name, description, fileIds, createdAt }: CollectionRecord) {
+  return { id, name, description, documentIds: fileIds, createdAt };
 }
 
 function toDocumentError(code: string): 'password_protected' | 'unreadable' | 'internal' {

@@ -11,7 +11,16 @@ import { checkFirstBytes, fileTypeOf } from './file-types.ts';
 import { getPage, type TextPage } from './paging.ts';
 import { copyAllowedFile, resolveAllowedPath, tooLarge } from './path-guard.ts';
 import type { LibraryStore } from './store.ts';
-import type { Chunk, ChunkHit, FileRecord, FileType, Location, Progress, Section } from './types.ts';
+import type {
+  Chunk,
+  ChunkHit,
+  CollectionRecord,
+  FileRecord,
+  FileType,
+  Location,
+  Progress,
+  Section,
+} from './types.ts';
 
 export const MAX_SAVED_TEXT_BYTES = 1024 * 1024;
 export const MAX_SEARCH_RESULTS = 20;
@@ -104,8 +113,12 @@ export class Library {
     }
   }
 
-  async listFiles(page: number, pageSize: number): Promise<{ files: FileRecord[]; total: number }> {
-    return this.#store.listFiles((page - 1) * pageSize, pageSize);
+  async listFiles(
+    page: number,
+    pageSize: number,
+    fileIds?: string[],
+  ): Promise<{ files: FileRecord[]; total: number }> {
+    return this.#store.listFiles((page - 1) * pageSize, pageSize, fileIds);
   }
 
   async getFile(id: string): Promise<FileRecord> {
@@ -203,6 +216,102 @@ export class Library {
     }
   }
 
+  /** Replaces a file with an upload, under the same ID. Returns before the new version is ready. */
+  async replaceUpload(id: string, incoming: string, originalName: string): Promise<FileRecord> {
+    try {
+      const name = cleanFileName(originalName);
+      const type = fileTypeOf(name, this.#options.codeExtensions);
+      checkFirstBytes(type, await readStart(incoming));
+      const sha256 = await hashFile(incoming);
+      const sizeBytes = (await stat(incoming)).size;
+
+      return await this.#exclusive(async () => {
+        const current = await this.getFile(id);
+        if (current.status === 'ready' && current.sha256 === sha256) {
+          throw new LibraryError('SAME_CONTENT', `This file is identical to "${current.name}".`);
+        }
+        await this.#stopJob(id, 'This file was replaced by a newer version.');
+        const { createdAt } = current;
+        const source = { id, name, type, origin: 'upload' as const, sourcePath: null, createdAt };
+        await this.#start(newRecord({ ...source, sizeBytes, sha256 }), incoming);
+        return this.getFile(id);
+      });
+    } finally {
+      await rm(incoming, { force: true });
+    }
+  }
+
+  /** Stops a new version that is being indexed, or forgets one that failed. */
+  async cancelReplacement(id: string): Promise<void> {
+    await this.#exclusive(async () => {
+      if ((await this.getFile(id)).status !== 'ready') return; // there is no older version to go back to
+      await this.#stopJob(id, 'The new version was cancelled.');
+      await this.#store.updateFile(id, { replacement: null });
+    });
+  }
+
+  async listCollections(): Promise<CollectionRecord[]> {
+    return this.#store.listCollections();
+  }
+
+  async createCollection(details: { name: string; description: string }): Promise<CollectionRecord> {
+    return this.#exclusive(async () => {
+      await this.#checkCollectionName(details.name);
+      const collection = {
+        id: randomUUID(),
+        ...details,
+        fileIds: [],
+        createdAt: new Date().toISOString(),
+      };
+      await this.#store.createCollection(collection);
+      return collection;
+    });
+  }
+
+  async updateCollection(
+    id: string,
+    changes: { name?: string | undefined; description?: string | undefined },
+  ): Promise<CollectionRecord> {
+    return this.#exclusive(async () => {
+      const collection = await this.#getCollection(id);
+      const { name = collection.name, description = collection.description } = changes;
+      await this.#checkCollectionName(name, id);
+      await this.#store.updateCollection(id, { name, description });
+      return { ...collection, name, description };
+    });
+  }
+
+  /** Its files stay in the library. */
+  async deleteCollection(id: string): Promise<void> {
+    await this.#exclusive(async () => {
+      await this.#getCollection(id);
+      await this.#store.deleteCollection(id);
+    });
+  }
+
+  /** Puts a file in exactly these collections. Changes nothing if one of them does not exist. */
+  async setFileCollections(fileId: string, collectionIds: string[]): Promise<void> {
+    await this.#exclusive(async () => {
+      await this.getFile(fileId);
+      for (const id of collectionIds) await this.#getCollection(id);
+      await this.#store.setFileCollections(fileId, collectionIds);
+    });
+  }
+
+  async #getCollection(id: string): Promise<CollectionRecord> {
+    const collection = (await this.#store.listCollections()).find((item) => item.id === id);
+    if (collection) return collection;
+    throw new LibraryError('COLLECTION_NOT_FOUND', `No collection has the ID "${id}".`);
+  }
+
+  async #checkCollectionName(name: string, ownId?: string): Promise<void> {
+    const wanted = name.toLowerCase();
+    const collections = await this.#store.listCollections();
+    if (collections.some((item) => item.id !== ownId && item.name.toLowerCase() === wanted)) {
+      throw new LibraryError('COLLECTION_EXISTS', `There is already a collection named "${name}".`);
+    }
+  }
+
   /** Saves text as a file and waits until it is indexed. */
   async saveText(
     name: string,
@@ -265,17 +374,17 @@ export class Library {
     });
   }
 
-  /** Searches by meaning and by words, and combines both. */
-  async search(query: string, limit: number): Promise<SearchHit[]> {
+  /** Searches by meaning and by words, and combines both. With `fileIds`, only in those files. */
+  async search(query: string, limit: number, fileIds?: string[]): Promise<SearchHit[]> {
     const cleaned = cleanText(query);
     if (cleaned === '')
       throw new LibraryError('INVALID_INPUT', 'The query is empty. Write what to search for.');
-    if ((await this.#store.listFiles(0, 1)).total === 0) return [];
+    if ((await this.#store.listFiles(0, 1, fileIds)).total === 0) return [];
 
     const [embedding] = await this.#options.embedder.embed([cleaned]);
     const [byMeaning, byWords] = await Promise.all([
-      this.#store.searchByMeaning(embedding!, CANDIDATES),
-      this.#store.searchByWords(queryTerms(query), CANDIDATES),
+      this.#store.searchByMeaning(embedding!, CANDIDATES, fileIds),
+      this.#store.searchByWords(queryTerms(query), CANDIDATES, fileIds),
     ]);
     return combine([byMeaning, byWords]).slice(0, limit);
   }
@@ -310,7 +419,8 @@ export class Library {
             return { outcome: 'updated', file: (await this.#store.getFile(file.id))!, job: started };
           }
           if (job) await this.#stopJob(samePath.id, 'The original file was changed back.');
-          return { outcome: 'already_exists', file: samePath };
+          if (samePath.replacement) await this.#store.updateFile(samePath.id, { replacement: null });
+          return { outcome: 'already_exists', file: { ...samePath, replacement: null } };
         }
 
         const sameContent = await this.#store.findByHash(sha256);
@@ -331,14 +441,19 @@ export class Library {
   }
 
   /** Stores the copy and starts indexing. While a ready file is replaced, its old version stays in use. */
-  async #start(file: FileRecord, incoming: string, onProgress?: ProgressListener): Promise<Job> {
+  async #start(newFile: FileRecord, incoming: string, onProgress?: ProgressListener): Promise<Job> {
+    const existing = await this.#store.getFile(newFile.id);
+    const isReplacement = existing?.status === 'ready';
+    const file = isReplacement ? { ...newFile, version: existing.version + 1 } : newFile;
     const copy = this.#copyPath(file);
     await mkdir(dirname(copy), { recursive: true });
     if (incoming !== copy) await rename(incoming, copy);
 
-    const existing = await this.#store.getFile(file.id);
     if (!existing) await this.#store.createFile(file);
-    else if (existing.status !== 'ready') await this.#store.updateFile(file.id, file);
+    else if (isReplacement) {
+      const replacement = { name: file.name, status: 'processing' as const, error: null };
+      await this.#store.updateFile(file.id, { replacement });
+    } else await this.#store.updateFile(file.id, file);
 
     const stop = new AbortController();
     // Listen from the start. A small file can be indexed before the caller gets the job.
@@ -422,13 +537,20 @@ export class Library {
       return ready;
     } catch (error) {
       // Keep the copy of a failed file, so it can be retried. Other copies are of no use.
+      // A newer job may be using a copy with the same content.
+      const newer = this.#jobs.get(file.id);
+      const isShared = newer && newer.stop.signal !== signal && newer.file.sha256 === file.sha256;
       if ((await this.#store.getFile(file.id))?.sha256 === file.sha256) await this.#removeOtherCopies(copy);
-      else await rm(copy, { force: true });
+      else if (!isShared) await rm(copy, { force: true });
       const reason = signal.aborted ? signal.reason : error;
       if (!(reason instanceof LibraryError) || reason.cause) {
         this.#options.logError(`Indexing file ${file.id} failed`, reason);
       }
-      if (!signal.aborted && !(await isReplacement())) {
+      if (!signal.aborted && (await isReplacement())) {
+        await this.#store.updateFile(file.id, {
+          replacement: { name: file.name, status: 'failed', error: describeError(reason) },
+        });
+      } else if (!signal.aborted) {
         await this.#store.updateFile(file.id, {
           status: 'failed',
           progress: null,
@@ -498,6 +620,7 @@ function newRecord(
   source: Pick<FileRecord, 'name' | 'type' | 'origin' | 'sourcePath' | 'sizeBytes' | 'sha256'> & {
     id?: string;
     createdAt?: string;
+    versionCreatedAt?: string;
   },
 ): FileRecord {
   const { name, type, origin, sourcePath, sizeBytes, sha256 } = source;
@@ -514,6 +637,9 @@ function newRecord(
     progress: { stage: 'extracting', percent: 0 },
     error: null,
     warnings: [],
+    version: 1, // #start raises it when a ready file is replaced
+    versionCreatedAt: source.versionCreatedAt ?? now, // a retry is not a new version
+    replacement: null,
     createdAt: source.createdAt ?? now,
     updatedAt: now,
   };

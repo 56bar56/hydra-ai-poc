@@ -2,7 +2,7 @@
 
 Read this before you start on any part of the project. It covers what we are building, what is decided, what is still open, and what each part has to do.
 
-Last updated: 27 December 2026
+Last updated: 28 December 2026
 
 ## What we are building
 
@@ -18,9 +18,9 @@ This is a POC for a local demo.
 |---|---|
 | UI: layout, Hebrew/English, themes, Documents screen | Working with the MCP server |
 | UI: Chat screen | Working with the agent loop |
-| UI: Collections screen | Built; needs the calls in [docs/collections-api.md](docs/collections-api.md) from the MCP server |
-| UI: Replacing a document with a new version | Built; hidden until the MCP server has the calls in [docs/document-versions-api.md](docs/document-versions-api.md) |
-| UI: Choosing which documents a question searches | Built; hidden until the agent and the MCP server support it, see [docs/question-scope-api.md](docs/question-scope-api.md) |
+| UI: Collections screen | Working with the MCP server. See [docs/collections-api.md](docs/collections-api.md) |
+| UI: Replacing a document with a new version | Working with the MCP server. See [docs/document-versions-api.md](docs/document-versions-api.md) |
+| UI: Choosing which documents a question searches | Working with the agent and the MCP server. See [docs/question-scope-api.md](docs/question-scope-api.md) |
 | UI: Search screen | Placeholder |
 | MCP server | Working; files are kept in memory until the DB is ready |
 | API for files, search and storage | Implemented in the MCP server |

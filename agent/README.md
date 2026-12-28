@@ -87,6 +87,7 @@ The address must be on this computer or its network. If it is wrong, only this m
 ## Good to know
 
 - **The model can't change or delete files.** Only the tools in `allowedTools` work, even if a document tells the model to use another one.
+- **A question can be limited to some documents** with `documentIds`. The agent adds them to every search itself, and the model can't see or change them. An empty list means no documents, never all of them.
 - **Quotes are found by the agent, not written by the model.** It picks the sentence in the source that shares the most words with the claim. If none do, for example when the languages differ, the whole passage is marked.
 - **`read_file` is not allowed by default.** One page of it can fill the model's context, and its text cannot be cited by page.
 - Token usage starts from zero when the agent restarts.

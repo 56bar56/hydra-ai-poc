@@ -5,7 +5,7 @@ import type { Config } from './config.ts';
 import type { ChatEvent, ChatTurn, Source } from './events.ts';
 import type { ToolCall } from './model.ts';
 import type { Models } from './models.ts';
-import type { FileList, ToolResult, Tools } from './tools.ts';
+import { limitTools, type FileList, type ToolResult, type Tools } from './tools.ts';
 
 /** Model calls for one question. The last one gets no tools, so it has to answer. */
 const MAX_STEPS = 4;
@@ -30,8 +30,8 @@ export class Agent {
   }
 
   /** Answers the last question. Errors are thrown, see toErrorCode. */
-  async *answer(turns: ChatTurn[], signal: AbortSignal): AsyncGenerator<ChatEvent> {
-    const tools = await this.#openTools();
+  async *answer(turns: ChatTurn[], signal: AbortSignal, fileIds?: string[]): AsyncGenerator<ChatEvent> {
+    const tools = limitTools(await this.#openTools(), fileIds);
     try {
       yield* this.#answer(turns, tools, signal);
     } finally {

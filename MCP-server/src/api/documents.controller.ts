@@ -1,4 +1,5 @@
 import { createReadStream } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import {
   Controller,
   Delete,
@@ -31,7 +32,7 @@ import { Library, MAX_SEARCH_RESULTS } from '../library/library.ts';
 import type { FileRecord } from '../library/types.ts';
 import { DocumentDto, ErrorDto, PassageDto, SearchHitDto, StorageDto, UploadResultDto } from './dto.ts';
 import { parse } from './files.controller.ts';
-import { toDocument, toPassages, toSearchHit } from './ui-format.ts';
+import { toDocument, toPassages, toSearchHit, UPLOAD_TYPES } from './ui-format.ts';
 import { UploadReceiver, type Rejected } from './upload.ts';
 
 const LIST_BATCH = 200;
@@ -110,6 +111,39 @@ export class DocumentsController {
   @ApiResponse({ status: 202, type: DocumentDto })
   async retry(@Param('id') id: string) {
     return toDocument(await this.#library.retry(id));
+  }
+
+  @Post('documents/:id/replacement')
+  @HttpCode(202)
+  @ApiOperation({ summary: 'Upload a new version. The old one stays in use until the new one is ready.' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: { file: { type: 'string', format: 'binary' } },
+    },
+  })
+  @ApiResponse({ status: 202, type: DocumentDto })
+  async replace(
+    @Param('id') id: string,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const { path, name } = await this.#uploads.receive(request, response);
+    if (!this.#library.isType(name, UPLOAD_TYPES)) {
+      await rm(path, { force: true });
+      throw new LibraryError('UNSUPPORTED_TYPE', `"${name}" is not a type that can be uploaded here.`);
+    }
+    return toDocument(await this.#library.replaceUpload(id, path, name));
+  }
+
+  @Delete('documents/:id/replacement')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Stop a new version, or forget one that failed' })
+  @ApiNoContentResponse()
+  async cancelReplacement(@Param('id') id: string): Promise<void> {
+    await this.#library.cancelReplacement(id);
   }
 
   @Get('documents/:id/content')

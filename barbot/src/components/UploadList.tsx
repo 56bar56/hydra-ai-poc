@@ -30,7 +30,7 @@ function UploadRow({ item }: { item: Upload }) {
       {error ? (
         <>
           <span className="error-text" role="alert">{t(`error_${error}`)}</span>
-          {error === 'upload_failed' && (
+          {(error === 'upload_failed' || error === 'not_in_collection') && (
             <button className="text-button" onClick={() => retryUpload(key)}>{t('retry')}</button>
           )}
         </>

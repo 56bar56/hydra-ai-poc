@@ -27,8 +27,8 @@ export function Layout() {
   }, [])
 
   return (
-    <DocumentsProvider>
-      <CollectionsProvider>
+    <CollectionsProvider>
+      <DocumentsProvider>
         <ChatsProvider>
           <div className="app">
             {sidebarOpen && (
@@ -48,7 +48,7 @@ export function Layout() {
             </div>
           </div>
         </ChatsProvider>
-      </CollectionsProvider>
-    </DocumentsProvider>
+      </DocumentsProvider>
+    </CollectionsProvider>
   )
 }

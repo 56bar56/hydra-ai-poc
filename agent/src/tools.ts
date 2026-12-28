@@ -66,6 +66,37 @@ export async function connectTools(url: string, token: string, allowed: string[]
   };
 }
 
+const LIMITED_TOOLS = ['search_files', 'list_files'];
+
+/**
+ * Keeps every tool call inside the files the user chose. The model never sees or sets `file_ids`.
+ * Without a list, all files are used. With an empty list, none are.
+ */
+export function limitTools(tools: Tools, fileIds?: string[]): Tools {
+  return {
+    ...tools,
+    list: tools.list.map((tool) => ({ ...tool, parameters: withoutFileIds(tool.parameters) })),
+    call: async (name, input, signal) => {
+      const rest = without(input, 'file_ids');
+      if (!fileIds) return tools.call(name, rest, signal);
+      if (LIMITED_TOOLS.includes(name)) return tools.call(name, { ...rest, file_ids: fileIds }, signal);
+      if (typeof input.file_id === 'string' && fileIds.includes(input.file_id)) {
+        return tools.call(name, rest, signal);
+      }
+      return { text: 'The user limited this question to other files.', isError: true };
+    },
+  };
+}
+
+function withoutFileIds(parameters: Record<string, unknown>): Record<string, unknown> {
+  if (!parameters.properties) return parameters;
+  return { ...parameters, properties: without(parameters.properties as Record<string, unknown>, 'file_ids') };
+}
+
+function without(object: Record<string, unknown>, key: string): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(object).filter(([name]) => name !== key));
+}
+
 /** The places must be named like in GET /api/documents/:id/passages, so the UI can open them. */
 function toSource({ file_id, file_name, location, text }: SearchResults['results'][number]): Source {
   const source = { documentId: file_id, documentName: file_name, passage: text.trim() };

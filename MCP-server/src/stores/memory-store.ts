@@ -1,7 +1,14 @@
 import { splitWords } from '../library/clean-text.ts';
 import { LibraryError } from '../library/errors.ts';
 import type { LibraryStore } from '../library/store.ts';
-import type { Chunk, ChunkHit, FileContent, FileRecord, Section } from '../library/types.ts';
+import type {
+  Chunk,
+  ChunkHit,
+  CollectionRecord,
+  FileContent,
+  FileRecord,
+  Section,
+} from '../library/types.ts';
 
 interface StoredChunk {
   chunk: Omit<Chunk, 'embedding'>;
@@ -21,6 +28,7 @@ const PARTIAL_WEIGHT = 0.4;
 export class MemoryStore implements LibraryStore {
   /** In the order they were added. */
   readonly #files = new Map<string, StoredFile>();
+  readonly #collections = new Map<string, CollectionRecord>();
 
   async createFile(file: FileRecord): Promise<void> {
     if (this.#files.has(file.id)) throw new Error(`File ${file.id} already exists`);
@@ -49,8 +57,12 @@ export class MemoryStore implements LibraryStore {
     return this.#find((record) => record.origin === 'saved_text' && record.name.toLowerCase() === wanted);
   }
 
-  async listFiles(offset: number, limit: number): Promise<{ files: FileRecord[]; total: number }> {
-    const newestFirst = [...this.#files.values()].reverse();
+  async listFiles(
+    offset: number,
+    limit: number,
+    fileIds?: string[],
+  ): Promise<{ files: FileRecord[]; total: number }> {
+    const newestFirst = [...this.#files.values()].filter(isIn(fileIds)).reverse();
     const files = newestFirst.slice(offset, offset + limit).map((file) => structuredClone(file.record));
     return { files, total: newestFirst.length };
   }
@@ -72,26 +84,56 @@ export class MemoryStore implements LibraryStore {
   }
 
   async deleteFile(id: string): Promise<boolean> {
+    for (const collection of this.#collections.values()) {
+      collection.fileIds = collection.fileIds.filter((fileId) => fileId !== id);
+    }
     return this.#files.delete(id);
   }
 
-  async searchByMeaning(embedding: number[], limit: number): Promise<ChunkHit[]> {
+  async listCollections(): Promise<CollectionRecord[]> {
+    return structuredClone([...this.#collections.values()]);
+  }
+
+  async createCollection(collection: CollectionRecord): Promise<void> {
+    this.#collections.set(collection.id, structuredClone(collection));
+  }
+
+  async updateCollection(
+    id: string,
+    changes: Partial<Pick<CollectionRecord, 'name' | 'description'>>,
+  ): Promise<void> {
+    const collection = this.#collections.get(id);
+    if (collection) Object.assign(collection, changes);
+  }
+
+  async deleteCollection(id: string): Promise<boolean> {
+    return this.#collections.delete(id);
+  }
+
+  async setFileCollections(fileId: string, collectionIds: string[]): Promise<void> {
+    for (const collection of this.#collections.values()) {
+      const others = collection.fileIds.filter((id) => id !== fileId);
+      collection.fileIds = collectionIds.includes(collection.id) ? [...others, fileId] : others;
+    }
+  }
+
+  async searchByMeaning(embedding: number[], limit: number, fileIds?: string[]): Promise<ChunkHit[]> {
     const query = toUnitVector(embedding);
-    return this.#rank(limit, ({ vector }) => {
+    return this.#rank(limit, fileIds, ({ vector }) => {
       let similarity = 0;
       for (let i = 0; i < query.length; i++) similarity += query[i]! * vector[i]!;
       return similarity;
     });
   }
 
-  async searchByWords(terms: string[], limit: number): Promise<ChunkHit[]> {
-    const chunks = this.#readyFiles().flatMap((file) => file.chunks);
+  async searchByWords(terms: string[], limit: number, fileIds?: string[]): Promise<ChunkHit[]> {
+    const chunks = this.#readyFiles(fileIds).flatMap((file) => file.chunks);
     // Rare terms count for more.
     const weights = terms.map((term) => {
       const matches = chunks.filter(({ chunk }) => chunk.searchText.includes(term)).length;
       return { term, weight: Math.log(1 + chunks.length / (matches + 0.5)) };
     });
-    return this.#rank(limit, ({ chunk }) => {
+    return this.#rank(limit, fileIds, ({ chunk }) => {
       const present = weights.filter(({ term }) => chunk.searchText.includes(term));
       if (present.length === 0) return -Infinity;
       const words = splitWords(chunk.searchText);
@@ -101,6 +143,7 @@ export class MemoryStore implements LibraryStore {
 
   async close(): Promise<void> {
     this.#files.clear();
+    this.#collections.clear();
   }
 
   #find(matches: (record: FileRecord) => boolean): FileRecord | null {
@@ -108,18 +151,24 @@ export class MemoryStore implements LibraryStore {
     return null;
   }
 
-  #readyFiles(): StoredFile[] {
-    return [...this.#files.values()].filter((file) => file.record.status === 'ready');
+  #readyFiles(fileIds?: string[]): StoredFile[] {
+    return [...this.#files.values()].filter(isIn(fileIds)).filter((file) => file.record.status === 'ready');
   }
 
-  #rank(limit: number, score: (chunk: StoredChunk) => number): ChunkHit[] {
-    return this.#readyFiles()
+  #rank(limit: number, fileIds: string[] | undefined, score: (chunk: StoredChunk) => number): ChunkHit[] {
+    return this.#readyFiles(fileIds)
       .flatMap((file) => file.chunks.map((stored) => ({ stored, file, score: score(stored) })))
       .filter((hit) => hit.score !== -Infinity)
       .sort((a, b) => b.score - a.score)
       .slice(0, limit)
       .map(({ stored, file }) => ({ chunk: structuredClone(stored.chunk), fileName: file.record.name }));
   }
+}
+
+/** Without a list, every file is in it. With an empty list, no file is. */
+function isIn(fileIds?: string[]): (file: StoredFile) => boolean {
+  const ids = fileIds && new Set(fileIds);
+  return ({ record }) => !ids || ids.has(record.id);
 }
 
 /** More matches score higher, but with smaller and smaller steps. */
