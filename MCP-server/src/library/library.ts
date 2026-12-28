@@ -178,12 +178,11 @@ export class Library {
     const type = fileTypeOf(name, codeExtensions);
     const incoming = join(this.incomingDir, randomUUID());
     await copyAllowedFile(sourcePath, incoming, maxFileBytes);
-    const { outcome, file, job } = await this.#addIncoming(incoming, {
-      name,
-      type,
-      origin: 'path',
-      sourcePath,
-    });
+    const { outcome, file, job } = await this.#addIncoming(
+      incoming,
+      { name, type, origin: 'path', sourcePath },
+      onProgress,
+    );
     return { outcome, file: job ? await follow(job, onProgress) : file };
   }
 
@@ -247,7 +246,7 @@ export class Library {
         });
         return {
           outcome: existing ? ('updated' as const) : ('added' as const),
-          job: await this.#start(file, incoming),
+          job: await this.#start(file, incoming, onProgress),
         };
       });
       return { outcome, file: await follow(job, onProgress) };
@@ -285,6 +284,7 @@ export class Library {
   async #addIncoming(
     incoming: string,
     source: Pick<FileRecord, 'name' | 'type' | 'origin' | 'sourcePath'>,
+    onProgress?: ProgressListener,
   ): Promise<AddResult & { job?: Job }> {
     try {
       checkFirstBytes(source.type, await readStart(incoming));
@@ -306,7 +306,7 @@ export class Library {
               sizeBytes,
               sha256,
             });
-            const started = await this.#start(file, incoming);
+            const started = await this.#start(file, incoming, onProgress);
             return { outcome: 'updated', file: (await this.#store.getFile(file.id))!, job: started };
           }
           if (job) await this.#stopJob(samePath.id, 'The original file was changed back.');
@@ -317,13 +317,13 @@ export class Library {
         if (sameContent?.status === 'failed') {
           const { id, name, type, origin, sourcePath, createdAt } = sameContent;
           const file = newRecord({ id, name, type, origin, sourcePath, createdAt, sizeBytes, sha256 });
-          return { outcome: 'updated', file, job: await this.#start(file, incoming) };
+          return { outcome: 'updated', file, job: await this.#start(file, incoming, onProgress) };
         }
         if (sameContent) {
           return { outcome: 'already_exists', file: sameContent, job: this.#jobs.get(sameContent.id) };
         }
         const file = newRecord({ ...source, sizeBytes, sha256 });
-        return { outcome: 'added', file, job: await this.#start(file, incoming) };
+        return { outcome: 'added', file, job: await this.#start(file, incoming, onProgress) };
       });
     } finally {
       await rm(incoming, { force: true });
@@ -331,7 +331,7 @@ export class Library {
   }
 
   /** Stores the copy and starts indexing. While a ready file is replaced, its old version stays in use. */
-  async #start(file: FileRecord, incoming: string): Promise<Job> {
+  async #start(file: FileRecord, incoming: string, onProgress?: ProgressListener): Promise<Job> {
     const copy = this.#copyPath(file);
     await mkdir(dirname(copy), { recursive: true });
     if (incoming !== copy) await rename(incoming, copy);
@@ -341,7 +341,8 @@ export class Library {
     else if (existing.status !== 'ready') await this.#store.updateFile(file.id, file);
 
     const stop = new AbortController();
-    const listeners = new Set<ProgressListener>();
+    // Listen from the start. A small file can be indexed before the caller gets the job.
+    const listeners = new Set<ProgressListener>(onProgress ? [onProgress] : []);
     let started = false;
     const run = this.#queue.then(() => {
       started = true;

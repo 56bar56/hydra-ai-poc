@@ -1,12 +1,29 @@
+This repo is public: treat every push, issue and PR as published.
+
+## Where the truth lives
+
+- `PROJECT_GUIDE.md`: decisions, open questions and what each part must do. Read it before planning or scoping work. It wins over every other doc here.
+- `docs/original-spec/spec.md`: the original product spec, in Hebrew, with requirements F-01 to F-22 and their phases. Read it when asked what a feature should do or what is left to build. `docs/original-spec/README.md` lists where it is overruled.
+- `docs/original-spec/design-slides/source-slides/`: one design slide per screen. Read the matching slide before building or changing UI.
+- `MCP-server/docs/spec.md` and `MCP-server/docs/tickets.md`: the spec and ticket status for the MCP server only.
+- `barbot/README.md` and `barbot/src/api/types.ts`: the API contract between the UI, the agent and the MCP server. Change both, and `barbot/mock/`, together with any API change.
+
+## Checks
+
+`MCP-server/`, `agent/` and `barbot/` are separate packages with no root command. CI (`.github/workflows/checks.yml`) runs these on every PR. Before pushing, run them in each package you touched:
+
+- `MCP-server/`, `agent/` (pnpm): `pnpm lint`, `pnpm typecheck`, `pnpm test`
+- `barbot/` (npm): `npm run build`, which includes the type check, and `npm test`
+
 ## Agent skills
 
 ### Issue tracker
 
-Issues and specs live in GitHub Issues on `56bar56/hydra-ai-poc`, managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+New issues and specs go to GitHub Issues on `56bar56/hydra-ai-poc`, managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
-The five default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 

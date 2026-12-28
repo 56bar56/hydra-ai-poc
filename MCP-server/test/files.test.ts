@@ -173,8 +173,8 @@ describe('add_file', () => {
       { onprogress: (update: { progress: number }) => progress.push(update.progress) },
     );
     expect(data).toMatchObject({ result: 'added', file: { status: 'ready', type: 'code', origin: 'path' } });
-    expect(progress.length).toBeGreaterThan(1);
-    expect(progress).toEqual([...new Set(progress)].sort((a, b) => a - b));
+    // Extracting, chunking and embedding. None may be missed, even for a file this small.
+    expect(progress).toEqual([1, 20, 25]);
     expect(await app.leftovers()).toEqual([]);
   });
 
