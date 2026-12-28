@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans+Hebrew:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+html{--bg:oklch(0.99 0.002 265);--side:oklch(0.975 0.004 265);--surface:oklch(1 0 0);--subtle:oklch(0.97 0.004 265);--hover:oklch(0.945 0.006 265);--active:oklch(0.93 0.012 268);--line:oklch(0.92 0.006 265);--line2:oklch(0.86 0.01 265);--fg:oklch(0.22 0.02 265);--fg2:oklch(0.44 0.02 265);--fg3:oklch(0.56 0.015 265);--accent:oklch(0.5 0.16 268);--accent-soft:oklch(0.95 0.03 268);--accent-fg:oklch(0.45 0.16 268);--on-accent:oklch(0.99 0 0);--ok:oklch(0.56 0.13 155);--warn:oklch(0.66 0.14 70);--err:oklch(0.55 0.18 25);--err-soft:oklch(0.97 0.02 25);--hl:oklch(0.93 0.07 95);--skel:oklch(0.93 0.005 265);--shadow-sm:0 1px 2px oklch(0.2 0.02 265 / 0.08);--shadow:0 1px 2px oklch(0.2 0.02 265 / 0.05),0 8px 24px oklch(0.2 0.02 265 / 0.08);--shadow-lg:0 12px 40px oklch(0.2 0.02 265 / 0.16)}
+html[data-theme="dark"]{--bg:oklch(0.19 0.01 265);--side:oklch(0.165 0.01 265);--surface:oklch(0.215 0.012 265);--subtle:oklch(0.235 0.012 265);--hover:oklch(0.26 0.013 265);--active:oklch(0.285 0.025 268);--line:oklch(0.28 0.012 265);--line2:oklch(0.35 0.015 265);--fg:oklch(0.93 0.006 265);--fg2:oklch(0.76 0.012 265);--fg3:oklch(0.62 0.012 265);--accent:oklch(0.64 0.14 268);--accent-soft:oklch(0.3 0.05 268);--accent-fg:oklch(0.8 0.1 268);--on-accent:oklch(0.16 0.02 268);--ok:oklch(0.72 0.13 155);--warn:oklch(0.78 0.13 75);--err:oklch(0.7 0.15 25);--err-soft:oklch(0.26 0.03 25);--hl:oklch(0.42 0.08 95);--skel:oklch(0.27 0.01 265);--shadow-sm:0 1px 2px oklch(0 0 0 / 0.3);--shadow:0 1px 2px oklch(0 0 0 / 0.3),0 8px 24px oklch(0 0 0 / 0.35);--shadow-lg:0 12px 40px oklch(0 0 0 / 0.5)}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg)}
+*{box-sizing:border-box}
+button,input,textarea,select{font:inherit;color:inherit}
+textarea::placeholder,input::placeholder{color:var(--fg3)}
+a{color:var(--accent-fg);text-decoration:none}
+a:hover{text-decoration:underline}
+::selection{background:var(--accent-soft)}
+@keyframes kfSlide{from{transform:translateX(-14px);opacity:0}to{transform:none;opacity:1}}
+@keyframes kfFade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@keyframes kfPulse{0%,100%{opacity:1}50%{opacity:.5}}
+@keyframes kfSpin{to{transform:rotate(360deg)}}
+@keyframes kfBlink{50%{opacity:0}}
+@keyframes kfModal{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:none}}
+</style>
+</helmet>
+<div dir="rtl" lang="he" style="height:100vh;display:flex;font-family:'IBM Plex Sans Hebrew',system-ui,sans-serif;background:var(--bg);color:var(--fg);font-size:14px;line-height:1.5;overflow:hidden;position:relative">
+
+<sc-if value="{{ showLogin }}" hint-placeholder-val="{{ false }}">
+<div data-screen-label="Login" style="flex:1;overflow-y:auto;display:grid;place-items:center;padding:24px;background:var(--side)">
+<div style="width:100%;max-width:380px;display:flex;flex-direction:column;gap:24px">
+<div style="display:flex;align-items:center;gap:10px">
+<div style="width:28px;height:28px;border-radius:8px;background:var(--accent);display:grid;place-items:center"><div style="width:10px;height:10px;background:var(--on-accent);transform:rotate(45deg);border-radius:2px"></div></div>
+<div style="font-weight:600;font-size:16px;letter-spacing:-0.01em">Knowledge AI</div>
+</div>
+<div style="background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:28px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:18px">
+<div style="display:flex;flex-direction:column;gap:4px">
+<div style="font-size:20px;font-weight:600">כניסה לסביבת העבודה</div>
+<div style="color:var(--fg2)">שוחחו עם הידע של הארגון שלכם.</div>
+</div>
+<label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500">אימייל<input dir="ltr" value="dana@acme.co.il" readonly="" style="height:40px;border:1px solid var(--line2);border-radius:8px;padding:0 12px;background:var(--surface);outline:none;text-align:right" style-focus="border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)"></label>
+<label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500">סיסמה<input type="password" value="password123" readonly="" style="height:40px;border:1px solid var(--line2);border-radius:8px;padding:0 12px;background:var(--surface);outline:none" style-focus="border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)"></label>
+<button onClick="{{ login }}" style="height:40px;border:0;border-radius:8px;background:var(--accent);color:var(--on-accent);font-weight:500;cursor:pointer" style-hover="filter:brightness(1.08)">כניסה</button>
+<div style="display:flex;align-items:center;gap:12px;color:var(--fg3);font-size:12px"><div style="flex:1;height:1px;background:var(--line)"></div>או<div style="flex:1;height:1px;background:var(--line)"></div></div>
+<button onClick="{{ login }}" style="height:40px;border:1px solid var(--line2);border-radius:8px;background:var(--surface);font-weight:500;cursor:pointer" style-hover="background:var(--hover)">כניסה עם SSO של הארגון</button>
+</div>
+<div style="color:var(--fg3);font-size:12px;text-align:center">המידע שלכם מוצפן ואינו משמש לאימון מודלים.</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ showApp }}" hint-placeholder-val="{{ true }}">
+<sc-if value="{{ showBackdrop }}" hint-placeholder-val="{{ false }}"><div onClick="{{ closeSb }}" style="position:fixed;inset:0;background:oklch(0.15 0.02 265 / 0.4);z-index:39"></div></sc-if>
+
+<sc-if value="{{ showSb }}" hint-placeholder-val="{{ true }}">
+<aside style="position:{{ sbPos }};top:0;right:0;bottom:0;z-index:40;width:264px;flex-shrink:0;height:100%;background:var(--side);border-inline-end:1px solid var(--line);display:flex;flex-direction:column;box-shadow:{{ sbShadow }};animation:kfFade .18s ease">
+<div style="height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 14px 0 10px">
+<div style="display:flex;align-items:center;gap:10px">
+<div style="width:24px;height:24px;border-radius:7px;background:var(--accent);display:grid;place-items:center"><div style="width:8px;height:8px;background:var(--on-accent);transform:rotate(45deg);border-radius:1.5px"></div></div>
+<div style="font-weight:600;font-size:15px;letter-spacing:-0.01em">Knowledge AI</div>
+</div>
+<button onClick="{{ toggleSb }}" title="הסתרת סרגל הצד" style="width:30px;height:30px;display:grid;place-items:center;border-radius:7px;border:0;background:transparent;color:var(--fg3);cursor:pointer" style-hover="background:var(--hover);color:var(--fg)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M15 3v18"></path></svg></button>
+</div>
+<div style="padding:0 10px 10px;display:flex;flex-direction:column;gap:10px">
+<button data-pop="1" onClick="{{ openWs }}" style="display:flex;align-items:center;gap:10px;height:40px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);cursor:pointer;text-align:right" style-hover="border-color:var(--line2)">
+<div style="width:22px;height:22px;border-radius:6px;background:var(--fg);color:var(--bg);display:grid;place-items:center;font-size:11px;font-weight:600">א</div>
+<div style="flex:1;min-width:0;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ ws }}</div>
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--fg3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 15 5 5 5-5"></path><path d="m7 9 5-5 5 5"></path></svg>
+</button>
+<button onClick="{{ newChat }}" style="display:flex;align-items:center;justify-content:center;gap:8px;height:36px;border:0;border-radius:8px;background:var(--accent);color:var(--on-accent);font-weight:500;cursor:pointer" style-hover="filter:brightness(1.08)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>שיחה חדשה</button>
+</div>
+<nav style="padding:4px 10px;display:flex;flex-direction:column;gap:2px">
+<button onClick="{{ navChat }}" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border:0;border-radius:7px;background:{{ nb.chat }};color:{{ nc.chat }};cursor:pointer;text-align:right" style-hover="background:var(--hover);color:var(--fg)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>שיחה</button>
+<button onClick="{{ navDocs }}" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border:0;border-radius:7px;background:{{ nb.docs }};color:{{ nc.docs }};cursor:pointer;text-align:right" style-hover="background:var(--hover);color:var(--fg)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><path d="M16 13H8"></path><path d="M16 17H8"></path></svg><span style="flex:1">מסמכים</span><span style="font-size:12px;color:var(--fg3);font-family:'IBM Plex Mono',monospace">{{ docCount }}</span></button>
+<button onClick="{{ navCols }}" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border:0;border-radius:7px;background:{{ nb.collections }};color:{{ nc.collections }};cursor:pointer;text-align:right" style-hover="background:var(--hover);color:var(--fg)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"></path><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"></path><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"></path></svg>אוספים</button>
+<button onClick="{{ navSearch }}" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border:0;border-radius:7px;background:{{ nb.search }};color:{{ nc.search }};cursor:pointer;text-align:right" style-hover="background:var(--hover);color:var(--fg)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>חיפוש</button>
+</nav>
+<div style="padding:18px 20px 6px;font-size:12px;font-weight:500;color:var(--fg3)">אחרונות</div>
+<div style="flex:1;min-height:0;overflow-y:auto;padding:0 10px 10px;display:flex;flex-direction:column;gap:1px">
+<sc-if value="{{ noConvs }}" hint-placeholder-val="{{ false }}"><div style="padding:8px 10px;color:var(--fg3);font-size:13px">אין עדיין שיחות</div></sc-if>
+<sc-for list="{{ convs }}" as="c" hint-placeholder-count="5">
+<div onMouseEnter="{{ c.onEnter }}" onMouseLeave="{{ c.onLeave }}" onClick="{{ c.onClick }}" style="display:flex;align-items:center;gap:4px;height:32px;padding:0 10px 0 4px;border-radius:7px;background:{{ c.bg }};cursor:pointer" style-hover="background:var(--hover)">
+<sc-if value="{{ c.notRen }}" hint-placeholder-val="{{ true }}"><div style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13.5px;font-weight:{{ c.fw }}">{{ c.title }}</div>
+<button data-pop="1" onClick="{{ c.onDots }}" title="אפשרויות" style="width:24px;height:24px;display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:var(--fg2);cursor:pointer;opacity:{{ c.dotsOp }}" style-hover="background:var(--line)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="0.6"></circle><circle cx="19" cy="12" r="0.6"></circle><circle cx="5" cy="12" r="0.6"></circle></svg></button></sc-if>
+<sc-if value="{{ c.isRen }}" hint-placeholder-val="{{ false }}"><input autoFocus="{{ true }}" defaultValue="{{ c.title }}" onKeyDown="{{ c.onRenKey }}" onBlur="{{ c.onRenBlur }}" style="flex:1;min-width:0;height:26px;border:1px solid var(--accent);border-radius:6px;padding:0 8px;background:var(--surface);outline:none;font-size:13.5px"></sc-if>
+</div>
+</sc-for>
+</div>
+<div style="border-top:1px solid var(--line);padding:10px;display:flex;flex-direction:column;gap:2px">
+<button onClick="{{ navSettings }}" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border:0;border-radius:7px;background:{{ nb.settings }};color:{{ nc.settings }};cursor:pointer;text-align:right" style-hover="background:var(--hover);color:var(--fg)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9"></path><path d="M14 17H5"></path><circle cx="17" cy="17" r="3"></circle><circle cx="7" cy="7" r="3"></circle></svg>הגדרות</button>
+<div style="display:flex;align-items:center;gap:10px;padding:6px 8px 2px">
+<div style="width:30px;height:30px;border-radius:50%;background:var(--active);color:var(--accent-fg);display:grid;place-items:center;font-size:12px;font-weight:600">דל</div>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3"><span style="font-weight:500;font-size:13.5px">דנה לוי</span><span style="font-size:12px;color:var(--fg3)">בעלים · הגדרות חשבון</span></div>
+<button data-pop="1" onClick="{{ openAccount }}" title="חשבון" style="width:28px;height:28px;display:grid;place-items:center;border:0;border-radius:7px;background:transparent;color:var(--fg2);cursor:pointer" style-hover="background:var(--hover)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="0.6"></circle><circle cx="19" cy="12" r="0.6"></circle><circle cx="5" cy="12" r="0.6"></circle></svg></button>
+</div>
+</div>
+</aside>
+</sc-if>
+
+<main style="flex:1;min-width:0;display:flex;flex-direction:column;height:100%">
+<header style="height:56px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 16px;border-bottom:1px solid var(--line);background:var(--bg)">
+<div style="display:flex;align-items:center;gap:10px;min-width:0">
+<sc-if value="{{ narrow }}" hint-placeholder-val="{{ false }}"><button onClick="{{ toggleSb }}" title="תפריט" style="width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--fg2);cursor:pointer" style-hover="background:var(--hover)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M4 6h16"></path><path d="M4 12h16"></path><path d="M4 18h16"></path></svg></button></sc-if>
+<sc-if value="{{ showSbBtn }}" hint-placeholder-val="{{ false }}"><button onClick="{{ toggleSb }}" title="הצגת סרגל הצד" style="width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--fg2);cursor:pointer" style-hover="background:var(--hover)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M15 3v18"></path></svg></button></sc-if>
+<div style="font-weight:600;font-size:15px;white-space:nowrap">{{ title }}</div>
+<sc-if value="{{ hasCrumb }}" hint-placeholder-val="{{ false }}"><span style="color:var(--line2)">/</span><div style="color:var(--fg2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">{{ crumb }}</div></sc-if>
+</div>
+<div style="display:flex;align-items:center;gap:6px">
+<div style="position:relative" data-pop="1">
+<button onClick="{{ toggleUsage }}" title="שימוש בטוקנים" style="white-space:nowrap;display:flex;align-items:center;gap:10px;height:32px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);cursor:pointer" style-hover="border-color:var(--line2)">
+<span dir="ltr" style="white-space:nowrap;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--fg2)">{{ u.used }} / {{ u.limit }}</span>
+<span style="width:56px;height:4px;border-radius:2px;background:var(--line);overflow:hidden;display:flex"><span style="width:{{ u.pct }};background:{{ u.barColor }};border-radius:2px;transition:width .6s ease"></span></span>
+</button>
+<sc-if value="{{ usagePop }}" hint-placeholder-val="{{ false }}">
+<div style="position:absolute;top:40px;left:0;width:290px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:16px;z-index:50;display:flex;flex-direction:column;gap:14px;animation:kfFade .15s ease">
+<div style="display:flex;flex-direction:column;gap:8px">
+<div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-weight:600">שימוש בטוקנים</span><span style="font-size:12px;color:var(--fg3)">{{ u.pctLabel }}</span></div>
+<div dir="ltr" style="font-family:'IBM Plex Mono',monospace;font-size:13px;text-align:right">{{ u.usedFull }} / {{ u.limitFull }}</div>
+<div style="height:6px;border-radius:3px;background:var(--line);overflow:hidden;display:flex"><div style="width:{{ u.pct }};background:{{ u.barColor }};border-radius:3px"></div></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;font-size:13px">
+<div style="display:flex;justify-content:space-between"><span style="color:var(--fg2)">נותרו</span><span dir="ltr" style="font-family:'IBM Plex Mono',monospace">{{ u.remaining }}</span></div>
+<div style="display:flex;justify-content:space-between"><span style="color:var(--fg2)">תקופת חיוב נוכחית</span><span>1–31 באוקטובר</span></div>
+<div style="display:flex;justify-content:space-between"><span style="color:var(--fg2)">עלות משוערת</span><span dir="ltr" style="font-family:'IBM Plex Mono',monospace">{{ u.cost }}</span></div>
+</div>
+<button onClick="{{ goUsage }}" style="height:32px;border:1px solid var(--line2);border-radius:8px;background:var(--surface);cursor:pointer;font-weight:500" style-hover="background:var(--hover)">פרטי השימוש</button>
+</div>
+</sc-if>
+</div>
+<button onClick="{{ toggleTheme }}" title="מצב תצוגה" style="width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--fg2);cursor:pointer" style-hover="background:var(--hover)">
+<sc-if value="{{ isLight }}" hint-placeholder-val="{{ true }}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg></sc-if>
+<sc-if value="{{ isDark }}" hint-placeholder-val="{{ false }}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg></sc-if>
+</button>
+</div>
+</header>
+<div style="flex:1;min-height:0;display:flex;position:relative">
+<sc-if value="{{ isChat }}" hint-placeholder-val="{{ true }}">
+<section data-screen-label="Chat" style="flex:1;min-width:0;display:flex;flex-direction:column">
+<div ref="{{ chatRef }}" onScroll="{{ onChatScroll }}" style="flex:1;min-height:0;overflow-y:auto">
+<sc-if value="{{ chatEmpty }}" hint-placeholder-val="{{ true }}">
+<div style="min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:48px 20px;gap:28px;animation:kfFade .3s ease">
+<div style="display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center">
+<div style="width:40px;height:40px;border-radius:11px;background:var(--accent-soft);display:grid;place-items:center"><div style="width:13px;height:13px;background:var(--accent);transform:rotate(45deg);border-radius:2.5px"></div></div>
+<div style="font-size:26px;font-weight:600;letter-spacing:-0.015em;text-wrap:balance">שאלו כל דבר על מאגר הידע שלכם</div>
+<div style="color:var(--fg2);font-size:15px;max-width:440px;text-wrap:pretty">שאלו שאלות על המסמכים שלכם וקבלו תשובות עם מקורות.</div>
+</div>
+<div style="width:100%;max-width:680px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px">
+<sc-for list="{{ examples }}" as="x" hint-placeholder-count="4">
+<button onClick="{{ x.onClick }}" style="display:flex;flex-direction:column;gap:4px;padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:var(--surface);cursor:pointer;text-align:right;transition:border-color .15s,background .15s" style-hover="border-color:var(--line2);background:var(--subtle)">
+<span style="font-weight:500">{{ x.t }}</span><span style="color:var(--fg2);font-size:13px;text-wrap:pretty">{{ x.q }}</span>
+</button>
+</sc-for>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{ chatHas }}" hint-placeholder-val="{{ false }}">
+<div style="max-width:780px;margin:0 auto;padding:32px 24px 24px;display:flex;flex-direction:column;gap:28px">
+<sc-for list="{{ msgs }}" as="m" hint-placeholder-count="2">
+<sc-if value="{{ m.isUser }}" hint-placeholder-val="{{ true }}">
+<div style="display:flex;justify-content:flex-end;animation:kfFade .2s ease"><div style="max-width:min(560px,85%);background:var(--subtle);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:15px;white-space:pre-wrap;width:fit-content">{{ m.text }}</div></div>
+</sc-if>
+<sc-if value="{{ m.isAi }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;gap:14px;align-items:flex-start">
+<div style="width:26px;height:26px;flex-shrink:0;border-radius:7px;background:var(--accent-soft);display:grid;place-items:center;margin-top:2px"><div style="width:8px;height:8px;background:var(--accent);transform:rotate(45deg);border-radius:1.5px"></div></div>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:14px">
+<sc-if value="{{ m.waiting }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;flex-direction:column;gap:10px;padding-top:3px">
+<div style="display:flex;align-items:center;gap:10px;color:var(--fg2)"><span style="width:14px;height:14px;border-radius:50%;border:2px solid var(--line2);border-top-color:var(--accent);animation:kfSpin .8s linear infinite"></span>
+<sc-if value="{{ m.phaseSearch }}" hint-placeholder-val="{{ true }}"><span>{{ m.searchText }}</span></sc-if>
+<sc-if value="{{ m.phaseAnalyze }}" hint-placeholder-val="{{ false }}"><span>{{ m.analyzeText }}</span></sc-if>
+</div>
+<sc-if value="{{ m.phaseAnalyze }}" hint-placeholder-val="{{ false }}"><div style="display:flex;flex-wrap:wrap;gap:6px;animation:kfFade .25s ease"><sc-for list="{{ m.phaseSrc }}" as="ps" hint-placeholder-count="3"><span style="white-space:nowrap;font-size:12px;padding:3px 8px;border:1px solid var(--line);border-radius:6px;color:var(--fg2);background:var(--surface)">{{ ps.name }}</span></sc-for></div></sc-if>
+<div style="display:flex;flex-direction:column;gap:8px;margin-top:4px"><div style="height:10px;width:92%;border-radius:4px;background:var(--skel);animation:kfPulse 1.4s ease infinite"></div><div style="height:10px;width:78%;border-radius:4px;background:var(--skel);animation:kfPulse 1.4s ease infinite"></div><div style="height:10px;width:60%;border-radius:4px;background:var(--skel);animation:kfPulse 1.4s ease infinite"></div></div>
+</div>
+</sc-if>
+<sc-if value="{{ m.isError }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--err-soft)">
+<div style="display:flex;align-items:center;gap:10px"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--err)" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 8v4"></path><path d="M12 16h.01"></path></svg><span>משהו השתבש ביצירת התשובה.</span></div>
+<button onClick="{{ m.onRetry }}" style="height:30px;padding:0 12px;border:1px solid var(--line2);border-radius:7px;background:var(--surface);cursor:pointer;font-weight:500" style-hover="background:var(--hover)">ניסיון חוזר</button>
+</div>
+</sc-if>
+<sc-if value="{{ m.showBody }}" hint-placeholder-val="{{ true }}">
+<div style="display:flex;flex-direction:column;gap:12px;font-size:15.5px;line-height:1.75;color:var(--fg)">
+<sc-for list="{{ m.blocks }}" as="b" hint-placeholder-count="3">
+<sc-if value="{{ b.isP }}" hint-placeholder-val="{{ true }}"><p style="margin:0;text-wrap:pretty"><sc-for list="{{ b.parts }}" as="p"><sc-if value="{{ p.isText }}"><span style="font-weight:{{ p.w }}">{{ p.t }}</span></sc-if><sc-if value="{{ p.isCite }}"><button onClick="{{ p.onClick }}" style="display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 4px;margin:0 2px;border:0;border-radius:5px;background:{{ p.cb }};color:{{ p.cc }};font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:500;line-height:18px;vertical-align:text-bottom;cursor:pointer" style-hover="filter:brightness(0.96)">{{ p.n }}</button></sc-if></sc-for></p></sc-if>
+<sc-if value="{{ b.isH }}"><div style="font-size:16.5px;font-weight:600;margin-top:6px"><sc-for list="{{ b.parts }}" as="p">{{ p.t }}</sc-for></div></sc-if>
+<sc-if value="{{ b.isOl }}"><div style="display:flex;flex-direction:column;gap:8px"><sc-for list="{{ b.items }}" as="it"><div style="display:flex;gap:10px"><span style="flex-shrink:0;min-width:18px;color:var(--fg3);font-family:'IBM Plex Mono',monospace;font-size:13px;padding-top:3px">{{ it.num }}</span><div style="text-wrap:pretty"><sc-for list="{{ it.parts }}" as="p"><sc-if value="{{ p.isText }}"><span style="font-weight:{{ p.w }}">{{ p.t }}</span></sc-if><sc-if value="{{ p.isCite }}"><button onClick="{{ p.onClick }}" style="display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 4px;margin:0 2px;border:0;border-radius:5px;background:{{ p.cb }};color:{{ p.cc }};font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:500;line-height:18px;vertical-align:text-bottom;cursor:pointer">{{ p.n }}</button></sc-if></sc-for></div></div></sc-for></div></sc-if>
+<sc-if value="{{ b.isUl }}"><div style="display:flex;flex-direction:column;gap:8px"><sc-for list="{{ b.items }}" as="it"><div style="display:flex;gap:12px"><span style="flex-shrink:0;width:5px;height:5px;border-radius:50%;background:var(--fg3);margin-top:12px"></span><div style="text-wrap:pretty"><sc-for list="{{ it.parts }}" as="p"><sc-if value="{{ p.isText }}"><span style="font-weight:{{ p.w }}">{{ p.t }}</span></sc-if><sc-if value="{{ p.isCite }}"><button onClick="{{ p.onClick }}" style="display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 4px;margin:0 2px;border:0;border-radius:5px;background:{{ p.cb }};color:{{ p.cc }};font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:500;line-height:18px;vertical-align:text-bottom;cursor:pointer">{{ p.n }}</button></sc-if></sc-for></div></div></sc-for></div></sc-if>
+<sc-if value="{{ b.isTable }}"><div style="border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:14px;line-height:1.5"><div style="display:grid;grid-template-columns:{{ b.cols }};background:var(--subtle);border-bottom:1px solid var(--line)"><sc-for list="{{ b.head }}" as="hc"><div style="padding:9px 12px;font-weight:600;font-size:13px;color:var(--fg2)">{{ hc.t }}</div></sc-for></div><sc-for list="{{ b.rows }}" as="r"><div style="display:grid;grid-template-columns:{{ b.cols }};border-top:1px solid var(--line);animation:kfFade .2s ease"><sc-for list="{{ r.cells }}" as="cl"><div style="padding:9px 12px;font-weight:{{ cl.w }}">{{ cl.t }}</div></sc-for></div></sc-for></div></sc-if>
+<sc-if value="{{ b.isCode }}"><pre dir="ltr" style="margin:0;padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:var(--subtle);font-family:'IBM Plex Mono',monospace;font-size:13px;line-height:1.6;overflow-x:auto;text-align:left;white-space:pre">{{ b.code }}</pre></sc-if>
+</sc-for>
+<sc-if value="{{ m.streaming }}" hint-placeholder-val="{{ false }}"><span style="display:inline-block;width:8px;height:16px;background:var(--accent);border-radius:1px;animation:kfBlink 1s steps(1) infinite"></span></sc-if>
+</div>
+</sc-if>
+<sc-if value="{{ m.showFoot }}" hint-placeholder-val="{{ true }}">
+<div style="display:flex;flex-direction:column;gap:8px;animation:kfFade .3s ease">
+<div style="font-size:12px;font-weight:500;color:var(--fg3)">מקורות</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px">
+<sc-for list="{{ m.sources }}" as="sr" hint-placeholder-count="3">
+<button onClick="{{ sr.onClick }}" style="display:flex;align-items:center;gap:8px;max-width:280px;height:36px;padding:0 10px 0 12px;border:1px solid {{ sr.bd }};border-radius:8px;background:{{ sr.bg }};cursor:pointer;text-align:right;transition:border-color .15s" style-hover="border-color:var(--line2)">
+<span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--fg3)">{{ sr.n }}</span>
+<span style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:500;padding:2px 4px;border-radius:4px;background:{{ sr.tb }};color:{{ sr.tc }}">{{ sr.tl }}</span>
+<span style="font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">{{ sr.name }}</span>
+<span style="font-size:12px;color:var(--fg3);white-space:nowrap">{{ sr.loc }}</span>
+</button>
+</sc-for>
+</div>
+<div style="display:flex;gap:2px;margin-top:2px">
+<button onClick="{{ m.onCopy }}" title="העתקה" style="display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:var(--fg3);cursor:pointer;font-size:12.5px" style-hover="background:var(--hover);color:var(--fg)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></svg>העתקה</button>
+<sc-if value="{{ m.isLast }}"><button onClick="{{ m.onRegen }}" title="יצירה מחדש" style="display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:var(--fg3);cursor:pointer;font-size:12.5px" style-hover="background:var(--hover);color:var(--fg)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg>יצירה מחדש</button></sc-if>
+<button onClick="{{ m.onThumbUp }}" title="תשובה טובה" aria-label="תשובה טובה" aria-pressed="{{ m.upOn }}" style="display:grid;place-items:center;width:28px;height:28px;border:0;border-radius:6px;background:{{ m.upBg }};color:{{ m.upColor }};cursor:pointer" style-hover="background:var(--hover);color:var(--fg)"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v12"></path><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"></path></svg></button>
+<button onClick="{{ m.onThumbDown }}" title="תשובה לא טובה" aria-label="תשובה לא טובה" aria-pressed="{{ m.downOn }}" style="display:grid;place-items:center;width:28px;height:28px;border:0;border-radius:6px;background:{{ m.downBg }};color:{{ m.downColor }};cursor:pointer" style-hover="background:var(--hover);color:var(--fg)"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M17 14V2"></path><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"></path></svg></button>
+</div>
+<sc-if value="{{ m.askReason }}" hint-placeholder-val="{{ false }}"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px"><span style="font-size:12.5px;color:var(--fg2)">מה לא היה טוב?</span><sc-for list="{{ m.reasons }}" as="rs"><button onClick="{{ rs.onPick }}" style="height:26px;padding:0 10px;border:1px solid var(--line2);border-radius:13px;background:var(--surface);color:var(--fg2);cursor:pointer;font-size:12.5px" style-hover="background:var(--hover);color:var(--fg)">{{ rs.label }}</button></sc-for></div></sc-if>
+</div>
+</sc-if>
+</div>
+</div>
+</sc-if>
+</sc-for>
+</div>
+</sc-if>
+</div>
+<div style="flex-shrink:0;padding:0 20px 18px">
+<div style="max-width:780px;margin:0 auto;display:flex;flex-direction:column;gap:8px">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--fg3)">
+<div style="position:relative" data-pop="1">
+<button onClick="{{ toggleScope }}" style="display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:var(--fg2);cursor:pointer;font-size:12.5px" style-hover="background:var(--hover)">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"></path><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"></path></svg>
+<span style="white-space:nowrap">חיפוש ב: <b style="font-weight:500;color:var(--fg)">{{ scopeName }}</b> · {{ scopeCount }} מסמכים</span>
+<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg>
+</button>
+<sc-if value="{{ scopePop }}" hint-placeholder-val="{{ false }}">
+<div style="position:absolute;bottom:36px;right:0;width:300px;max-height:420px;overflow-y:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:8px;z-index:50;display:flex;flex-direction:column;gap:1px;animation:kfFade .15s ease">
+<div style="padding:6px 10px 8px;font-size:12px;font-weight:500;color:var(--fg3)">חיפוש בתוך</div>
+<sc-for list="{{ scopes }}" as="o" hint-placeholder-count="6">
+<sc-if value="{{ o.sep }}"><div style="height:1px;background:var(--line);margin:4px 6px"></div></sc-if>
+<button onClick="{{ o.onClick }}" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border:0;border-radius:7px;background:{{ o.bg }};cursor:pointer;text-align:right;font-size:13.5px;color:var(--fg)" style-hover="background:var(--hover)">
+<span style="width:16px;height:16px;border-radius:50%;border:1.5px solid {{ o.ring }};display:grid;place-items:center"><span style="width:8px;height:8px;border-radius:50%;background:{{ o.dot }}"></span></span>
+<span style="flex:1">{{ o.label }}</span><span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--fg3)">{{ o.n }}</span>
+</button>
+</sc-for>
+<sc-if value="{{ showSel }}" hint-placeholder-val="{{ false }}">
+<div style="margin:4px 6px 2px;padding:6px;border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;gap:1px">
+<sc-for list="{{ selDocs }}" as="sd" hint-placeholder-count="4">
+<button onClick="{{ sd.onClick }}" style="display:flex;align-items:center;gap:8px;height:30px;padding:0 6px;border:0;border-radius:6px;background:transparent;cursor:pointer;text-align:right;font-size:13px;color:var(--fg)" style-hover="background:var(--hover)">
+<span style="width:15px;height:15px;border-radius:4px;border:1.5px solid {{ sd.bd }};background:{{ sd.bx }};color:var(--on-accent);display:grid;place-items:center;font-size:10px;line-height:1">{{ sd.ck }}</span>
+<span style="font-family:'IBM Plex Mono',monospace;font-size:9px;font-weight:500;padding:1px 4px;border-radius:3px;background:{{ sd.tb }};color:{{ sd.tc }}">{{ sd.tl }}</span>
+<span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ sd.name }}</span>
+</button>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</sc-if>
+</div>
+<sc-if value="{{ hasProc }}" hint-placeholder-val="{{ false }}"><span style="display:flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:50%;border:1.5px solid var(--line2);border-top-color:var(--warn);animation:kfSpin 1s linear infinite"></span>{{ procText }}</span></sc-if>
+</div>
+<sc-if value="{{ notQuota }}" hint-placeholder-val="{{ true }}">
+<div style="display:flex;align-items:flex-end;gap:8px;padding:10px;border:1px solid var(--line2);border-radius:16px;background:var(--surface);box-shadow:var(--shadow-sm)" style-focus-within="border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)">
+<button onClick="{{ openUpload }}" title="הוספת מסמכים" style="width:36px;height:36px;flex-shrink:0;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--fg2);cursor:pointer" style-hover="background:var(--hover);color:var(--fg)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+<textarea rows="1" spellCheck="{{ false }}" value="{{ input }}" onChange="{{ onInput }}" onKeyDown="{{ onKey }}" placeholder="שאלו כל דבר על המסמכים שלכם…" style="flex:1;min-height:36px;max-height:180px;resize:none;border:0;outline:none;background:transparent;font-size:15px;line-height:1.5;padding:7px 4px"></textarea>
+<button onClick="{{ onSend }}" title="שליחה" style="width:36px;height:36px;flex-shrink:0;display:grid;place-items:center;border:0;border-radius:10px;background:{{ sendBg }};color:{{ sendC }};cursor:pointer;transition:background .15s"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg></button>
+</div>
+</sc-if>
+<sc-if value="{{ quota }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:16px 18px;border:1px solid var(--line);border-radius:16px;background:var(--subtle)">
+<div style="display:flex;flex-direction:column;gap:2px"><span style="font-weight:500;font-size:15px">מכסת הטוקנים החודשית שלכם נוצלה.</span><span style="color:var(--fg2);font-size:13px">המכסה תתחדש ב־1 בנובמבר.</span></div>
+<button onClick="{{ goUsage }}" style="height:34px;padding:0 14px;border:1px solid var(--line2);border-radius:8px;background:var(--surface);cursor:pointer;font-weight:500" style-hover="background:var(--hover)">צפייה בשימוש</button>
+</div>
+</sc-if>
+<div style="text-align:center;font-size:11.5px;color:var(--fg3)">התשובות מבוססות על המסמכים שלכם. כדאי לבדוק את המקורות.</div>
+</div>
+</div>
+</section>
+</sc-if>
+<sc-if value="{{ isDocs }}" hint-placeholder-val="{{ false }}">
+<section data-screen-label="Documents" style="flex:1;min-width:0;overflow-y:auto">
+<div style="max-width:1120px;margin:0 auto;padding:32px 24px 48px;display:flex;flex-direction:column;gap:22px">
+<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap">
+<div style="display:flex;flex-direction:column;gap:4px"><h1 style="margin:0;font-size:24px;font-weight:600;letter-spacing:-0.015em">מסמכים</h1><div style="color:var(--fg2)">ניהול הידע שזמין לעוזר ה־AI שלכם.</div></div>
+<button onClick="{{ openUpload }}" style="display:flex;align-items:center;gap:8px;height:36px;padding:0 14px;border:0;border-radius:8px;background:var(--accent);color:var(--on-accent);font-weight:500;cursor:pointer" style-hover="filter:brightness(1.08)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m17 8-5-5-5 5"></path><path d="M12 3v12"></path></svg>העלאת מסמכים</button>
+</div>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+<div style="position:relative;width:260px;max-width:100%"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--fg3)" stroke-width="1.9" stroke-linecap="round" style="position:absolute;right:10px;top:10px"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg><input value="{{ docQ }}" onChange="{{ onDocQ }}" placeholder="סינון לפי שם" style="width:100%;height:34px;border:1px solid var(--line2);border-radius:8px;padding:0 32px 0 10px;background:var(--surface);outline:none" style-focus="border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)"></div>
+<sc-if value="{{ hasColFilter }}" hint-placeholder-val="{{ false }}"><span style="display:flex;align-items:center;gap:6px;height:30px;padding:0 6px 0 10px;border-radius:7px;background:var(--active);font-size:13px">אוסף: {{ colFilter }}<button onClick="{{ clearCol }}" title="ניקוי" style="width:20px;height:20px;display:grid;place-items:center;border:0;border-radius:5px;background:transparent;cursor:pointer;color:var(--fg2)" style-hover="background:var(--line)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button></span>
+<button onClick="{{ askCol }}" style="height:30px;padding:0 10px;border:1px solid var(--line2);border-radius:7px;background:var(--surface);cursor:pointer;font-size:13px" style-hover="background:var(--hover)">שאלו על האוסף</button></sc-if>
+</div>
+<div style="font-size:12.5px;color:var(--fg3)">{{ docsSummary }}</div>
+</div>
+<sc-if value="{{ docsLoading }}" hint-placeholder-val="{{ false }}">
+<div style="border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)"><sc-for list="{{ skel }}" as="k" hint-placeholder-count="6"><div style="display:flex;align-items:center;gap:14px;height:56px;padding:0 16px;border-top:1px solid var(--line)"><div style="width:28px;height:20px;border-radius:4px;background:var(--skel);animation:kfPulse 1.4s ease infinite"></div><div style="width:34%;height:10px;border-radius:4px;background:var(--skel);animation:kfPulse 1.4s ease infinite"></div><div style="flex:1"></div><div style="width:12%;height:10px;border-radius:4px;background:var(--skel);animation:kfPulse 1.4s ease infinite"></div><div style="width:10%;height:10px;border-radius:4px;background:var(--skel);animation:kfPulse 1.4s ease infinite"></div></div></sc-for></div>
+</sc-if>
+<sc-if value="{{ docsEmpty }}" hint-placeholder-val="{{ false }}">
+<div style="border:1px dashed var(--line2);border-radius:12px;padding:64px 24px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center">
+<div style="width:40px;height:40px;border-radius:10px;background:var(--subtle);display:grid;place-items:center;color:var(--fg3)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path></svg></div>
+<div style="font-weight:600;font-size:16px">אין עדיין מסמכים</div><div style="color:var(--fg2)">העלו את המסמך הראשון כדי להתחיל לשאול שאלות.</div>
+<button onClick="{{ openUpload }}" style="margin-top:6px;height:36px;padding:0 14px;border:0;border-radius:8px;background:var(--accent);color:var(--on-accent);font-weight:500;cursor:pointer">העלאת מסמכים</button>
+</div>
+</sc-if>
+<sc-if value="{{ docsReady }}" hint-placeholder-val="{{ true }}">
+<sc-if value="{{ wide }}" hint-placeholder-val="{{ true }}">
+<div style="border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)">
+<div style="display:grid;grid-template-columns:minmax(0,1fr) 100px 80px 150px 120px 44px;gap:12px;align-items:center;height:40px;padding:0 16px;background:var(--subtle);font-size:12.5px;font-weight:500;color:var(--fg3)"><div>שם</div><div>סוג</div><div>גודל</div><div>סטטוס</div><div>עודכן</div><div></div></div>
+<sc-for list="{{ docList }}" as="d" hint-placeholder-count="8">
+<div onClick="{{ d.onClick }}" style="display:grid;grid-template-columns:minmax(0,1fr) 100px 80px 150px 120px 44px;gap:12px;align-items:center;height:56px;padding:0 16px;border-top:1px solid var(--line);cursor:pointer;transition:background .12s" style-hover="background:var(--subtle)">
+<div style="display:flex;align-items:center;gap:12px;min-width:0"><span style="font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:500;width:34px;text-align:center;padding:3px 0;border-radius:5px;background:{{ d.tb }};color:{{ d.tc }}">{{ d.tl }}</span><div style="min-width:0;display:flex;flex-direction:column;line-height:1.35"><span style="font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ d.name }}</span><span style="font-size:12px;color:var(--fg3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ d.cols }}</span></div></div>
+<div style="color:var(--fg2)">{{ d.kind }}</div>
+<div dir="ltr" style="color:var(--fg2);text-align:right;font-family:'IBM Plex Mono',monospace;font-size:12.5px">{{ d.size }}</div>
+<div style="display:flex;align-items:center;gap:7px;color:{{ d.sc }};font-size:13px">
+<sc-if value="{{ d.isDot }}"><span style="width:7px;height:7px;border-radius:50%;background:currentColor"></span></sc-if>
+<sc-if value="{{ d.isSpin }}"><span style="width:11px;height:11px;border-radius:50%;border:1.5px solid var(--line2);border-top-color:currentColor;animation:kfSpin 1s linear infinite"></span></sc-if>
+<sc-if value="{{ d.isUp }}"><span>↑</span></sc-if>
+<span>{{ d.status }}</span>
+<sc-if value="{{ d.isFailed }}"><button onClick="{{ d.onRetry }}" style="border:0;background:transparent;padding:0;color:var(--accent-fg);cursor:pointer;font-size:12.5px" style-hover="text-decoration:underline">ניסיון חוזר</button></sc-if>
+</div>
+<div style="color:var(--fg2);font-size:13px">{{ d.updated }}</div>
+<button data-pop="1" onClick="{{ d.onDots }}" title="פעולות" style="width:30px;height:30px;display:grid;place-items:center;border:0;border-radius:7px;background:transparent;color:var(--fg2);cursor:pointer" style-hover="background:var(--hover)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="0.6"></circle><circle cx="19" cy="12" r="0.6"></circle><circle cx="5" cy="12" r="0.6"></circle></svg></button>
+</div>
+</sc-for>
+<sc-if value="{{ docListEmpty }}" hint-placeholder-val="{{ false }}"><div style="padding:28px;text-align:center;color:var(--fg3);border-top:1px solid var(--line)">לא נמצאו מסמכים תואמים.</div></sc-if>
+</div>
+</sc-if>
+<sc-if value="{{ narrow }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;flex-direction:column;gap:8px">
+<sc-for list="{{ docList }}" as="d" hint-placeholder-count="6">
+<div onClick="{{ d.onClick }}" style="display:flex;gap:12px;align-items:flex-start;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);cursor:pointer">
+<span style="font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:500;width:34px;text-align:center;padding:3px 0;border-radius:5px;background:{{ d.tb }};color:{{ d.tc }};margin-top:2px">{{ d.tl }}</span>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px">
+<span style="font-weight:500;word-break:break-word">{{ d.name }}</span>
+<div style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;color:var(--fg3)"><span>{{ d.kind }}</span><span dir="ltr">{{ d.size }}</span><span>{{ d.updated }}</span></div>
+<div style="display:flex;align-items:center;gap:7px;color:{{ d.sc }};font-size:13px"><sc-if value="{{ d.isDot }}"><span style="width:7px;height:7px;border-radius:50%;background:currentColor"></span></sc-if><sc-if value="{{ d.isSpin }}"><span style="width:11px;height:11px;border-radius:50%;border:1.5px solid var(--line2);border-top-color:currentColor;animation:kfSpin 1s linear infinite"></span></sc-if><sc-if value="{{ d.isUp }}"><span>↑</span></sc-if><span>{{ d.status }}</span></div>
+</div>
+<button data-pop="1" onClick="{{ d.onDots }}" title="פעולות" style="width:30px;height:30px;display:grid;place-items:center;border:0;border-radius:7px;background:transparent;color:var(--fg2);cursor:pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="0.6"></circle><circle cx="19" cy="12" r="0.6"></circle><circle cx="5" cy="12" r="0.6"></circle></svg></button>
+</div>
+</sc-for>
+</div>
+</sc-if>
+</sc-if>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{ isDoc }}" hint-placeholder-val="{{ false }}">
+<section data-screen-label="Document detail" style="flex:1;min-width:0;overflow-y:auto">
+<div style="max-width:880px;margin:0 auto;padding:28px 24px 48px;display:flex;flex-direction:column;gap:24px;animation:kfFade .2s ease">
+<button onClick="{{ backDocs }}" style="align-self:flex-start;display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;margin-inline-start:-8px;border:0;border-radius:6px;background:transparent;color:var(--fg2);cursor:pointer;font-size:13px" style-hover="background:var(--hover)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg>כל המסמכים</button>
+<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap">
+<div style="display:flex;align-items:center;gap:14px;min-width:0">
+<span style="font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;width:48px;height:56px;display:grid;place-items:center;border-radius:8px;background:{{ cd.tb }};color:{{ cd.tc }}">{{ cd.tl }}</span>
+<div style="display:flex;flex-direction:column;gap:4px;min-width:0"><h1 style="margin:0;font-size:22px;font-weight:600;letter-spacing:-0.01em;word-break:break-word">{{ cd.name }}</h1>
+<div style="display:flex;align-items:center;gap:7px;color:{{ cd.sc }};font-size:13px"><sc-if value="{{ cd.isDot }}"><span style="width:7px;height:7px;border-radius:50%;background:currentColor"></span></sc-if><sc-if value="{{ cd.isSpin }}"><span style="width:11px;height:11px;border-radius:50%;border:1.5px solid var(--line2);border-top-color:currentColor;animation:kfSpin 1s linear infinite"></span></sc-if><span>סטטוס: {{ cd.status }}</span></div></div>
+</div>
+<div style="display:flex;gap:8px;flex-wrap:wrap">
+<sc-if value="{{ cdReady }}"><button onClick="{{ cdAsk }}" style="height:34px;padding:0 14px;border:0;border-radius:8px;background:var(--accent);color:var(--on-accent);font-weight:500;cursor:pointer" style-hover="filter:brightness(1.08)">שאלו על המסמך</button></sc-if>
+<button onClick="{{ cdOpen }}" style="display:flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:1px solid var(--line2);border-radius:8px;background:var(--surface);cursor:pointer;font-weight:500" style-hover="background:var(--hover)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg>פתיחה</button>
+<button onClick="{{ cdReprocess }}" style="height:34px;padding:0 12px;border:1px solid var(--line2);border-radius:8px;background:var(--surface);cursor:pointer;font-weight:500" style-hover="background:var(--hover)">עיבוד מחדש</button>
+<button onClick="{{ cdDelete }}" style="height:34px;padding:0 12px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--err);cursor:pointer;font-weight:500" style-hover="background:var(--err-soft)">מחיקה</button>
+</div>
+</div>
+<sc-if value="{{ cdFailed }}" hint-placeholder-val="{{ false }}">
+<div style="padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:var(--err-soft);display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;align-items:center;gap:10px"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--err)" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 8v4"></path><path d="M12 16h.01"></path></svg><span style="font-weight:500">משהו השתבש בעיבוד המסמך הזה.</span></div>
+<sc-if value="{{ errDetails }}"><div style="color:var(--fg2);font-size:13.5px">הקובץ מוגן בסיסמה ולכן לא ניתן לקרוא את התוכן שלו. הסירו את ההגנה והעלו אותו שוב.</div></sc-if>
+<div style="display:flex;gap:8px"><button onClick="{{ cdReprocess }}" style="height:30px;padding:0 12px;border:1px solid var(--line2);border-radius:7px;background:var(--surface);cursor:pointer;font-weight:500">ניסיון חוזר</button><button onClick="{{ toggleErr }}" style="height:30px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:var(--fg2);cursor:pointer">הצגת פרטים</button></div>
+</div>
+</sc-if>
+<sc-if value="{{ cdBusy }}" hint-placeholder-val="{{ false }}">
+<div style="padding:14px 16px;border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;gap:10px"><div style="display:flex;justify-content:space-between;font-size:13.5px"><span>{{ cd.sub }}</span><span style="color:var(--fg3)">{{ cdIndexed }}</span></div><div style="height:4px;border-radius:2px;background:var(--line);overflow:hidden"><div style="height:100%;width:{{ cd.barW }};background:var(--warn);transition:width .3s"></div></div><div style="font-size:12.5px;color:var(--fg3)">אפשר לשאול על המסמך ברגע שהעיבוד יסתיים.</div></div>
+</sc-if>
+<div style="display:flex;flex-direction:column;gap:12px">
+<h2 style="margin:0;font-size:15px;font-weight:600">סקירה</h2>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--line);gap:1px">
+<div style="background:var(--surface);padding:14px 16px;display:flex;flex-direction:column;gap:4px"><span style="font-size:12.5px;color:var(--fg3)">סוג קובץ</span><span style="font-weight:500">{{ cdKind }}</span></div>
+<div style="background:var(--surface);padding:14px 16px;display:flex;flex-direction:column;gap:4px"><span style="font-size:12.5px;color:var(--fg3)">גודל</span><span dir="ltr" style="font-weight:500;text-align:right">{{ cd.size }}</span></div>
+<div style="background:var(--surface);padding:14px 16px;display:flex;flex-direction:column;gap:4px"><span style="font-size:12.5px;color:var(--fg3)">הועלה</span><span style="font-weight:500">{{ cdUploaded }}</span></div>
+<div style="background:var(--surface);padding:14px 16px;display:flex;flex-direction:column;gap:4px"><span style="font-size:12.5px;color:var(--fg3)">עמודים / שקפים</span><span style="font-weight:500">{{ cdPages }}</span></div>
+<div style="background:var(--surface);padding:14px 16px;display:flex;flex-direction:column;gap:4px"><span style="font-size:12.5px;color:var(--fg3)">אונדקס</span><span style="font-weight:500">{{ cdIndexed }}</span></div>
+<div style="background:var(--surface);padding:14px 16px;display:flex;flex-direction:column;gap:4px"><span style="font-size:12.5px;color:var(--fg3)">אוספים</span><span style="font-weight:500">{{ cdCols }}</span></div>
+</div>
+</div>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{ isCols }}" hint-placeholder-val="{{ false }}">
+<section data-screen-label="Collections" style="flex:1;min-width:0;overflow-y:auto">
+<div style="max-width:1120px;margin:0 auto;padding:32px 24px 48px;display:flex;flex-direction:column;gap:28px">
+<div style="display:flex;flex-direction:column;gap:4px"><h1 style="margin:0;font-size:24px;font-weight:600;letter-spacing:-0.015em">אוספים</h1><div style="color:var(--fg2)">קבצו מסמכים לפי פרויקט או מחלקה, ושאלו רק עליהם.</div></div>
+<sc-if value="{{ colsEmpty }}" hint-placeholder-val="{{ false }}"><div style="border:1px dashed var(--line2);border-radius:12px;padding:64px 24px;text-align:center;display:flex;flex-direction:column;gap:6px"><div style="font-weight:600;font-size:16px">אין עדיין אוספים</div><div style="color:var(--fg2)">אוספים נוצרים כשמשייכים מסמכים לפרויקט או למחלקה.</div></div></sc-if>
+<sc-for list="{{ colGroups }}" as="g" hint-placeholder-count="2">
+<div style="display:flex;flex-direction:column;gap:12px">
+<h2 style="margin:0;font-size:13px;font-weight:500;color:var(--fg3)">{{ g.title }}</h2>
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px">
+<sc-for list="{{ g.items }}" as="c" hint-placeholder-count="3">
+<div style="display:flex;flex-direction:column;gap:14px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);transition:border-color .15s" style-hover="border-color:var(--line2)">
+<div style="display:flex;align-items:center;gap:10px"><div style="width:30px;height:30px;border-radius:8px;background:var(--subtle);display:grid;place-items:center;color:var(--fg2)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"></path><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"></path></svg></div><div style="display:flex;flex-direction:column;line-height:1.35"><span style="font-weight:600">{{ c.name }}</span><span style="font-size:12.5px;color:var(--fg3)">{{ c.count }}</span></div></div>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span style="font-size:12.5px;color:var(--fg3)">{{ c.updated }}</span>
+<div style="display:flex;gap:6px"><button onClick="{{ c.onAsk }}" style="height:28px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:var(--fg2);cursor:pointer;font-size:13px" style-hover="background:var(--hover)">שיחה</button><button onClick="{{ c.onOpen }}" style="height:28px;padding:0 12px;border:1px solid var(--line2);border-radius:7px;background:var(--surface);cursor:pointer;font-size:13px;font-weight:500" style-hover="background:var(--hover)">פתיחה</button></div></div>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{ isSearch }}" hint-placeholder-val="{{ false }}">
+<section data-screen-label="Search" style="flex:1;min-width:0;overflow-y:auto">
+<div style="max-width:820px;margin:0 auto;padding:40px 24px 48px;display:flex;flex-direction:column;gap:22px">
+<h1 style="margin:0;font-size:24px;font-weight:600;letter-spacing:-0.015em">חיפוש בידע</h1>
+<div style="position:relative"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--fg3)" stroke-width="1.9" stroke-linecap="round" style="position:absolute;right:16px;top:15px"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+<input autoFocus="{{ true }}" value="{{ q }}" onChange="{{ onQ }}" placeholder="חפשו בכל המסמכים שלכם…" style="width:100%;height:48px;border:1px solid var(--line2);border-radius:12px;padding:0 46px 0 16px;background:var(--surface);outline:none;font-size:15.5px;box-shadow:var(--shadow-sm)" style-focus="border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)"></div>
+<sc-if value="{{ searchIdle }}" hint-placeholder-val="{{ true }}">
+<div style="padding:40px 0;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center"><div style="font-weight:600;font-size:16px">חפשו בכל מאגר הידע</div><div style="color:var(--fg2)">החיפוש מוצא קטעים רלוונטיים בכל המסמכים המוכנים.</div>
+<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px"><sc-for list="{{ suggest }}" as="sg" hint-placeholder-count="4"><button onClick="{{ sg.onClick }}" style="height:30px;padding:0 12px;border:1px solid var(--line);border-radius:7px;background:var(--surface);cursor:pointer;font-size:13px" style-hover="background:var(--hover)">{{ sg.t }}</button></sc-for></div></div>
+</sc-if>
+<sc-if value="{{ searchLoading }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;flex-direction:column;gap:10px"><sc-for list="{{ skel }}" as="k" hint-placeholder-count="3"><div style="padding:16px;border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;gap:10px"><div style="width:40%;height:11px;border-radius:4px;background:var(--skel);animation:kfPulse 1.4s ease infinite"></div><div style="width:92%;height:9px;border-radius:4px;background:var(--skel);animation:kfPulse 1.4s ease infinite"></div><div style="width:70%;height:9px;border-radius:4px;background:var(--skel);animation:kfPulse 1.4s ease infinite"></div></div></sc-for></div>
+</sc-if>
+<sc-if value="{{ noResults }}" hint-placeholder-val="{{ false }}"><div style="padding:40px 0;text-align:center;color:var(--fg2)">לא נמצאו תוצאות. נסו מילים אחרות.</div></sc-if>
+<sc-if value="{{ showResults }}" hint-placeholder-val="{{ false }}">
+<div style="font-size:12.5px;color:var(--fg3)">{{ resultsCount }}</div>
+<div style="display:flex;flex-direction:column;gap:10px">
+<sc-for list="{{ results }}" as="r" hint-placeholder-count="3">
+<button onClick="{{ r.onClick }}" style="display:flex;flex-direction:column;gap:8px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);cursor:pointer;text-align:right;animation:kfFade .2s ease;transition:border-color .15s" style-hover="border-color:var(--line2)">
+<div style="display:flex;align-items:center;gap:10px;width:100%"><span style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:500;padding:2px 5px;border-radius:4px;background:{{ r.tb }};color:{{ r.tc }}">{{ r.tl }}</span><span style="font-weight:600">{{ r.name }}</span><span style="font-size:12.5px;color:var(--fg3)">{{ r.loc }}</span><span style="flex:1"></span>
+<span title="רלוונטיות" style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--fg3)"><span style="width:44px;height:4px;border-radius:2px;background:var(--line);display:flex;overflow:hidden"><span style="width:{{ r.relW }};background:var(--accent)"></span></span><span dir="ltr" style="font-family:'IBM Plex Mono',monospace">{{ r.rel }}</span></span></div>
+<div style="color:var(--fg2);font-size:14px;line-height:1.65;text-wrap:pretty">„<sc-for list="{{ r.parts }}" as="p"><span style="background:{{ p.bg }};font-weight:{{ p.w }};color:var(--fg);border-radius:3px">{{ p.t }}</span></sc-for>"</div>
+</button>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</section>
+</sc-if>
+<sc-if value="{{ isSettings }}" hint-placeholder-val="{{ false }}">
+<section data-screen-label="Settings" style="flex:1;min-width:0;overflow-y:auto">
+<div style="max-width:1080px;margin:0 auto;padding:32px 24px 48px;display:flex;gap:40px;flex-wrap:wrap">
+<nav style="width:200px;flex-shrink:0;display:flex;flex-direction:column;gap:2px">
+<h1 style="margin:0 10px 14px;font-size:22px;font-weight:600;letter-spacing:-0.015em">הגדרות</h1>
+<sc-for list="{{ stabs }}" as="tb" hint-placeholder-count="7"><button onClick="{{ tb.onClick }}" style="height:34px;padding:0 10px;border:0;border-radius:7px;background:{{ tb.bg }};color:{{ tb.c }};font-weight:{{ tb.fw }};cursor:pointer;text-align:right" style-hover="background:var(--hover);color:var(--fg)">{{ tb.label }}</button></sc-for>
+</nav>
+<div style="flex:1;min-width:280px;display:flex;flex-direction:column;gap:24px">
+
+<sc-if value="{{ st.general }}" hint-placeholder-val="{{ true }}">
+<div style="display:flex;flex-direction:column;gap:4px"><h2 style="margin:0;font-size:18px;font-weight:600">כללי</h2><div style="color:var(--fg2)">העדפות אישיות לחשבון שלכם.</div></div>
+<div style="border:1px solid var(--line);border-radius:12px;background:var(--surface)">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 18px;flex-wrap:wrap"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-weight:500">שם מלא</span><span style="font-size:13px;color:var(--fg3)">מוצג לחברי הצוות</span></div><input defaultValue="דנה לוי" style="width:240px;height:34px;border:1px solid var(--line2);border-radius:8px;padding:0 10px;background:var(--surface);outline:none" style-focus="border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)"></div>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 18px;border-top:1px solid var(--line);flex-wrap:wrap"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-weight:500">אימייל</span><span style="font-size:13px;color:var(--fg3)">משמש לכניסה ולהתראות</span></div><input dir="ltr" defaultValue="dana@acme.co.il" style="width:240px;height:34px;border:1px solid var(--line2);border-radius:8px;padding:0 10px;background:var(--surface);outline:none;text-align:right"></div>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 18px;border-top:1px solid var(--line);flex-wrap:wrap"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-weight:500">ערכת נושא</span><span style="font-size:13px;color:var(--fg3)">המצב הכהה מותאם לעבודה ממושכת</span></div>
+<div style="display:flex;gap:2px;padding:3px;border-radius:9px;background:var(--subtle);border:1px solid var(--line)"><button onClick="{{ setLight }}" style="height:28px;padding:0 14px;border:0;border-radius:6px;background:{{ thL }};box-shadow:{{ thLs }};cursor:pointer;font-size:13px">בהירה</button><button onClick="{{ setDark }}" style="height:28px;padding:0 14px;border:0;border-radius:6px;background:{{ thD }};box-shadow:{{ thDs }};cursor:pointer;font-size:13px">כהה</button></div></div>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 18px;border-top:1px solid var(--line);flex-wrap:wrap"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-weight:500">שפת ממשק</span><span style="font-size:13px;color:var(--fg3)">התשובות ניתנות בשפת השאלה</span></div><select style="width:240px;height:34px;border:1px solid var(--line2);border-radius:8px;padding:0 10px;background:var(--surface)"><option>עברית</option><option>English</option></select></div>
+</div>
+</sc-if>
+
+<sc-if value="{{ st.workspace }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;flex-direction:column;gap:4px"><h2 style="margin:0;font-size:18px;font-weight:600">סביבת עבודה</h2><div style="color:var(--fg2)">פרטים שמשותפים לכל חברי הצוות.</div></div>
+<div style="border:1px solid var(--line);border-radius:12px;background:var(--surface)">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 18px;flex-wrap:wrap"><span style="font-weight:500">שם סביבת העבודה</span><input defaultValue="{{ ws }}" style="width:260px;height:34px;border:1px solid var(--line2);border-radius:8px;padding:0 10px;background:var(--surface);outline:none" style-focus="border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)"></div>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 18px;border-top:1px solid var(--line);flex-wrap:wrap"><span style="font-weight:500">כתובת</span><span dir="ltr" style="font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--fg2)">acme.knowledge-ai.co.il</span></div>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 18px;border-top:1px solid var(--line);flex-wrap:wrap"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-weight:500">דומיין מאושר</span><span style="font-size:13px;color:var(--fg3)">משתמשים מהדומיין יכולים להצטרף אוטומטית</span></div><span dir="ltr" style="font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--fg2)">acme.co.il</span></div>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 18px;border-top:1px solid var(--line);flex-wrap:wrap"><span style="font-weight:500">אזור אחסון הנתונים</span><span style="color:var(--fg2)">אירופה (פרנקפורט)</span></div>
+</div>
+</sc-if>
+
+<sc-if value="{{ st.usage }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;flex-direction:column;gap:4px"><h2 style="margin:0;font-size:18px;font-weight:600">שימוש ומגבלות</h2><div style="color:var(--fg2)">תקופת חיוב נוכחית: 1–31 באוקטובר. המכסה מתחדשת ב־1 בנובמבר.</div></div>
+<div style="border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:24px;display:flex;flex-direction:column;gap:18px">
+<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap">
+<div style="display:flex;flex-direction:column;gap:2px"><span dir="ltr" style="font-size:44px;font-weight:600;letter-spacing:-0.03em;line-height:1.05;text-align:right">{{ u.used }}</span><span style="color:var(--fg2)">טוקנים בשימוש מתוך <b dir="ltr" style="font-weight:600;color:var(--fg)">{{ u.limit }}</b> במכסה החודשית</span></div>
+<div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span style="font-size:13px;color:var(--fg3)">נותרו</span><span dir="ltr" style="font-family:'IBM Plex Mono',monospace;font-size:15px">{{ u.remaining }}</span></div>
+</div>
+<div style="height:10px;border-radius:5px;background:var(--line);overflow:hidden;display:flex"><div style="width:{{ u.pct }};background:{{ u.barColor }};border-radius:5px;transition:width .6s ease"></div></div>
+</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--line)">
+<div style="background:var(--surface);padding:16px 18px;display:flex;flex-direction:column;gap:4px"><span style="font-size:13px;color:var(--fg3)">שיחות</span><span dir="ltr" style="font-size:20px;font-weight:600;text-align:right">{{ u.chat }}</span></div>
+<div style="background:var(--surface);padding:16px 18px;display:flex;flex-direction:column;gap:4px"><span style="font-size:13px;color:var(--fg3)">עיבוד מסמכים</span><span dir="ltr" style="font-size:20px;font-weight:600;text-align:right">{{ u.proc }}</span></div>
+<div style="background:var(--surface);padding:16px 18px;display:flex;flex-direction:column;gap:4px"><span style="font-size:13px;color:var(--fg3)">הטמעות (Embeddings)</span><span dir="ltr" style="font-size:20px;font-weight:600;text-align:right">{{ u.emb }}</span></div>
+<div style="background:var(--surface);padding:16px 18px;display:flex;flex-direction:column;gap:4px"><span style="font-size:13px;color:var(--fg3)">עלות משוערת</span><span dir="ltr" style="font-size:20px;font-weight:600;text-align:right">{{ u.cost }}</span></div>
+</div>
+</sc-if>
+
+<sc-if value="{{ st.models }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;flex-direction:column;gap:4px"><h2 style="margin:0;font-size:18px;font-weight:600">מודלי AI</h2><div style="color:var(--fg2)">ברירות המחדל לכל סביבת העבודה. רק מנהלים יכולים לשנות אותן.</div></div>
+<div style="display:flex;flex-direction:column;gap:10px"><span style="font-weight:500">מודל שיחה</span>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px"><sc-for list="{{ models }}" as="md" hint-placeholder-count="3"><button onClick="{{ md.onClick }}" style="display:flex;flex-direction:column;gap:6px;padding:14px 16px;border:1px solid {{ md.bd }};border-radius:10px;background:{{ md.bg }};cursor:pointer;text-align:right"><span style="display:flex;align-items:center;gap:8px;font-weight:600"><span style="width:16px;height:16px;border-radius:50%;border:1.5px solid {{ md.ring }};display:grid;place-items:center"><span style="width:8px;height:8px;border-radius:50%;background:{{ md.dot }}"></span></span>{{ md.name }}</span><span style="font-size:13px;color:var(--fg2);text-wrap:pretty">{{ md.d }}</span></button></sc-for></div></div>
+<div style="border:1px solid var(--line);border-radius:12px;background:var(--surface)">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 18px;flex-wrap:wrap"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-weight:500">מודל הטמעה</span><span style="font-size:13px;color:var(--fg3)">שינוי יחייב עיבוד מחדש של כל המסמכים</span></div><select style="width:260px;height:34px;border:1px solid var(--line2);border-radius:8px;padding:0 10px;background:var(--surface)"><option>רב־לשוני – סטנדרטי (מומלץ)</option><option>רב־לשוני – דיוק גבוה</option></select></div>
+<div style="display:flex;flex-direction:column;gap:10px;padding:16px 18px;border-top:1px solid var(--line)"><div style="display:flex;justify-content:space-between"><span style="font-weight:500">סגנון תשובות</span><span style="font-size:13px;color:var(--accent-fg);font-weight:500">{{ tempLabel }}</span></div><input type="range" min="0" max="100" value="{{ temp }}" onChange="{{ onTemp }}" style="width:100%;accent-color:var(--accent)"><div style="display:flex;justify-content:space-between;font-size:12.5px;color:var(--fg3)"><span>צמוד למקורות</span><span>יצירתי</span></div></div>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 18px;border-top:1px solid var(--line)"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-weight:500">ציטוט מקורות בכל תשובה</span><span style="font-size:13px;color:var(--fg3)">מומלץ להשאיר פעיל</span></div><button onClick="{{ t.cite.on }}" style="width:36px;height:20px;flex-shrink:0;border-radius:10px;border:0;padding:2px;display:flex;justify-content:{{ t.cite.j }};background:{{ t.cite.bg }};cursor:pointer;transition:background .15s"><span style="width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2)"></span></button></div>
+</div>
+</sc-if>
+
+<sc-if value="{{ st.sources }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;flex-direction:column;gap:4px"><h2 style="margin:0;font-size:18px;font-weight:600">מקורות נתונים</h2><div style="color:var(--fg2)">המקומות שמהם העוזר שואב מסמכים.</div></div>
+<div style="border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:18px;display:flex;flex-direction:column;gap:16px">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+<div style="display:flex;align-items:center;gap:12px"><div style="width:38px;height:38px;border-radius:9px;background:var(--subtle);display:grid;place-items:center;color:var(--fg2)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M3 5V19A9 3 0 0 0 21 19V5"></path><path d="M3 12A9 3 0 0 0 21 12"></path></svg></div><div style="display:flex;flex-direction:column;line-height:1.35"><span style="font-weight:600">Amazon S3</span><span style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ok)"><span style="width:7px;height:7px;border-radius:50%;background:currentColor"></span>מחובר</span></div></div>
+<div style="display:flex;gap:8px"><button onClick="{{ s3Configure }}" style="height:32px;padding:0 12px;border:1px solid var(--line2);border-radius:8px;background:var(--surface);cursor:pointer;font-weight:500" style-hover="background:var(--hover)">הגדרה</button><button onClick="{{ s3Disconnect }}" style="height:32px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--err);cursor:pointer;font-weight:500" style-hover="background:var(--err-soft)">ניתוק</button></div>
+</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;padding-top:14px;border-top:1px solid var(--line);font-size:13px">
+<div style="display:flex;flex-direction:column;gap:2px"><span style="color:var(--fg3)">דלי (Bucket)</span><span dir="ltr" style="font-family:'IBM Plex Mono',monospace;text-align:right">company-documents</span></div>
+<div style="display:flex;flex-direction:column;gap:2px"><span style="color:var(--fg3)">אזור</span><span dir="ltr" style="font-family:'IBM Plex Mono',monospace;text-align:right">eu-central-1</span></div>
+<div style="display:flex;flex-direction:column;gap:2px"><span style="color:var(--fg3)">סנכרון אחרון</span><span>לפני 12 דקות</span></div>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:10px"><span style="font-size:13px;font-weight:500;color:var(--fg3)">בקרוב</span>
+<div style="border:1px solid var(--line);border-radius:12px;background:var(--surface)"><sc-for list="{{ soon }}" as="so" hint-placeholder-count="5"><div style="display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)"><div style="width:30px;height:30px;border-radius:8px;background:var(--subtle);display:grid;place-items:center;font-size:12px;font-weight:600;color:var(--fg3)">{{ so.ini }}</div><span dir="ltr" style="flex:1;text-align:right;color:var(--fg2)">{{ so.n }}</span><span style="font-size:12px;padding:2px 8px;border-radius:6px;background:var(--subtle);color:var(--fg3)">בקרוב</span></div></sc-for></div></div>
+</sc-if>
+
+<sc-if value="{{ st.security }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;flex-direction:column;gap:4px"><h2 style="margin:0;font-size:18px;font-weight:600">אבטחה</h2><div style="color:var(--fg2)">שליטה בגישה ובשמירת מידע.</div></div>
+<div style="border:1px solid var(--line);border-radius:12px;background:var(--surface)">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 18px"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-weight:500">כניסה עם SSO</span><span style="font-size:13px;color:var(--fg3)">Microsoft Entra ID</span></div><button onClick="{{ t.sso.on }}" style="width:36px;height:20px;flex-shrink:0;border-radius:10px;border:0;padding:2px;display:flex;justify-content:{{ t.sso.j }};background:{{ t.sso.bg }};cursor:pointer;transition:background .15s"><span style="width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2)"></span></button></div>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 18px;border-top:1px solid var(--line)"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-weight:500">חובת אימות דו־שלבי</span><span style="font-size:13px;color:var(--fg3)">לכל חברי סביבת העבודה</span></div><button onClick="{{ t.twofa.on }}" style="width:36px;height:20px;flex-shrink:0;border-radius:10px;border:0;padding:2px;display:flex;justify-content:{{ t.twofa.j }};background:{{ t.twofa.bg }};cursor:pointer;transition:background .15s"><span style="width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2)"></span></button></div>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 18px;border-top:1px solid var(--line);flex-wrap:wrap"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-weight:500">שמירת היסטוריית שיחות</span><span style="font-size:13px;color:var(--fg3)">שיחות ישנות יותר נמחקות אוטומטית</span></div><select value="{{ retention }}" onChange="{{ onRetention }}" style="width:160px;height:34px;border:1px solid var(--line2);border-radius:8px;padding:0 10px;background:var(--surface)"><option>30 יום</option><option>90 יום</option><option>שנה</option></select></div>
+</div>
+<div style="font-size:13px;color:var(--fg2)">המסמכים והשיחות שלכם מוצפנים ואינם משמשים לאימון מודלים.</div>
+</sc-if>
+
+<sc-if value="{{ st.members }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap"><div style="display:flex;flex-direction:column;gap:4px"><h2 style="margin:0;font-size:18px;font-weight:600">חברי צוות</h2><div style="color:var(--fg2)">{{ membersCount }}</div></div>
+<button onClick="{{ startInvite }}" style="height:34px;padding:0 14px;border:0;border-radius:8px;background:var(--accent);color:var(--on-accent);font-weight:500;cursor:pointer" style-hover="filter:brightness(1.08)">הזמנת חבר צוות</button></div>
+<sc-if value="{{ inviting }}" hint-placeholder-val="{{ false }}"><div style="display:flex;gap:8px;flex-wrap:wrap;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--subtle);animation:kfFade .15s ease"><input ref="{{ inviteRef }}" dir="ltr" autoFocus="{{ true }}" onKeyDown="{{ onInviteKey }}" placeholder="name@acme.co.il" style="flex:1;min-width:200px;height:34px;border:1px solid var(--line2);border-radius:8px;padding:0 10px;background:var(--surface);outline:none;text-align:right" style-focus="border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)"><button onClick="{{ sendInvite }}" style="height:34px;padding:0 14px;border:0;border-radius:8px;background:var(--accent);color:var(--on-accent);font-weight:500;cursor:pointer">שליחת הזמנה</button><button onClick="{{ cancelInvite }}" style="height:34px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--fg2);cursor:pointer">ביטול</button></div></sc-if>
+<div style="border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)">
+<sc-if value="{{ wide }}" hint-placeholder-val="{{ true }}"><div style="display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.4fr) 130px 120px;gap:12px;height:38px;align-items:center;padding:0 16px;background:var(--subtle);font-size:12.5px;font-weight:500;color:var(--fg3)"><div>שם</div><div>אימייל</div><div>תפקיד</div><div>פעילות אחרונה</div></div></sc-if>
+<sc-for list="{{ members }}" as="mb" hint-placeholder-count="5">
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px 12px;align-items:center;min-height:56px;padding:10px 16px;border-top:1px solid var(--line)">
+<div style="display:flex;align-items:center;gap:10px;min-width:0"><div style="width:28px;height:28px;flex-shrink:0;border-radius:50%;background:var(--active);color:var(--accent-fg);display:grid;place-items:center;font-size:11px;font-weight:600">{{ mb.ini }}</div><span style="font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ mb.n }}</span></div>
+<div dir="ltr" style="text-align:right;color:var(--fg2);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ mb.e }}</div>
+<div><sc-if value="{{ mb.isOwner }}"><span style="font-size:13px;color:var(--fg2)">בעלים</span></sc-if><sc-if value="{{ mb.notOwner }}"><select value="{{ mb.r }}" onChange="{{ mb.onRole }}" style="height:30px;border:1px solid var(--line);border-radius:7px;padding:0 8px;background:var(--surface);font-size:13px"><option>מנהל</option><option>עורך</option><option>חבר צוות</option></select></sc-if></div>
+<div style="color:var(--fg3);font-size:13px">{{ mb.a }}</div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</div>
+</section>
+</sc-if>
+<sc-if value="{{ showSp }}" hint-placeholder-val="{{ false }}">
+<aside data-screen-label="Source panel" style="position:{{ spPos }};top:0;left:0;bottom:0;width:{{ spW }};max-width:100%;z-index:60;box-shadow:{{ spShadow }};flex-shrink:0;height:100%;background:var(--surface);border-inline-start:1px solid var(--line);display:flex;flex-direction:column;animation:kfSlide .22s ease">
+<div style="height:52px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid var(--line)"><span style="display:flex;align-items:center;gap:8px;font-weight:600">מקור <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:500;padding:1px 6px;border-radius:5px;background:var(--accent-soft);color:var(--accent-fg)">{{ sp.n }}</span></span>
+<button onClick="{{ closeSp }}" title="סגירה" style="width:30px;height:30px;display:grid;place-items:center;border:0;border-radius:7px;background:transparent;color:var(--fg2);cursor:pointer" style-hover="background:var(--hover)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button></div>
+<div style="flex:1;min-height:0;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:20px">
+<sc-if value="{{ spLoading }}" hint-placeholder-val="{{ false }}"><div style="display:flex;flex-direction:column;gap:12px"><div style="display:flex;gap:12px;align-items:center"><div style="width:38px;height:44px;border-radius:7px;background:var(--skel);animation:kfPulse 1.4s ease infinite"></div><div style="flex:1;display:flex;flex-direction:column;gap:8px"><div style="width:70%;height:11px;border-radius:4px;background:var(--skel);animation:kfPulse 1.4s ease infinite"></div><div style="width:30%;height:9px;border-radius:4px;background:var(--skel);animation:kfPulse 1.4s ease infinite"></div></div></div><div style="height:110px;border-radius:10px;background:var(--skel);animation:kfPulse 1.4s ease infinite"></div></div></sc-if>
+<sc-if value="{{ spReady }}" hint-placeholder-val="{{ true }}">
+<div style="display:flex;align-items:center;gap:12px;animation:kfFade .2s ease"><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:500;width:38px;height:44px;display:grid;place-items:center;border-radius:7px;background:{{ sp.tb }};color:{{ sp.tc }}">{{ sp.tl }}</span><div style="display:flex;flex-direction:column;min-width:0;line-height:1.4"><span style="font-weight:600;word-break:break-word">{{ sp.name }}</span><span style="font-size:13px;color:var(--fg3)">{{ sp.loc }} · {{ sp.kind }}</span></div></div>
+<div style="height:1px;background:var(--line)"></div>
+<div style="display:flex;flex-direction:column;gap:10px;animation:kfFade .25s ease"><span style="font-size:12px;font-weight:500;color:var(--fg3)">קטע רלוונטי</span>
+<blockquote style="margin:0;padding:14px 16px;border-radius:10px;background:var(--subtle);border:1px solid var(--line);font-size:14.5px;line-height:1.75;text-wrap:pretty">„{{ sp.ex }}"</blockquote></div>
+<sc-if value="{{ sp.hasDoc }}"><button onClick="{{ sp.onOpen }}" style="display:flex;align-items:center;justify-content:center;gap:8px;height:36px;border:1px solid var(--line2);border-radius:8px;background:var(--surface);cursor:pointer;font-weight:500" style-hover="background:var(--hover)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg>פתיחת המסמך</button></sc-if>
+<sc-if value="{{ sp.showOthers }}"><div style="display:flex;flex-direction:column;gap:6px;padding-top:4px"><span style="font-size:12px;font-weight:500;color:var(--fg3)">כל המקורות בתשובה</span>
+<sc-for list="{{ sp.others }}" as="ot" hint-placeholder-count="3"><button onClick="{{ ot.onClick }}" style="display:flex;align-items:center;gap:10px;padding:8px 10px;border:0;border-radius:8px;background:{{ ot.bg }};cursor:pointer;text-align:right" style-hover="background:var(--hover)"><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--fg3)">{{ ot.n }}</span><span style="flex:1;min-width:0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ ot.name }}</span><span style="font-size:12px;color:var(--fg3)">{{ ot.loc }}</span></button></sc-for></div></sc-if>
+</sc-if>
+</div>
+</aside>
+</sc-if>
+</div>
+</main>
+<sc-if value="{{ uploadOpen }}" hint-placeholder-val="{{ false }}">
+<div onClick="{{ closeUpload }}" style="position:fixed;inset:0;background:oklch(0.15 0.02 265 / 0.45);z-index:70;display:grid;place-items:center;padding:20px">
+<div data-screen-label="Upload" onClick="{{ stop }}" style="width:100%;max-width:560px;max-height:calc(100vh - 40px);display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-lg);animation:kfModal .2s ease">
+<div style="display:flex;align-items:center;justify-content:space-between;padding:18px 20px 0"><span style="font-size:17px;font-weight:600">העלאת מסמכים</span><button onClick="{{ closeUpload }}" title="סגירה" style="width:30px;height:30px;display:grid;place-items:center;border:0;border-radius:7px;background:transparent;color:var(--fg2);cursor:pointer" style-hover="background:var(--hover)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button></div>
+<div style="padding:16px 20px;display:flex;flex-direction:column;gap:14px;overflow-y:auto">
+<div onClick="{{ browse }}" onDragOver="{{ onDragOver }}" onDragLeave="{{ onDragLeave }}" onDrop="{{ onDrop }}" style="border:1.5px dashed {{ dzBd }};border-radius:12px;background:{{ dzBg }};padding:36px 20px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;cursor:pointer;transition:background .15s,border-color .15s">
+<div style="width:40px;height:40px;border-radius:10px;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center;color:var(--fg2)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m17 8-5-5-5 5"></path><path d="M12 3v12"></path></svg></div>
+<span style="font-weight:600;font-size:15px">גררו מסמכים לכאן</span>
+<span style="color:var(--fg2)">או <span style="color:var(--accent-fg);font-weight:500">בחירת קבצים</span></span>
+<span style="font-size:12.5px;color:var(--fg3)">פורמטים נתמכים: PDF, DOCX, PPTX, XLSX, TXT, MD · עד 50MB לקובץ</span>
+<button onClick="{{ addSample }}" style="margin-top:4px;height:28px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:var(--fg2);cursor:pointer;font-size:12.5px;text-decoration:underline" style-hover="color:var(--fg)">שימוש בקובץ לדוגמה</button>
+<input ref="{{ fileRef }}" type="file" multiple="{{ true }}" accept=".pdf,.docx,.pptx,.xlsx,.txt,.md" onChange="{{ onFiles }}" style="display:none">
+</div>
+<sc-if value="{{ hasUploads }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px">
+<sc-for list="{{ uploads }}" as="up" hint-placeholder-count="1">
+<div style="display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line);animation:kfFade .2s ease">
+<div style="display:flex;align-items:center;gap:10px"><span style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:500;width:32px;text-align:center;padding:2px 0;border-radius:4px;background:{{ up.tb }};color:{{ up.tc }}">{{ up.tl }}</span><span style="flex:1;min-width:0;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ up.name }}</span><span dir="ltr" style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--fg3)">{{ up.size }}</span></div>
+<div style="height:3px;border-radius:2px;background:var(--line);overflow:hidden"><div style="height:100%;width:{{ up.barW }};background:{{ up.sc }};transition:width .25s"></div></div>
+<div style="display:flex;justify-content:space-between;font-size:12.5px"><span style="color:var(--fg3)">{{ up.sub }}</span><span style="color:{{ up.sc }}">{{ up.status }}</span></div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+</div>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-top:1px solid var(--line)"><span style="font-size:12.5px;color:var(--fg3);text-wrap:pretty">המסמכים מעובדים ומאונדקסים אוטומטית. אפשר לסגור את החלון בזמן העיבוד.</span><button onClick="{{ closeUpload }}" style="height:34px;padding:0 16px;border:1px solid var(--line2);border-radius:8px;background:var(--surface);cursor:pointer;font-weight:500;flex-shrink:0" style-hover="background:var(--hover)">סיום</button></div>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{ showMenu }}" hint-placeholder-val="{{ false }}">
+<div data-pop="1" style="position:fixed;left:{{ menuX }};top:{{ menuY }};bottom:{{ menuYB }};width:180px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:5px;z-index:80;display:flex;flex-direction:column;gap:1px;animation:kfFade .12s ease">
+<sc-for list="{{ menuItems }}" as="mi" hint-placeholder-count="3"><button onClick="{{ mi.onClick }}" style="height:32px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:{{ mi.c }};cursor:pointer;text-align:right;font-size:13.5px;white-space:pre" style-hover="background:var(--hover)">{{ mi.label }}</button></sc-for>
+</div>
+</sc-if>
+<sc-if value="{{ showToast }}" hint-placeholder-val="{{ false }}">
+<div style="position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:90;display:flex;align-items:center;gap:14px;padding:10px 12px 10px 16px;background:var(--fg);color:var(--bg);border-radius:10px;box-shadow:var(--shadow-lg);font-size:13.5px;max-width:calc(100vw - 32px);animation:kfFade .2s ease"><span>{{ toast.text }}</span><sc-if value="{{ toastHasAction }}"><button onClick="{{ toastAction }}" style="height:28px;padding:0 10px;border:0;border-radius:6px;background:var(--accent);color:var(--on-accent);cursor:pointer;font-weight:500;white-space:nowrap">{{ toastLabel }}</button></sc-if></div>
+</sc-if>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;skipLogin&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;מצבי מערכת&quot;},&quot;quotaReached&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;מצבי מערכת&quot;},&quot;emptyData&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;מצבי מערכת&quot;},&quot;aiError&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;מצבי מערכת&quot;}}">
+const TYPES={pptx:{l:'PPT',k:'PowerPoint',u:'שקפים',h:40},docx:{l:'DOC',k:'Word',u:'עמודים',h:255},pdf:{l:'PDF',k:'PDF',u:'עמודים',h:22},xlsx:{l:'XLS',k:'Excel',u:'גיליונות',h:150},csv:{l:'CSV',k:'CSV',u:'גיליונות',h:150},txt:{l:'TXT',k:'טקסט',u:'עמודים',h:265},md:{l:'MD',k:'Markdown',u:'עמודים',h:265}};
+const ti=n=>{const t=TYPES[(n.split('.').pop()||'').toLowerCase()]||TYPES.txt;return {...t,tc:`oklch(0.6 0.13 ${t.h})`,tb:`oklch(0.6 0.13 ${t.h} / 0.14)`};};
+const NEWDOC='ארכיטקטורת פלטפורמה 2026.pptx';
+const DOCS=[
+{id:1,name:'סקירת ארכיטקטורה.pptx',size:4.2,status:'ready',progress:1,updated:'היום, 09:12',uploaded:'6 באוק׳ 2026',pages:42,cols:['פרויקט אלפא','הנדסה']},
+{id:2,name:'תכנון מערכת.docx',size:1.8,status:'ready',progress:1,updated:'היום, 08:40',uploaded:'6 באוק׳ 2026',pages:36,cols:['פרויקט אלפא','הנדסה']},
+{id:3,name:'דרישות אבטחה.pdf',size:2.6,status:'ready',progress:1,updated:'אתמול',uploaded:'5 באוק׳ 2026',pages:28,cols:['אבטחה']},
+{id:4,name:'מדריך פריסה.docx',size:1.1,status:'ready',progress:1,updated:'אתמול',uploaded:'5 באוק׳ 2026',pages:19,cols:['הנדסה']},
+{id:5,name:'תיעוד API.pdf',size:8.2,status:'ready',progress:1,updated:'לפני 3 ימים',uploaded:'3 באוק׳ 2026',pages:112,cols:['פרויקט אלפא','הנדסה']},
+{id:6,name:'מפת דרכים למוצר.pptx',size:6.4,status:'ready',progress:1,updated:'2 באוק׳',uploaded:'2 באוק׳ 2026',pages:24,cols:['פרויקט בטא']},
+{id:7,name:'נוהל קליטת עובדים.pdf',size:0.9,status:'processing',progress:0.35,rate:0.005,updated:'היום, 10:02',uploaded:'6 באוק׳ 2026',pages:14,cols:['משאבי אנוש']},
+{id:8,name:'מדיניות סיסמאות.docx',size:0.3,status:'failed',progress:0,updated:'אתמול',uploaded:'5 באוק׳ 2026',pages:6,cols:['אבטחה','משאבי אנוש']},
+{id:9,name:'תקציב רבעון 4.xlsx',size:0.4,status:'ready',progress:1,updated:'29 בספט׳',uploaded:'29 בספט׳ 2026',pages:6,cols:['פרויקט בטא']}];
+const SRC={
+s1:{doc:'סקירת ארכיטקטורה.pptx',loc:'שקף 12',ex:'המערכת בנויה משלוש שכבות: שכבת ממשק, שכבת שירותים ושכבת נתונים. התקשורת בין השירותים מתבצעת באופן אסינכרוני דרך RabbitMQ.'},
+s2:{doc:'תכנון מערכת.docx',loc:'עמוד 18',ex:'שירות האימות מנפיק אסימוני JWT בתוקף של 15 דקות. כל שירותי הליבה מאמתים את האסימון מול מפתח ציבורי משותף.'},
+s3:{doc:'מדריך פריסה.docx',loc:'עמוד 7',ex:'הפריסה מתבצעת על Kubernetes בשלוש סביבות נפרדות. כל גרסה חדשה נפרסת תחילה ל־10% מהתעבורה (Canary).'},
+s4:{doc:'דרישות אבטחה.pdf',loc:'עמוד 4',ex:'כל המידע מוצפן במנוחה באמצעות AES-256 ובתעבורה באמצעות TLS 1.3 לפחות.'},
+s5:{doc:'דרישות אבטחה.pdf',loc:'עמוד 11',ex:'גישה למערכות הייצור מחייבת אימות דו־שלבי ואישור של ראש הצוות.'},
+s6:{doc:'מדריך פריסה.docx',loc:'עמוד 14',ex:'במקרה של כשל בבדיקות התקינות, המערכת מבצעת חזרה אוטומטית (Rollback) לגרסה הקודמת תוך פחות מ־3 דקות.'},
+s7:{doc:'תיעוד API.pdf',loc:'עמוד 22',ex:'כל נקודות הקצה עוקבות אחר מוסכמות REST ומחזירות JSON. מגבלת הקצב היא 600 בקשות לדקה לכל מפתח.'},
+s8:{doc:'מפת דרכים למוצר.pptx',loc:'שקף 5',ex:'ברבעון הראשון של 2027 נשיק חיבור ל־SharePoint ותמיכה בשאלות על גיליונות Excel.'},
+s9:{doc:'סקירת ארכיטקטורה.pptx',loc:'שקף 14',ex:'שירות האימות מתקשר עם שער ה־API באמצעות אסימונים חתומים, וכל בקשה נבדקת לפני שהיא מועברת לשירותים הפנימיים.'},
+s10:{doc:'תכנון מערכת.docx',loc:'עמוד 22',ex:'מאגר הווקטורים מתעדכן בכל פעם שמסמך חדש מסיים עיבוד, כך שהחיפוש משקף תמיד את הגרסה העדכנית. הודעות שנכשלו נשלחות שוב עד שלוש פעמים.'},
+s11:{doc:'מפת דרכים למוצר.pptx',loc:'שקף 9',ex:'שיפור זמני התגובה של החיפוש לפחות משנייה אחת הוא יעד מרכזי לרבעון הבא.'},
+s12:{doc:NEWDOC,loc:'שקף 8',ex:'הפלטפורמה מחולקת לשלוש שכבות – ממשק, שירותים ונתונים. השירותים מתקשרים ביניהם רק דרך תור ההודעות RabbitMQ, ללא קריאות ישירות.'}};
+const P=(...x)=>({type:'p',parts:x}),H=t=>({type:'h',parts:[t]}),OL=(...i)=>({type:'ol',items:i}),UL=(...i)=>({type:'ul',items:i}),TB=(head,rows)=>({type:'table',head,rows}),CODE=c=>({type:'code',code:c});
+const ARCH=[
+P('על פי מסמכי הארכיטקטורה, המערכת בנויה משלוש שכבות עיקריות שמתקשרות ביניהן באופן אסינכרוני דרך תור הודעות',1,'.'),
+H('שלוש השכבות'),
+OL([{b:'שכבת ממשק'},' – אפליקציית ווב ושער API שמנתב כל בקשה לשירות המתאים.'],[{b:'שכבת שירותים'},' – שירותים עצמאיים לאימות, מסמכים וחיפוש, שמתקשרים ביניהם דרך RabbitMQ',1,'.'],[{b:'שכבת נתונים'},' – PostgreSQL לנתונים תפעוליים ומאגר וקטורים לאינדוקס תוכן המסמכים.']),
+P('האימות מבוסס על אסימוני JWT קצרי תוקף, וכל שירות מאמת אותם באופן עצמאי מול מפתח ציבורי משותף',2,'.'),
+TB(['רכיב','טכנולוגיה','הערות'],[['תור הודעות','RabbitMQ','תקשורת אסינכרונית בין שירותים'],['אימות','JWT','תוקף של 15 דקות'],['תשתית','Kubernetes','שלוש סביבות נפרדות']]),
+P('הפריסה מתבצעת על Kubernetes, וכל גרסה חדשה משוחררת תחילה ל־10% מהתעבורה לפני הפצה מלאה',3,'.')];
+const ANS={
+arch:{src:['s1','s2','s3'],tok:3400,blocks:ARCH},
+archNew:{src:['s12','s2','s3'],tok:3900,blocks:ARCH},
+sec:{src:['s4','s5','s2'],tok:2600,blocks:[
+P('מסמך דרישות האבטחה מגדיר שלושה תחומים עיקריים:'),
+UL([{b:'הצפנה'},' – כל המידע מוצפן במנוחה ב־AES-256 ובתעבורה ב־TLS 1.3 לפחות',1,'.'],[{b:'גישה לסביבת הייצור'},' – מחייבת אימות דו־שלבי ואישור של ראש הצוות',2,'.'],[{b:'אימות משתמשים'},' – אסימונים קצרי תוקף שנבדקים בכל שירות',3,'.']),
+P('לא מצאתי במסמכים התייחסות למדיניות סיסמאות. המסמך "מדיניות סיסמאות.docx" לא עובד בהצלחה, ולכן לא נכלל בחיפוש.')]},
+deploy:{src:['s6','s3'],tok:2900,blocks:[
+P('מדריך הפריסה מתאר חזרה אוטומטית לגרסה הקודמת (Rollback) כשבדיקות התקינות נכשלות',1,'.'),
+OL(['הגרסה החדשה נפרסת ל־10% מהתעבורה (Canary)',2,'.'],['המערכת מריצה בדיקות תקינות במשך 10 דקות.'],['אם בדיקה נכשלת, כל התעבורה מוחזרת לגרסה הקודמת תוך פחות מ־3 דקות',1,'.']),
+P('אפשר גם לבצע חזרה ידנית באמצעות הפקודה:'),
+CODE('kubectl rollout undo deployment/api-gateway -n production')]},
+api:{src:['s7','s2'],tok:2300,blocks:[
+P('כל נקודות הקצה ב־API עוקבות אחר מוסכמות REST ומחזירות JSON. האימות מתבצע באמצעות אסימון בכותרת Authorization',1,'.'),
+CODE('GET /v1/documents?status=ready\nAuthorization: Bearer <token>'),
+P('מגבלת הקצב היא 600 בקשות לדקה לכל מפתח',1,', והאסימון תקף ל־15 דקות',2,'.')]},
+road:{src:['s8','s11'],tok:2100,blocks:[
+P('לפי מפת הדרכים, ברבעון הראשון של 2027 מתוכננים שלושה דברים עיקריים:'),
+UL(['חיבור ל־Microsoft SharePoint כמקור נתונים נוסף',1,'.'],['תמיכה בשאלות על גיליונות Excel',1,'.'],['שיפור זמני התגובה של החיפוש לפחות משנייה',2,'.'])]},
+compare:{src:['s1','s10'],tok:3600,blocks:[
+P('שני המסמכים מתארים את אותה חלוקה לשלוש שכבות, אבל ברמת פירוט שונה.'),
+TB(['נושא','סקירת ארכיטקטורה','תכנון מערכת'],[['רמת פירוט','תרשימים ברמה גבוהה','מפרט טכני מלא'],['תקשורת','RabbitMQ','RabbitMQ עם ניסיונות חוזרים'],['עדכון אינדקס','לא מוזכר','אוטומטי בסיום עיבוד']]),
+P('ההבדל העיקרי: מסמך התכנון מוסיף מנגנון של עד שלושה ניסיונות חוזרים להודעות שנכשלו',2,', שלא מופיע במצגת',1,'.')]},
+follow:{src:['s9','s10'],tok:2200,blocks:[
+P('בהמשך לכך, המסמכים מציינים ששער ה־API בודק כל בקשה לפני שהיא מועברת לשירותים הפנימיים',1,', ושמאגר הווקטורים מתעדכן אוטומטית בכל פעם שמסמך מסיים עיבוד',2,'.'),
+P('אם תרצו, אוכל להשוות בין הגישה שבמצגת לזו שבמסמך תכנון המערכת.')]}};
+const CONVS=[
+{id:'c1',title:'ארכיטקטורת המערכת',msgs:[{role:'user',text:'מהי ארכיטקטורת המערכת בקווים כלליים?'},{role:'ai',key:'arch',done:true}]},
+{id:'c2',title:'דרישות אבטחה',msgs:[{role:'user',text:'מהן דרישות האבטחה העיקריות?'},{role:'ai',key:'sec',done:true}]},
+{id:'c3',title:'תהליך הפריסה',msgs:[{role:'user',text:'מה אומר מדריך הפריסה על חזרה לגרסה קודמת?'},{role:'ai',key:'deploy',done:true}]},
+{id:'c4',title:'עיצוב ה־API',msgs:[{role:'user',text:'איך מתבצע אימות מול ה־API?'},{role:'ai',key:'api',done:true}]},
+{id:'c5',title:'מפת דרכים למוצר',msgs:[{role:'user',text:'מה מתוכנן במפת הדרכים לרבעון הבא?'},{role:'ai',key:'road',done:true}]}];
+const EXAMPLES=[
+{t:'סיכום הארכיטקטורה',q:'מהי ארכיטקטורת המערכת בקווים כלליים?'},
+{t:'דרישות אבטחה',q:'מהן דרישות האבטחה העיקריות?'},
+{t:'השוואת מסמכים',q:'מה ההבדלים בין הארכיטקטורה במצגת לזו שבמסמך תכנון המערכת?'},
+{t:'מידע ספציפי',q:'מה אומר מדריך הפריסה על חזרה לגרסה קודמת?'}];
+const COLS=[{title:'פרויקטים',items:[{name:'פרויקט אלפא',updated:'היום'},{name:'פרויקט בטא',updated:'לפני יומיים'}]},{title:'מחלקות',items:[{name:'הנדסה',updated:'אתמול'},{name:'אבטחה',updated:'אתמול'},{name:'משאבי אנוש',updated:'היום'}]}];
+const SCOPES=['all','פרויקט אלפא','פרויקט בטא','הנדסה','אבטחה','משאבי אנוש','selected'];
+const MEMBERS=[{n:'דנה לוי',e:'dana@acme.co.il',r:'בעלים',a:'עכשיו'},{n:'יואב כהן',e:'yoav@acme.co.il',r:'מנהל',a:'לפני שעה'},{n:'מיכל אברהם',e:'michal@acme.co.il',r:'חבר צוות',a:'היום'},{n:'עומר פרץ',e:'omer@acme.co.il',r:'עורך',a:'אתמול'},{n:'נועה שמש',e:'noa@acme.co.il',r:'חבר צוות',a:'לפני 4 ימים'}];
+const MODELS=[{id:'balanced',name:'מאוזן',d:'איכות ומהירות טובות לרוב השאלות. מומלץ.'},{id:'fast',name:'מהיר',d:'תשובות קצרות ומהירות וצריכת טוקנים נמוכה.'},{id:'deep',name:'מעמיק',d:'ניתוח יסודי של מסמכים ארוכים. צורך יותר טוקנים.'}];
+const SOON=['Google Drive','Microsoft SharePoint','OneDrive','Notion','Confluence'];
+const fmtK=n=>n>=1e6?(+(n/1e6).toFixed(2))+'M':Math.round(n/1000)+'K';
+const fmtN=n=>Math.round(n).toLocaleString('en-US');
+function sliceBlocks(blocks,n){let left=n;const out=[];
+const sp=parts=>{const o=[];for(const x of parts){if(left<=0)break;if(typeof x==='number'){o.push(x);continue;}const s=typeof x==='string'?x:x.b;const w=s.split(' ');if(w.length<=left){o.push(x);left-=w.length;}else{const t=w.slice(0,left).join(' ');o.push(typeof x==='string'?t:{b:t});left=0;}}return o;};
+for(const b of blocks){if(left<=0)break;
+if(b.parts)out.push({...b,parts:sp(b.parts)});
+else if(b.items){const items=[];for(const it of b.items){if(left<=0)break;items.push(sp(it));}out.push({...b,items});}
+else if(b.rows){const rows=[];left-=2;for(const r of b.rows){if(left<=0)break;rows.push(r);left-=4;}out.push({...b,rows});}
+else{out.push(b);left-=10;}}
+return {blocks:out,used:n-left};}
+const TOTALS={};Object.keys(ANS).forEach(k=>TOTALS[k]=sliceBlocks(ANS[k].blocks,1e9).used);
+class Component extends DCLogic{
+state={loggedIn:false,page:'chat',theme:'light',w:window.innerWidth,sbOpen:window.innerWidth>=900,convs:CONVS,convId:null,input:'',phase:null,streamN:0,genConv:null,tokens:742000,limit:1000000,pop:null,menu:null,scope:'all',sel:[1,2],docs:DOCS,docId:null,colFilter:null,uploadOpen:false,uploadIds:[],drag:false,source:null,srcLoading:false,docsLoading:false,q:'',qLoading:false,stab:'general',toast:null,renaming:null,hoverConv:null,model:'balanced',temp:25,cite:true,sso:true,twofa:true,retention:'90 יום',members:MEMBERS,inviting:false,ws:'אקמה בע״מ',errDetails:false,docQ:'',fb:{}};
+chatRef=React.createRef();fileRef=React.createRef();stick=true;
+componentDidMount(){
+this.onResize=()=>{const w=window.innerWidth;this.setState(s=>({w,sbOpen:(w>=900)!==(s.w>=900)?w>=900:s.sbOpen}));};
+window.addEventListener('resize',this.onResize);
+this.onDown=e=>{if((this.state.pop||this.state.menu)&&!e.target.closest('[data-pop]'))this.setState({pop:null,menu:null});};
+document.addEventListener('mousedown',this.onDown);
+this.tick=setInterval(()=>this.progress(),250);
+if(this.props.emptyData)this.setState({docs:[],convs:[]});
+this.applyTheme();}
+componentWillUnmount(){window.removeEventListener('resize',this.onResize);document.removeEventListener('mousedown',this.onDown);clearInterval(this.tick);clearInterval(this.iv);clearTimeout(this.t1);clearTimeout(this.t2);}
+componentDidUpdate(pp,ps){
+if(ps.theme!==this.state.theme)this.applyTheme();
+if(pp.emptyData!==this.props.emptyData)this.setState(this.props.emptyData?{docs:[],convs:[],convId:null}:{docs:DOCS,convs:CONVS});
+const el=this.chatRef.current;if(this.stick&&el)el.scrollTop=el.scrollHeight;}
+applyTheme(){document.documentElement.setAttribute('data-theme',this.state.theme);}
+toast(text,action,ms){clearTimeout(this.tt);this.setState({toast:{text,action}});this.tt=setTimeout(()=>this.setState({toast:null}),ms||3200);}
+progress(){let ch=false;const ready=[];
+const docs=this.state.docs.map(d=>{
+if(d.status==='uploading'){ch=true;const p=Math.min(1,d.progress+0.07+Math.random()*0.08);return p>=1?{...d,status:'processing',progress:0}:{...d,progress:p};}
+if(d.status==='processing'){ch=true;const p=d.progress+(d.rate||0.045);if(p>=1){ready.push(d);return {...d,status:'ready',progress:1,updated:'עכשיו'};}return {...d,progress:p};}
+return d;});
+if(ch)this.setState({docs});
+ready.filter(d=>d.mine).forEach(d=>this.toast(`"${d.name}" מוכן לשאלות`,{label:'שאלו על המסמך',fn:()=>this.askDoc(d.id,d.name.endsWith('.pptx')?'מהי הארכיטקטורה המרכזית המתוארת במצגת?':'')},8000));}
+nav(page){const narrow=this.state.w<900;this.setState({page,pop:null,menu:null,docId:null,sbOpen:narrow?false:this.state.sbOpen});
+if(page==='docs'){this.setState({docsLoading:true});setTimeout(()=>this.setState({docsLoading:false}),550);}}
+openDoc(id){this.setState({page:'doc',docId:id,menu:null,errDetails:false});}
+askDoc(id,q){this.endGen();this.stick=true;this.setState({page:'chat',convId:null,scope:'selected',sel:[id],input:q||'',source:null,toast:null});}
+newChat(){this.endGen();this.setState({page:'chat',convId:null,input:'',source:null,sbOpen:this.state.w<900?false:this.state.sbOpen});}
+selectConv(id){if(this.state.renaming)return;this.endGen();this.stick=true;this.setState({page:'chat',convId:id,source:null,sbOpen:this.state.w<900?false:this.state.sbOpen});}
+updConv(id,fn){this.setState(s=>({convs:s.convs.map(c=>c.id===id?{...c,msgs:fn(c.msgs)}:c)}));}
+quota(){return !!this.props.quotaReached||this.state.tokens>=this.state.limit;}
+pick(t,prev){const x=t.toLowerCase();
+if(/הבדל|השוו|השווה/.test(x))return 'compare';
+if(/אבטח|הצפנ/.test(x))return 'sec';
+if(/פריס|חזרה לגרסה|rollback/.test(x))return 'deploy';
+if(/api/.test(x))return 'api';
+if(/מפת|רבעון|תוכנן/.test(x))return 'road';
+if(/ארכיטקט|מצגת|שכב/.test(x)){const nd=this.state.docs.find(d=>d.name===NEWDOC&&d.status==='ready');return nd&&/מצגת/.test(x)?'archNew':'arch';}
+return prev?'follow':'arch';}
+send(text){const t=(text!=null?text:this.state.input).trim();if(!t||this.state.phase||this.quota())return;
+let {convs,convId}=this.state;
+if(!convId){convId='c'+Date.now();convs=[{id:convId,title:t.length>34?t.slice(0,32)+'…':t,msgs:[]},...convs];}
+const conv=convs.find(c=>c.id===convId);const key=this.pick(t,conv.msgs.length>0);
+convs=convs.map(c=>c.id===convId?{...c,msgs:[...c.msgs,{role:'user',text:t},{role:'ai',key,done:false}]}:c);
+this.stick=true;this.setState({convs,convId,input:'',page:'chat'},()=>this.gen(convId));}
+gen(convId){this.setState({phase:'search',genConv:convId,streamN:0});
+this.t1=setTimeout(()=>this.setState({phase:'analyze'}),1100);
+this.t2=setTimeout(()=>{
+if(this.props.aiError&&!this.erred){this.erred=true;this.updConv(convId,m=>m.map((x,i)=>i===m.length-1?{...x,error:true,done:true}:x));this.setState({phase:null,genConv:null});return;}
+this.setState({phase:'stream',streamN:0});
+this.iv=setInterval(()=>{const c=this.state.convs.find(c=>c.id===convId);const last=c&&c.msgs[c.msgs.length-1];
+if(!last){this.endGen();return;}const n=this.state.streamN+2;if(n>=TOTALS[last.key])this.endGen();else this.setState({streamN:n});},42);},2300);}
+endGen(){if(!this.state.phase)return;clearTimeout(this.t1);clearTimeout(this.t2);clearInterval(this.iv);
+const id=this.state.genConv;const c=this.state.convs.find(c=>c.id===id);const last=c&&c.msgs[c.msgs.length-1];
+if(id)this.updConv(id,m=>m.map((x,i)=>i===m.length-1?{...x,done:true}:x));
+this.setState(s=>({phase:null,genConv:null,tokens:Math.min(s.limit,s.tokens+(last&&ANS[last.key]?ANS[last.key].tok:2000)+Math.round(Math.random()*600))}));}
+regen(){if(this.state.phase||this.quota())return;const id=this.state.convId;this.stick=true;this.updConv(id,m=>m.map((x,i)=>i===m.length-1?{...x,done:false,error:false}:x));this.gen(id);}
+srcInfo(id){const S=SRC[id];const d=this.state.docs.find(d=>d.name===S.doc);return {...S,id,name:S.doc,docId:d?d.id:null,...ti(S.doc)};}
+openSource(id,n,ctx){clearTimeout(this.st);this.setState({source:{id,n,ctx},srcLoading:true,menu:null});this.st=setTimeout(()=>this.setState({srcLoading:false}),380);}
+addFiles(files){const now=Date.now();const nd=files.map((f,i)=>({id:now+i,name:f.name,size:f.size,status:'uploading',progress:0,rate:0.06,updated:'עכשיו',uploaded:'6 באוק׳ 2026',pages:f.name.endsWith('.pptx')?38:24,cols:['פרויקט אלפא'],mine:true}));
+this.setState(s=>({docs:[...nd,...s.docs],uploadIds:[...nd.map(d=>d.id),...s.uploadIds]}));}
+openMenu(kind,id,e){e.stopPropagation();const r=e.currentTarget.getBoundingClientRect();const W=180;
+const x=Math.max(8,Math.min(r.right-W,window.innerWidth-W-8));const up=r.bottom+220>window.innerHeight;
+this.setState(s=>({menu:s.menu&&s.menu.kind===kind&&s.menu.id===id?null:{kind,id,x,y:up?null:r.bottom+4,yb:up?window.innerHeight-r.top+4:null},pop:null}));}
+delConv(id,msg){this.setState(s=>({convs:s.convs.filter(c=>c.id!==id),convId:s.convId===id?null:s.convId,menu:null}));this.toast(msg);}
+delDoc(id){const d=this.state.docs.find(d=>d.id===id);this.setState(s=>({docs:s.docs.filter(x=>x.id!==id),menu:null,page:s.page==='doc'?'docs':s.page,sel:s.sel.filter(x=>x!==id)}));this.toast(`"${d.name}" נמחק`);}
+reprocess(id){this.setState(s=>({docs:s.docs.map(d=>d.id===id?{...d,status:'processing',progress:0,rate:0.04}:d),menu:null}));}
+commitRename(id,v){const t=(v||'').trim();this.setState(s=>({renaming:null,convs:t?s.convs.map(c=>c.id===id?{...c,title:t}:c):s.convs}));}
+partV(x,ctx,activeN){if(typeof x==='number'){const on=activeN===x;return {isCite:true,isText:false,n:x,cb:on?'var(--accent)':'var(--accent-soft)',cc:on?'var(--on-accent)':'var(--accent-fg)',onClick:e=>{e.stopPropagation();this.openSource(ctx[x-1],x,ctx);}};}
+const b=typeof x!=='string';return {isText:true,isCite:false,t:b?x.b:x,w:b?600:400};}
+blockV(b,ctx,an){const pv=ps=>ps.map(x=>this.partV(x,ctx,an));const t=b.type;
+return {isP:t==='p',isH:t==='h',isOl:t==='ol',isUl:t==='ul',isTable:t==='table',isCode:t==='code',parts:b.parts?pv(b.parts):[],
+items:(b.items||[]).map((it,i)=>({num:(i+1)+'.',parts:pv(it)})),cols:b.head?`repeat(${b.head.length},minmax(0,1fr))`:'',
+head:(b.head||[]).map(t=>({t})),rows:(b.rows||[]).map((r,ri)=>({cells:r.map((t,ci)=>({t,w:ci===0?500:400})),bg:ri%2?'var(--subtle)':'transparent'})),code:b.code||''};}
+renderVals(){const s=this.state,Pp=this.props,w=s.w,narrow=w<900,compact=w<760;
+const quota=this.quota();
+const conv=s.convs.find(c=>c.id===s.convId);const msgs=conv?conv.msgs:[];
+const docsAll=s.docs;const readyDocs=docsAll.filter(d=>d.status==='ready');const procCount=docsAll.filter(d=>d.status==='processing'||d.status==='uploading').length;
+const inScope=d=>s.scope==='all'?true:s.scope==='selected'?s.sel.includes(d.id):d.cols.includes(s.scope);
+const scopeCount=readyDocs.filter(inScope).length;
+const scopeName=s.scope==='all'?'כל המסמכים':s.scope==='selected'?'מסמכים נבחרים':s.scope;
+const docV=d=>{const t=ti(d.name);const pct=Math.round(d.progress*100);
+const st={ready:['מוכן','var(--ok)'],processing:[`בעיבוד · ${pct}%`,'var(--warn)'],failed:['נכשל','var(--err)'],uploading:[`בהעלאה · ${pct}%`,'var(--accent-fg)']}[d.status];
+return {id:d.id,name:d.name,tl:t.l,tc:t.tc,tb:t.tb,kind:t.k,size:d.size.toFixed(1)+' MB',updated:d.updated,status:st[0],sc:st[1],isDot:d.status==='ready'||d.status==='failed',isSpin:d.status==='processing',isUp:d.status==='uploading',isFailed:d.status==='failed',
+cols:d.cols.join(' · '),barW:(d.status==='ready'?100:pct)+'%',
+sub:{uploading:'מעלה את הקובץ…',processing:'מעבד ומאנדקס את התוכן…',ready:'מוכן לשאלות',failed:'העיבוד נכשל'}[d.status],
+onClick:()=>this.openDoc(d.id),onDots:e=>this.openMenu('doc',d.id,e),onRetry:e=>{e.stopPropagation();this.reprocess(d.id);}};};
+const dq=s.docQ.trim();
+let docList=docsAll.filter(d=>(!s.colFilter||d.cols.includes(s.colFilter))&&(!dq||d.name.includes(dq)));
+const tp=Math.min(1,s.tokens/s.limit);
+const cost=s.tokens*3.42/742000;
+const u={used:fmtK(s.tokens),limit:fmtK(s.limit),usedFull:fmtN(s.tokens),limitFull:fmtN(s.limit),remaining:fmtN(s.limit-s.tokens),pct:(tp*100).toFixed(1)+'%',pctLabel:Math.round(tp*100)+'%',
+chat:fmtK(620000+(s.tokens-742000)),proc:'82K',emb:'40K',cost:'$'+cost.toFixed(2),barColor:tp>=0.9?'var(--warn)':'var(--accent)'};
+const navBg=k=>(k===s.page||(k==='docs'&&s.page==='doc'))?'var(--active)':'transparent';
+const navC=k=>(k===s.page||(k==='docs'&&s.page==='doc'))?'var(--fg)':'var(--fg2)';
+const titles={chat:'עוזר AI',docs:'מסמכים',doc:'מסמכים',collections:'אוספים',search:'חיפוש',settings:'הגדרות'};
+const curDoc=docsAll.find(d=>d.id===s.docId);
+const crumb=s.page==='chat'&&conv?conv.title:s.page==='doc'&&curDoc?curDoc.name:'';
+// messages
+const activeSrc=s.source;
+const mv=msgs.map((m,i)=>{if(m.role==='user')return {isUser:true,isAi:false,text:m.text};
+const A=ANS[m.key];const isLast=i===msgs.length-1;const generating=isLast&&s.genConv===s.convId&&!!s.phase&&!m.done;
+const streaming=generating&&s.phase==='stream';const waiting=generating&&s.phase!=='stream';
+const an=activeSrc&&activeSrc.ctx===A.src?activeSrc.n:null;
+const blocks=m.error||waiting?[]:(streaming?sliceBlocks(A.blocks,s.streamN).blocks:A.blocks);
+const done=m.done&&!m.error;
+return {isUser:false,isAi:true,isError:!!m.error,waiting,streaming,showBody:!m.error&&!waiting,
+phaseSearch:waiting&&s.phase==='search',phaseAnalyze:waiting&&s.phase==='analyze',
+searchText:`מחפש ב־${scopeCount} מסמכים…`,analyzeText:`מנתח ${A.src.length} מקורות רלוונטיים…`,
+phaseSrc:A.src.map(id=>({name:SRC[id].doc})),
+blocks:blocks.map(b=>this.blockV(b,A.src,an)),showFoot:done,isLast,
+sources:A.src.map((id,k)=>{const x=this.srcInfo(id);const on=an===k+1;return {n:k+1,name:x.name,loc:x.loc,tl:x.l,tc:x.tc,tb:x.tb,bd:on?'var(--accent)':'var(--line)',bg:on?'var(--accent-soft)':'var(--surface)',onClick:()=>this.openSource(id,k+1,A.src)};}),
+onCopy:()=>{try{navigator.clipboard.writeText(A.blocks.map(b=>(b.parts||[]).concat(...(b.items||[])).filter(x=>typeof x!=='number').map(x=>typeof x==='string'?x:x.b).join('')).join('\n'));}catch(e){}this.toast('התשובה הועתקה');},
+onRegen:()=>this.regen(),onRetry:()=>this.regen(),
+...(()=>{const fk=s.convId+':'+i;const fv=(s.fb||{})[fk]||{};const setFb=v=>this.setState(st=>({fb:{...(st.fb||{}),[fk]:v}}));return {upOn:fv.v==='up',downOn:fv.v==='down',upColor:fv.v==='up'?'var(--accent-fg)':'var(--fg3)',downColor:fv.v==='down'?'var(--accent-fg)':'var(--fg3)',upBg:fv.v==='up'?'var(--accent-soft)':'transparent',downBg:fv.v==='down'?'var(--accent-soft)':'transparent',askReason:fv.v==='down'&&!fv.r,onThumbUp:()=>{if(fv.v==='up'){setFb({});return;}setFb({v:'up'});this.toast('תודה על המשוב');},onThumbDown:()=>{if(fv.v==='down'){setFb({});return;}setFb({v:'down'});},reasons:['לא מדויק','חסר מקור','לא ענה על השאלה','אחר'].map(r=>({label:r,onPick:()=>{setFb({v:'down',r});this.toast('תודה, המשוב יעזור לשפר את התשובות');}}))};})()};});
+// source panel
+let sp=null;if(s.source){const x=this.srcInfo(s.source.id);sp={name:x.name,loc:x.loc,ex:x.ex,tl:x.l,tc:x.tc,tb:x.tb,n:s.source.n,kind:x.k,hasDoc:!!x.docId,
+onOpen:()=>{if(x.docId){this.openDoc(x.docId);if(narrow)this.setState({source:null});}},
+others:s.source.ctx.map((id,k)=>{const o=this.srcInfo(id);const on=id===s.source.id;return {n:k+1,name:o.name,loc:o.loc,bg:on?'var(--active)':'transparent',onClick:()=>this.openSource(id,k+1,s.source.ctx)};}),showOthers:s.source.ctx.length>1};}
+// search
+const q=s.q.trim();const words=q.split(/\s+/).filter(x=>x.length>1);
+let results=[];if(words.length){const re=new RegExp('('+words.map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')','gi');
+results=Object.keys(SRC).filter(id=>docsAll.some(d=>d.name===SRC[id].doc&&d.status==='ready')).map(id=>{const S=SRC[id];const hay=(S.ex+' '+S.doc).toLowerCase();const sc=words.filter(x=>hay.includes(x.toLowerCase())).length;return {id,S,sc};}).filter(r=>r.sc>0).sort((a,b)=>b.sc-a.sc)
+.map((r,i)=>{const x=this.srcInfo(r.id);const rel=Math.max(48,Math.round(97-i*7-(words.length-r.sc)*10));
+return {name:x.name,loc:x.loc,tl:x.l,tc:x.tc,tb:x.tb,rel:rel+'%',relW:rel+'%',parts:x.ex.split(re).filter(Boolean).map(t=>{const hl=words.some(w=>w.toLowerCase()===t.toLowerCase());return {t,bg:hl?'var(--hl)':'transparent',w:hl?600:400};}),onClick:()=>this.openSource(r.id,1,[r.id])};});}
+// collections
+const colGroups=COLS.map(g=>({title:g.title,items:g.items.map(c=>{const n=docsAll.filter(d=>d.cols.includes(c.name)).length;return {name:c.name,count:n===1?'מסמך אחד':`${n} מסמכים`,updated:'עודכן '+c.updated,n,onOpen:()=>{this.nav('docs');this.setState({colFilter:c.name});},onAsk:()=>{this.newChat();this.setState({scope:c.name});}};}).filter(c=>c.n>0)})).filter(g=>g.items.length);
+// menu
+let menuItems=[];const M=s.menu;
+if(M){if(M.kind==='conv')menuItems=[{label:'שינוי שם',c:'var(--fg)',onClick:()=>this.setState({renaming:M.id,menu:null})},{label:'העברה לארכיון',c:'var(--fg)',onClick:()=>this.delConv(M.id,'השיחה הועברה לארכיון')},{label:'מחיקה',c:'var(--err)',onClick:()=>this.delConv(M.id,'השיחה נמחקה')}];
+if(M.kind==='doc')menuItems=[{label:'פתיחה',c:'var(--fg)',onClick:()=>this.openDoc(M.id)},{label:'שאלו על המסמך',c:'var(--fg)',onClick:()=>this.askDoc(M.id,'')},{label:'עיבוד מחדש',c:'var(--fg)',onClick:()=>this.reprocess(M.id)},{label:'מחיקה',c:'var(--err)',onClick:()=>this.delDoc(M.id)}];
+if(M.kind==='ws')menuItems=['אקמה בע״מ','מעבדות נובה'].map(n=>({label:(n===s.ws?'✓  ':'     ')+n,c:'var(--fg)',onClick:()=>this.setState({ws:n,menu:null})})).concat([{label:'יצירת סביבת עבודה',c:'var(--fg2)',onClick:()=>this.setState({menu:null})}]);
+if(M.kind==='account')menuItems=[{label:'הגדרות חשבון',c:'var(--fg)',onClick:()=>{this.nav('settings');this.setState({stab:'general'});}},{label:s.theme==='dark'?'מעבר למצב בהיר':'מעבר למצב כהה',c:'var(--fg)',onClick:()=>this.setState({theme:s.theme==='dark'?'light':'dark',menu:null})},{label:'התנתקות',c:'var(--err)',onClick:()=>this.setState({loggedIn:false,menu:null})}];}
+const tg=(k)=>({on:()=>this.setState({[k]:!s[k]}),j:s[k]?'flex-end':'flex-start',bg:s[k]?'var(--accent)':'var(--line2)'});
+const stabs=[['general','כללי'],['workspace','סביבת עבודה'],['usage','שימוש'],['models','מודלי AI'],['sources','מקורות נתונים'],['security','אבטחה'],['members','חברי צוות']];
+const st={};stabs.forEach(([k])=>st[k]=s.stab===k);
+const uploads=s.uploadIds.map(id=>docsAll.find(d=>d.id===id)).filter(Boolean).map(docV);
+const cd=curDoc?docV(curDoc):null;const cdt=curDoc?ti(curDoc.name):null;
+return {
+showLogin:!s.loggedIn&&!Pp.skipLogin,showApp:s.loggedIn||!!Pp.skipLogin,
+login:()=>this.setState({loggedIn:true,page:'chat',convId:null}),
+narrow,compact,wide:!narrow,showSbBtn:!narrow&&!s.sbOpen,showSb:s.sbOpen,sbPos:narrow?'fixed':'relative',sbShadow:narrow?'var(--shadow-lg)':'none',showBackdrop:narrow&&s.sbOpen,
+toggleSb:()=>this.setState({sbOpen:!s.sbOpen}),closeSb:()=>this.setState({sbOpen:false}),
+ws:s.ws,openWs:e=>this.openMenu('ws','ws',e),openAccount:e=>this.openMenu('account','acc',e),
+newChat:()=>this.newChat(),
+navChat:()=>{this.nav('chat');},navDocs:()=>{this.nav('docs');this.setState({colFilter:null});},navCols:()=>this.nav('collections'),navSearch:()=>this.nav('search'),navSettings:()=>this.nav('settings'),
+nb:{chat:navBg('chat'),docs:navBg('docs'),collections:navBg('collections'),search:navBg('search'),settings:navBg('settings')},
+nc:{chat:navC('chat'),docs:navC('docs'),collections:navC('collections'),search:navC('search'),settings:navC('settings')},
+docCount:docsAll.length,
+convs:s.convs.map(c=>({id:c.id,title:c.title,bg:c.id===s.convId&&s.page==='chat'?'var(--active)':'transparent',fw:c.id===s.convId&&s.page==='chat'?500:400,
+dotsOp:(s.hoverConv===c.id||(s.menu&&s.menu.id===c.id))?1:0,isRen:s.renaming===c.id,notRen:s.renaming!==c.id,
+onClick:()=>this.selectConv(c.id),onEnter:()=>this.setState({hoverConv:c.id}),onLeave:()=>this.setState({hoverConv:null}),onDots:e=>this.openMenu('conv',c.id,e),
+onRenKey:e=>{if(e.key==='Enter')this.commitRename(c.id,e.target.value);if(e.key==='Escape')this.setState({renaming:null});},onRenBlur:e=>this.commitRename(c.id,e.target.value)})),
+noConvs:s.convs.length===0,
+title:titles[s.page],crumb,hasCrumb:!!crumb,
+theme:s.theme,isDark:s.theme==='dark',isLight:s.theme!=='dark',toggleTheme:()=>this.setState({theme:s.theme==='dark'?'light':'dark'}),
+u,usagePop:s.pop==='usage',toggleUsage:()=>this.setState({pop:s.pop==='usage'?null:'usage'}),goUsage:()=>{this.nav('settings');this.setState({stab:'usage'});},
+isChat:s.page==='chat',isDocs:s.page==='docs',isDoc:s.page==='doc'&&!!curDoc,isCols:s.page==='collections',isSearch:s.page==='search',isSettings:s.page==='settings',
+chatEmpty:msgs.length===0,chatHas:msgs.length>0,chatRef:this.chatRef,onChatScroll:e=>{const el=e.currentTarget;this.stick=el.scrollHeight-el.scrollTop-el.clientHeight<60;},
+examples:EXAMPLES.map(x=>({t:x.t,q:x.q,onClick:()=>this.send(x.q)})),
+msgs:mv,
+input:s.input,onInput:e=>{this.setState({input:e.target.value});const t=e.target;t.style.height='auto';t.style.height=Math.min(t.scrollHeight,180)+'px';},
+onKey:e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();this.send();}},onSend:()=>this.send(),
+sendBg:s.input.trim()&&!s.phase?'var(--accent)':'var(--line2)',sendC:s.input.trim()&&!s.phase?'var(--on-accent)':'var(--fg3)',
+quota,notQuota:!quota,openUpload:()=>this.setState({uploadOpen:true,uploadIds:[],pop:null}),
+scopeName,scopeCount,hasProc:procCount>0,procText:procCount===1?'מסמך אחד עדיין בעיבוד':`${procCount} מסמכים עדיין בעיבוד`,
+scopePop:s.pop==='scope',toggleScope:()=>this.setState({pop:s.pop==='scope'?null:'scope'}),
+scopes:SCOPES.map(k=>{const on=s.scope===k;const n=k==='all'?readyDocs.length:k==='selected'?readyDocs.filter(d=>s.sel.includes(d.id)).length:readyDocs.filter(d=>d.cols.includes(k)).length;
+return {label:k==='all'?'כל המסמכים':k==='selected'?'מסמכים נבחרים':k,n,ring:on?'var(--accent)':'var(--line2)',dot:on?'var(--accent)':'transparent',bg:on?'var(--subtle)':'transparent',onClick:()=>this.setState({scope:k}),sep:k==='selected'};}),
+showSel:s.scope==='selected',
+selDocs:readyDocs.map(d=>{const on=s.sel.includes(d.id);const t=ti(d.name);return {name:d.name,tl:t.l,tc:t.tc,tb:t.tb,bx:on?'var(--accent)':'transparent',bd:on?'var(--accent)':'var(--line2)',ck:on?'✓':'',onClick:()=>this.setState({sel:on?s.sel.filter(x=>x!==d.id):[...s.sel,d.id]})};}),
+// source panel
+showSp:!!sp,sp:sp||{others:[]},spLoading:s.srcLoading,spReady:!s.srcLoading,closeSp:()=>this.setState({source:null}),
+spPos:w<760?'fixed':w<1200?'absolute':'relative',spW:w<760?'100%':'400px',spShadow:w<1200&&w>=760?'var(--shadow-lg)':'none',
+// docs
+docsLoading:s.docsLoading,docsReady:!s.docsLoading&&docsAll.length>0,docsEmpty:!s.docsLoading&&docsAll.length===0,
+docList:docList.map(docV),docListEmpty:docList.length===0&&docsAll.length>0,docQ:s.docQ,onDocQ:e=>this.setState({docQ:e.target.value}),
+colFilter:s.colFilter,hasColFilter:!!s.colFilter,clearCol:()=>this.setState({colFilter:null}),askCol:()=>{const c=s.colFilter;this.newChat();this.setState({scope:c});},
+docsSummary:`${readyDocs.length} מוכנים · ${procCount} בעיבוד · ${docsAll.filter(d=>d.status==='failed').length} נכשלו`,
+skel:[1,2,3,4,5,6],
+// doc detail
+cd:cd||{},cdKind:cdt?cdt.k:'',cdPages:curDoc?`${curDoc.pages} ${cdt.u}`:'',cdIndexed:curDoc?(curDoc.status==='ready'?`${curDoc.pages} ${cdt.u}`:curDoc.status==='failed'?'—':`${Math.round(curDoc.progress*curDoc.pages)} מתוך ${curDoc.pages} ${cdt.u}`):'',
+cdUploaded:curDoc?curDoc.uploaded:'',cdCols:curDoc?curDoc.cols.join(', '):'',cdFailed:curDoc&&curDoc.status==='failed',cdBusy:curDoc&&(curDoc.status==='processing'||curDoc.status==='uploading'),cdReady:curDoc&&curDoc.status==='ready',
+backDocs:()=>this.nav('docs'),cdAsk:()=>curDoc&&this.askDoc(curDoc.id,''),cdReprocess:()=>curDoc&&this.reprocess(curDoc.id),cdDelete:()=>curDoc&&this.delDoc(curDoc.id),cdOpen:()=>this.toast('המסמך נפתח בלשונית חדשה'),
+errDetails:s.errDetails,toggleErr:()=>this.setState({errDetails:!s.errDetails}),
+// upload
+uploadOpen:s.uploadOpen,closeUpload:()=>this.setState({uploadOpen:false}),fileRef:this.fileRef,browse:()=>this.fileRef.current&&this.fileRef.current.click(),
+onFiles:e=>{this.addFiles(Array.from(e.target.files||[]).map(f=>({name:f.name,size:f.size/1e6})));e.target.value='';},
+onDragOver:e=>{e.preventDefault();if(!s.drag)this.setState({drag:true});},onDragLeave:()=>this.setState({drag:false}),
+onDrop:e=>{e.preventDefault();this.setState({drag:false});this.addFiles(Array.from(e.dataTransfer.files||[]).map(f=>({name:f.name,size:f.size/1e6})));},
+dzBg:s.drag?'var(--accent-soft)':'var(--subtle)',dzBd:s.drag?'var(--accent)':'var(--line2)',
+addSample:e=>{e.stopPropagation();if(!s.docs.some(d=>d.name===NEWDOC))this.addFiles([{name:NEWDOC,size:5.3}]);},
+uploads,hasUploads:uploads.length>0,stop:e=>e.stopPropagation(),
+// collections
+colGroups,colsEmpty:colGroups.length===0,colsHas:colGroups.length>0,
+// search
+q:s.q,onQ:e=>{const v=e.target.value;clearTimeout(this.qt);this.setState({q:v,qLoading:true});this.qt=setTimeout(()=>this.setState({qLoading:false}),450);},
+searchIdle:!q,searchLoading:!!q&&s.qLoading,results,showResults:!!q&&!s.qLoading&&results.length>0,noResults:!!q&&!s.qLoading&&results.length===0,
+resultsCount:`${results.length} תוצאות`,
+suggest:['אימות','Rollback','הצפנה','Kubernetes'].map(t=>({t,onClick:()=>{this.setState({q:t,qLoading:true});clearTimeout(this.qt);this.qt=setTimeout(()=>this.setState({qLoading:false}),450);}})),
+// settings
+stabs:stabs.map(([k,l])=>({label:l,bg:s.stab===k?'var(--active)':'transparent',c:s.stab===k?'var(--fg)':'var(--fg2)',fw:s.stab===k?500:400,onClick:()=>this.setState({stab:k})})),st,
+setLight:()=>this.setState({theme:'light'}),setDark:()=>this.setState({theme:'dark'}),
+thL:s.theme==='light'?'var(--surface)':'transparent',thD:s.theme==='dark'?'var(--surface)':'transparent',
+thLs:s.theme==='light'?'var(--shadow-sm)':'none',thDs:s.theme==='dark'?'var(--shadow-sm)':'none',
+models:MODELS.map(m=>{const on=s.model===m.id;return {...m,bd:on?'var(--accent)':'var(--line)',bg:on?'var(--accent-soft)':'var(--surface)',ring:on?'var(--accent)':'var(--line2)',dot:on?'var(--accent)':'transparent',onClick:()=>this.setState({model:m.id})};}),
+temp:s.temp,onTemp:e=>this.setState({temp:+e.target.value}),tempLabel:s.temp<34?'צמוד למקורות':s.temp<67?'מאוזן':'יצירתי',
+t:{cite:tg('cite'),sso:tg('sso'),twofa:tg('twofa')},
+retention:s.retention,onRetention:e=>this.setState({retention:e.target.value}),
+soon:SOON.map(n=>({n,ini:n.split(' ').pop()[0]})),
+s3Disconnect:()=>this.toast('לניתוק מקור הנתונים נדרש אישור של בעל סביבת העבודה'),s3Configure:()=>this.toast('הגדרות החיבור נשמרו'),
+members:s.members.map((m,i)=>({...m,ini:m.n.split(' ').map(x=>x[0]).join('').slice(0,2),isOwner:m.r==='בעלים',notOwner:m.r!=='בעלים',onRole:e=>this.setState({members:s.members.map((x,j)=>j===i?{...x,r:e.target.value}:x)})})),
+membersCount:`${s.members.length} חברים`,
+inviting:s.inviting,startInvite:()=>this.setState({inviting:true}),cancelInvite:()=>this.setState({inviting:false}),
+onInviteKey:e=>{if(e.key==='Enter')this.invite(e.target.value);},inviteRef:this.inviteRef||(this.inviteRef=React.createRef()),
+sendInvite:()=>this.invite(this.inviteRef.current&&this.inviteRef.current.value),
+// menu & toast
+showMenu:!!M,menuItems,menuX:M?M.x+'px':'0',menuY:M&&M.y!=null?M.y+'px':'auto',menuYB:M&&M.yb!=null?M.yb+'px':'auto',
+showToast:!!s.toast,toast:s.toast||{},toastHasAction:!!(s.toast&&s.toast.action),toastAction:()=>{const a=s.toast&&s.toast.action;if(a)a.fn();},toastLabel:s.toast&&s.toast.action?s.toast.action.label:'',
+};}
+invite(v){const e=(v||'').trim();if(!/@/.test(e))return;this.setState(s=>({members:[...s.members,{n:e.split('@')[0],e,r:'חבר צוות',a:'ממתין להצטרפות'}],inviting:false}));this.toast(`נשלחה הזמנה ל־${e}`);}
+}
+
+</script>
+</body>
+</html>

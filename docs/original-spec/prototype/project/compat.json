@@ -1,0 +1,35 @@
+{
+  "v": 1,
+  "mode": "omelette",
+  "root": "project/",
+  "title": "Knowledge AI Hebrew prototype",
+  "entry": "Knowledge AI.dc.html",
+  "pages": [
+    {
+      "path": "Knowledge AI.dc.html",
+      "title": "Knowledge AI",
+      "kind": "page"
+    }
+  ],
+  "migratorVersion": "artifact-migrator (claude-design-backend 94cc2fcf769c)",
+  "createdAt": "2026-12-22T13:10:46.909Z",
+  "source": {
+    "v": 1,
+    "app": "claude-design",
+    "url": "https://claude.ai/design/p/5b7ed089-e3a0-4ab3-a48c-7fce9a438b13",
+    "projectId": "5b7ed089-e3a0-4ab3-a48c-7fce9a438b13",
+    "exportedAt": "2026-12-22T13:10:46.909Z"
+  },
+  "report": {
+    "itemsVersion": 2,
+    "pages": {
+      "total": 1,
+      "ok": 1,
+      "partial": 0,
+      "notMigrated": 0
+    },
+    "items": [],
+    "truncated": 0,
+    "truncatedLeftOut": 0
+  }
+}

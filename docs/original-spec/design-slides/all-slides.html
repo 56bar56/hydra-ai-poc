@@ -1,0 +1,1428 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Knowledge AI — UI/UX Design Specification</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+@font-face{font-family:'Inter';src:local('Inter'),local('Inter Regular');}
+*{box-sizing:border-box;margin:0;padding:0}
+@page{size:1920px 1080px;margin:0}
+html,body{background:#2a2c33}
+.deck section{width:1920px;height:1080px;overflow:hidden;position:relative;page-break-after:always;break-after:page}
+.deck section p,.deck section h1,.deck section h2,.deck section h3,.deck section li{line-height:1.25}
+.deck table{border-collapse:collapse}
+ul,ol{padding-left:1.2em}
+
+body{padding:24px 0}
+.wrap{width:100%;display:flex;flex-direction:column;align-items:center;gap:24px}
+.frame{position:relative;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.35);border-radius:6px}
+.frame section{transform-origin:0 0;position:absolute;top:0;left:0}
+@media print{body{padding:0;background:none}.wrap{gap:0;display:block}.frame{width:1920px!important;height:1080px!important;box-shadow:none;border-radius:0}.frame section{transform:none!important}}
+</style></head><body><div class="wrap deck"><div class="frame"><section id="cover" data-transition="fade" style="background:#0D0F14;color:#E6E7EC;font-family:'Inter', Arial, sans-serif;padding:128px;display:flex;flex-direction:row;align-items:center;gap:96px">
+<div style="flex:1;display:flex;flex-direction:column;gap:36px">
+<div style="display:flex;flex-direction:row;align-items:center;gap:20px">
+<svg aria-label="Knowledge AI logo" width="56" height="56" viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="#6D6BF0"/><rect x="10" y="11" width="20" height="3.5" rx="1.75" fill="#F4F4F8"/><rect x="10" y="18.25" width="14" height="3.5" rx="1.75" fill="#F4F4F8"/><rect x="10" y="25.5" width="9" height="3.5" rx="1.75" fill="#F4F4F8"/><circle cx="27.5" cy="27.25" r="3.25" fill="#F4F4F8"/></svg>
+<p style="font-size:32px;font-weight:600;color:#E6E7EC">Knowledge AI</p>
+</div>
+<h1 style="font-size:96px;font-weight:600;line-height:1.05;letter-spacing:-3px;color:#F2F2F6">Chat with your organization's knowledge.</h1>
+<p style="font-size:32px;line-height:1.4;color:#9096A6">UI/UX design specification for an AI document-intelligence platform: every screen, state and interaction.</p>
+<p style="font-size:24px;font-weight:500;letter-spacing:2px;color:#8E8CF8">DESKTOP-FIRST · LIGHT &amp; DARK · OCTOBER 2026</p>
+</div>
+<div style="width:640px;display:flex;flex-direction:column;gap:24px;background:#14171F;border:1px solid #272B37;border-radius:16px;padding:40px;box-shadow:0 40px 120px rgba(0,0,0,0.5)">
+<div style="display:flex;flex-direction:row;justify-content:end">
+<p style="font-size:24px;background:#1B1F29;padding:14px 20px;border-radius:12px;color:#E6E7EC">How do we roll back a failed deploy?</p>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px">
+<svg aria-label="" width="32" height="32" viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="#6D6BF0"/><rect x="10" y="11" width="20" height="3.5" rx="1.75" fill="#F4F4F8"/><rect x="10" y="18.25" width="14" height="3.5" rx="1.75" fill="#F4F4F8"/><rect x="10" y="25.5" width="9" height="3.5" rx="1.75" fill="#F4F4F8"/><circle cx="27.5" cy="27.25" r="3.25" fill="#F4F4F8"/></svg>
+<p style="font-size:24px;color:#9096A6">Answer from 2 sources</p>
+</div>
+<p style="font-size:26px;line-height:1.5;color:#E6E7EC">Use the blue-green switch: traffic returns to the previous environment in under two minutes <span style="color:#8E8CF8">[1]</span>. Migrations must stay backward-compatible <span style="color:#8E8CF8">[2]</span>.</p>
+<div style="display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px;border:1px solid #272B37;background:#1B1F29;border-radius:8px;padding:10px 14px">
+<p style="font-size:24px;font-weight:600;color:#8E8CF8">1</p>
+<p style="font-size:24px;color:#E6E7EC">Deployment Guide.docx</p>
+<p style="font-size:24px;color:#9096A6">Page 7</p>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px;border:1px solid #272B37;background:#1B1F29;border-radius:8px;padding:10px 14px">
+<p style="font-size:24px;font-weight:600;color:#8E8CF8">2</p>
+<p style="font-size:24px;color:#E6E7EC">System Design.docx</p>
+<p style="font-size:24px;color:#9096A6">Page 18</p>
+</div>
+</div>
+</div>
+<aside>Knowledge AI: a premium, enterprise-ready product for chatting with an organization's documents. This deck is the full UI/UX specification: shell, chat, knowledge, settings, design system, states, responsive behaviour and the end-to-end flow.</aside>
+</section>
+</div><div class="frame"><section id="concept" data-transition="fade" style="background:#F4F4F1;color:#12141C;font-family:'Inter', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:40px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<p style="font-size:24px;font-weight:600;letter-spacing:2px;color:#4B4AD6">01 · PRODUCT CONCEPT</p>
+<h2 style="font-size:56px;font-weight:600;line-height:1.1;letter-spacing:-1px;color:#12141C">Trust is the product: the user always knows five things</h2>
+</div>
+<div style="flex:1;display:flex;flex-direction:row;gap:48px">
+<div style="width:600px;display:flex;flex-direction:column;gap:22px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:40px">
+<h3 style="font-size:32px;font-weight:600;color:#12141C">Hierarchy of attention</h3>
+<p style="font-size:24px;color:#4A4F5E">Visual weight follows this order on every screen.</p>
+<div style="display:flex;flex-direction:column;gap:8px">
+<p style="font-size:26px;font-weight:600;color:#12141C">1  AI Chat</p>
+<div style="width:520px;height:8px;border-radius:4px;background:#4B4AD6"></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px">
+<p style="font-size:26px;font-weight:600;color:#12141C">2  Knowledge / Documents</p>
+<div style="width:410px;height:8px;border-radius:4px;background:#6E6DE0"></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px">
+<p style="font-size:26px;font-weight:600;color:#12141C">3  Sources / Trust</p>
+<div style="width:310px;height:8px;border-radius:4px;background:#9796EA"></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px">
+<p style="font-size:26px;font-weight:600;color:#12141C">4  Usage</p>
+<div style="width:220px;height:8px;border-radius:4px;background:#BDBCF2"></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px">
+<p style="font-size:26px;font-weight:600;color:#12141C">5  Workspace management</p>
+<div style="width:150px;height:8px;border-radius:4px;background:#D9D9F7"></div>
+</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:16px;justify-content:space-between">
+<div style="display:flex;flex-direction:row;gap:24px;align-items:center;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:12px;padding:20px 24px">
+<div style="width:52px;height:52px;border-radius:10px;background:#ECECFB;display:flex;align-items:center;justify-content:center"><svg aria-label="Search" viewBox="0 0 24 24" width="28" height="28" style="flex:none;width:28px;height:28px" fill="none" stroke="#4B4AD6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>
+<div style="flex:1;display:flex;flex-direction:column;gap:4px"><h3 style="font-size:28px;font-weight:600;color:#12141C">What the AI is searching</h3><p style="font-size:24px;color:#4A4F5E">Scope chip on the composer: “Searching 24 documents”</p></div>
+</div>
+<div style="display:flex;flex-direction:row;gap:24px;align-items:center;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:12px;padding:20px 24px">
+<div style="width:52px;height:52px;border-radius:10px;background:#ECECFB;display:flex;align-items:center;justify-content:center"><svg aria-label="Link" viewBox="0 0 24 24" width="28" height="28" style="flex:none;width:28px;height:28px" fill="none" stroke="#4B4AD6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></div>
+<div style="flex:1;display:flex;flex-direction:column;gap:4px"><h3 style="font-size:28px;font-weight:600;color:#12141C">Where every answer came from</h3><p style="font-size:24px;color:#4A4F5E">Inline [1] citations, source chips and a source panel</p></div>
+</div>
+<div style="display:flex;flex-direction:row;gap:24px;align-items:center;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:12px;padding:20px 24px">
+<div style="width:52px;height:52px;border-radius:10px;background:#ECECFB;display:flex;align-items:center;justify-content:center"><svg aria-label="Chart" viewBox="0 0 24 24" width="28" height="28" style="flex:none;width:28px;height:28px" fill="none" stroke="#4B4AD6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></div>
+<div style="flex:1;display:flex;flex-direction:column;gap:4px"><h3 style="font-size:28px;font-weight:600;color:#12141C">How much usage remains</h3><p style="font-size:24px;color:#4A4F5E">Token meter in the header, updated live as answers stream</p></div>
+</div>
+<div style="display:flex;flex-direction:row;gap:24px;align-items:center;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:12px;padding:20px 24px">
+<div style="width:52px;height:52px;border-radius:10px;background:#ECECFB;display:flex;align-items:center;justify-content:center"><svg aria-label="Book" viewBox="0 0 24 24" width="28" height="28" style="flex:none;width:28px;height:28px" fill="none" stroke="#4B4AD6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></div>
+<div style="flex:1;display:flex;flex-direction:column;gap:4px"><h3 style="font-size:28px;font-weight:600;color:#12141C">Which documents are available</h3><p style="font-size:24px;color:#4A4F5E">One library, filterable by type, status and collection</p></div>
+</div>
+<div style="display:flex;flex-direction:row;gap:24px;align-items:center;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:12px;padding:20px 24px">
+<div style="width:52px;height:52px;border-radius:10px;background:#ECECFB;display:flex;align-items:center;justify-content:center"><svg aria-label="CheckCircle" viewBox="0 0 24 24" width="28" height="28" style="flex:none;width:28px;height:28px" fill="none" stroke="#4B4AD6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div>
+<div style="flex:1;display:flex;flex-direction:column;gap:4px"><h3 style="font-size:28px;font-weight:600;color:#12141C">Whether indexing has finished</h3><p style="font-size:24px;color:#4A4F5E">Ready · Processing · Uploading · Failed, shown everywhere</p></div>
+</div>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7080">Knowledge AI · Design specification · 02</p>
+<aside>The product must feel like a professional AI platform for talking to documents, not a generic chatbot, file manager or CRUD dashboard. Every design decision is tested against these five questions.</aside>
+</section>
+</div><div class="frame"><section id="shell" data-transition="fade" style="background:#F4F4F1;color:#12141C;font-family:'Inter', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:32px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<p style="font-size:24px;font-weight:600;letter-spacing:2px;color:#4B4AD6">02 · APP SHELL</p>
+<h2 style="font-size:56px;font-weight:600;line-height:1.1;letter-spacing:-1px;color:#12141C">A classic SaaS frame: sidebar, quiet header, focused canvas</h2>
+</div>
+<div style="flex:1;display:flex;flex-direction:row;gap:48px">
+<div style="flex:1;display:flex;flex-direction:row;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;box-shadow:0 24px 64px rgba(18,20,28,0.08);overflow:hidden">
+<div style="width:380px;display:flex;flex-direction:column;gap:4px;background:#F7F7F4;border-right:1px solid #E4E4DF;padding:24px 20px;overflow:hidden">
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px;padding:0 8px 12px">
+<svg aria-label="Knowledge AI logo" width="36" height="36" viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="#4B4AD6"/><rect x="10" y="11" width="20" height="3.5" rx="1.75" fill="#FCFCFA"/><rect x="10" y="18.25" width="14" height="3.5" rx="1.75" fill="#FCFCFA"/><rect x="10" y="25.5" width="9" height="3.5" rx="1.75" fill="#FCFCFA"/><circle cx="27.5" cy="27.25" r="3.25" fill="#FCFCFA"/></svg>
+<p style="font-size:26px;font-weight:600;color:#12141C">Knowledge AI</p>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:8px;padding:8px 12px">
+<p style="font-size:24px;font-weight:600;color:#FCFCFA;background:#12141C;border-radius:6px;padding:0 9px">A</p>
+<p style="flex:1;font-size:24px;font-weight:500;color:#12141C">Acme Workspace</p>
+<p style="font-size:24px;color:#6B7080">▾</p>
+</div>
+<div style="height:8px"></div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px;padding:6px 12px;border-radius:8px;background:#ECECFB"><svg aria-label="Chat" viewBox="0 0 24 24" width="24" height="24" style="flex:none;width:24px;height:24px" fill="none" stroke="#4B4AD6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><p style="font-size:24px;font-weight:600;color:#12141C">Chat</p></div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px;padding:6px 12px"><svg aria-label="Book" viewBox="0 0 24 24" width="24" height="24" style="flex:none;width:24px;height:24px" fill="none" stroke="#6B7080" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><p style="font-size:24px;color:#4A4F5E">Documents</p></div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px;padding:6px 12px"><svg aria-label="Database" viewBox="0 0 24 24" width="24" height="24" style="flex:none;width:24px;height:24px" fill="none" stroke="#6B7080" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg><p style="font-size:24px;color:#4A4F5E">Collections</p></div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px;padding:6px 12px"><svg aria-label="Search" viewBox="0 0 24 24" width="24" height="24" style="flex:none;width:24px;height:24px" fill="none" stroke="#6B7080" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><p style="font-size:24px;color:#4A4F5E">Search</p></div>
+<p style="font-size:24px;font-weight:600;letter-spacing:1px;color:#6B7080;padding:16px 12px 4px">RECENT</p>
+<p style="font-size:24px;color:#4A4F5E;padding:4px 12px;white-space:nowrap">System Architecture</p>
+<p style="font-size:24px;color:#4A4F5E;padding:4px 12px;white-space:nowrap">Security Requirements</p>
+<p style="font-size:24px;color:#4A4F5E;padding:4px 12px;white-space:nowrap">Deployment Process</p>
+<p style="font-size:24px;color:#4A4F5E;padding:4px 12px;white-space:nowrap">API Design</p>
+<div style="flex:1"></div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px;border-top:1px solid #E4E4DF;padding:14px 8px 0">
+<p style="font-size:24px;font-weight:600;color:#4B4AD6;background:#ECECFB;border-radius:50%;padding:6px 10px">DL</p>
+<div style="flex:1;display:flex;flex-direction:column"><p style="font-size:24px;font-weight:600;color:#12141C">Dana Levi</p><p style="font-size:24px;color:#6B7080">Owner</p></div>
+<p style="font-size:24px;color:#6B7080">⋯</p>
+</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column">
+<div style="display:flex;flex-direction:row;align-items:center;justify-content:space-between;border-bottom:1px solid #E4E4DF;padding:16px 28px">
+<p style="font-size:26px;font-weight:600;color:#12141C">AI Assistant</p>
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px;border:1px solid #E4E4DF;border-radius:8px;padding:4px 12px">
+<p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#4A4F5E">742K / 1M</p>
+<div style="width:96px;height:6px;border-radius:3px;background:#E4E4DF;display:flex"><div style="width:71px;border-radius:3px;background:#4B4AD6"></div></div>
+</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:32px">
+<svg aria-label="" width="56" height="56" viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="#ECECFB"/><rect x="10" y="11" width="20" height="3.5" rx="1.75" fill="#4B4AD6"/><rect x="10" y="18.25" width="14" height="3.5" rx="1.75" fill="#4B4AD6"/><rect x="10" y="25.5" width="9" height="3.5" rx="1.75" fill="#4B4AD6"/><circle cx="27.5" cy="27.25" r="3.25" fill="#4B4AD6"/></svg>
+<p style="font-size:32px;font-weight:600;color:#12141C;text-align:center">Ask anything about your knowledge base</p>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:16px;border:1px solid #D6D6D0;border-radius:16px;background:#FCFCFA;padding:16px 20px;box-shadow:0 2px 8px rgba(18,20,28,0.05)">
+<p style="font-size:24px;color:#6B7080">+</p>
+<p style="flex:1;font-size:24px;color:#8A8F9C">Ask anything about your documents...</p>
+<p style="font-size:24px;font-weight:600;color:#FCFCFA;background:#4B4AD6;border-radius:8px;padding:2px 12px">↑</p>
+</div>
+<div style="height:24px"></div>
+</div>
+</div>
+<div style="width:420px;display:flex;flex-direction:column;gap:22px;justify-content:center">
+<div style="display:flex;flex-direction:column;gap:4px"><h3 style="font-size:26px;font-weight:600;color:#12141C">Sidebar · 260–280px</h3><p style="font-size:24px;color:#4A4F5E">Logo, workspace switcher, four destinations, Chat first.</p></div>
+<div style="display:flex;flex-direction:column;gap:4px"><h3 style="font-size:26px;font-weight:600;color:#12141C">Recent</h3><p style="font-size:24px;color:#4A4F5E">Compact title-only rows; ⋯ menu appears on hover.</p></div>
+<div style="display:flex;flex-direction:column;gap:4px"><h3 style="font-size:26px;font-weight:600;color:#12141C">Account</h3><p style="font-size:24px;color:#4A4F5E">Avatar, name and role pinned to the bottom.</p></div>
+<div style="display:flex;flex-direction:column;gap:4px"><h3 style="font-size:26px;font-weight:600;color:#12141C">Header · 56px</h3><p style="font-size:24px;color:#4A4F5E">Page title left; token meter right, compact and grey.</p></div>
+<div style="display:flex;flex-direction:column;gap:4px"><h3 style="font-size:26px;font-weight:600;color:#12141C">Canvas</h3><p style="font-size:24px;color:#4A4F5E">Content column capped at 760px for reading comfort.</p></div>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7080">Knowledge AI · Design specification · 03</p>
+<aside>Optimized for 1440px. Sidebar is 264px in product (shown enlarged here). The header is deliberately quiet so the chat stays the hero.</aside>
+</section>
+</div><div class="frame"><section id="sidebar" data-transition="fade" style="background:#F4F4F1;color:#12141C;font-family:'Inter', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:32px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<p style="font-size:24px;font-weight:600;letter-spacing:2px;color:#4B4AD6">02 · APP SHELL</p>
+<h2 style="font-size:56px;font-weight:600;line-height:1.1;letter-spacing:-1px;color:#12141C">Conversation menus and the token usage popover</h2>
+</div>
+<div style="flex:1;display:flex;flex-direction:row;gap:48px">
+<div style="width:560px;display:flex;flex-direction:column;gap:20px">
+<p style="font-size:24px;font-weight:600;letter-spacing:1px;color:#6B7080">RECENT · HOVER STATE</p>
+<div style="display:flex;flex-direction:column;gap:4px;background:#F7F7F4;border:1px solid #E4E4DF;border-radius:16px;padding:20px">
+<p style="font-size:24px;color:#4A4F5E;padding:8px 14px">System Architecture</p>
+<div style="display:flex;flex-direction:row;align-items:center;justify-content:space-between;background:#ECECEA;border-radius:8px;padding:8px 14px"><p style="font-size:24px;font-weight:500;color:#12141C">Security Requirements</p><p style="font-size:24px;font-weight:600;color:#12141C">⋯</p></div>
+<div style="display:flex;flex-direction:column;gap:2px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:10px;padding:8px;box-shadow:0 12px 32px rgba(18,20,28,0.12)">
+<p style="font-size:24px;color:#12141C;padding:8px 12px">Rename</p>
+<p style="font-size:24px;color:#12141C;padding:8px 12px">Archive</p>
+<p style="font-size:24px;color:#C8372D;padding:8px 12px;border-top:1px solid #E4E4DF">Delete</p>
+</div>
+<p style="font-size:24px;color:#4A4F5E;padding:8px 14px">Deployment Process</p>
+<p style="font-size:24px;color:#4A4F5E;padding:8px 14px">Product Roadmap</p>
+</div>
+<p style="font-size:24px;line-height:1.4;color:#4A4F5E">Delete asks for confirmation in a small dialog; Archive moves the chat out of Recent with an Undo toast.</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:20px">
+<p style="font-size:24px;font-weight:600;letter-spacing:1px;color:#6B7080">HEADER · TOKEN METER → POPOVER</p>
+<div style="display:flex;flex-direction:row;justify-content:end;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:16px 24px">
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px;border:1px solid #4B4AD6;border-radius:8px;padding:4px 12px;box-shadow:0 0 0 3px #DCDCF8">
+<p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#12141C">742K / 1M</p>
+<div style="width:96px;height:6px;border-radius:3px;background:#E4E4DF;display:flex"><div style="width:71px;border-radius:3px;background:#4B4AD6"></div></div>
+</div>
+</div>
+<div style="display:flex;flex-direction:row;justify-content:end">
+<div style="width:560px;display:flex;flex-direction:column;gap:18px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:12px;padding:28px;box-shadow:0 16px 48px rgba(18,20,28,0.14)">
+<p style="font-size:24px;font-weight:600;color:#6B7080">Token usage</p>
+<p style="font-size:32px;font-weight:600;font-family:'JetBrains Mono', 'Courier New', monospace;color:#12141C">742,000 / 1,000,000</p>
+<div style="height:8px;border-radius:4px;background:#E4E4DF;display:flex"><div style="width:74%;border-radius:4px;background:#4B4AD6"></div></div>
+<div style="display:flex;flex-direction:row;justify-content:space-between"><p style="font-size:24px;color:#4A4F5E">Remaining</p><p style="font-size:24px;font-weight:500;color:#12141C">258,000</p></div>
+<div style="display:flex;flex-direction:row;justify-content:space-between"><p style="font-size:24px;color:#4A4F5E">Current billing period</p><p style="font-size:24px;font-weight:500;color:#12141C">Oct 1 – Oct 31</p></div>
+<div style="display:flex;flex-direction:row;justify-content:space-between"><p style="font-size:24px;color:#4A4F5E">Estimated usage cost</p><p style="font-size:24px;font-weight:500;color:#12141C">$3.42</p></div>
+<p style="font-size:24px;font-weight:600;color:#4B4AD6;border-top:1px solid #E4E4DF;padding:14px 0 0">View usage →</p>
+</div>
+</div>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7080">Knowledge AI · Design specification · 04</p>
+<aside>The meter is grey-on-neutral by default, never dominant. It shifts to amber at 90% and to the quota state at 100%. Click opens the popover; Esc or an outside click closes it.</aside>
+</section>
+</div><div class="frame"><section id="empty" data-transition="fade" style="background:#F4F4F1;color:#12141C;font-family:'Inter', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:row;gap:56px">
+<div style="width:400px;display:flex;flex-direction:column;gap:24px">
+<p style="font-size:24px;font-weight:600;letter-spacing:2px;color:#4B4AD6">03 · CHAT</p>
+<h2 style="font-size:48px;font-weight:600;line-height:1.1;letter-spacing:-1px;color:#12141C">Empty chat invites a first question</h2>
+<p style="font-size:24px;line-height:1.45;color:#4A4F5E">The first screen after login. It teaches what the product does by showing what to ask, and says up front what will be searched.</p>
+<div style="flex:1"></div>
+<div style="display:flex;flex-direction:column;gap:14px;border-top:1px solid #E4E4DF;padding:20px 0 0">
+<p style="font-size:24px;color:#4A4F5E"><b>Prompt cards</b> fill the composer on click, ready to edit or send.</p>
+<p style="font-size:24px;color:#4A4F5E"><b>Scope line</b> above the composer names what will be searched.</p>
+</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;box-shadow:0 24px 64px rgba(18,20,28,0.08);overflow:hidden">
+<div style="display:flex;flex-direction:row;align-items:center;justify-content:space-between;border-bottom:1px solid #E4E4DF;padding:12px 28px">
+<p style="font-size:26px;font-weight:600;color:#12141C">AI Assistant</p>
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px;border:1px solid #E4E4DF;border-radius:8px;padding:4px 12px">
+<p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#4A4F5E">742K / 1M</p>
+<div style="width:96px;height:6px;border-radius:3px;background:#E4E4DF;display:flex"><div style="width:71px;border-radius:3px;background:#4B4AD6"></div></div>
+</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:12px;padding:40px 64px 28px">
+<svg aria-label="" width="48" height="48" viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="#ECECFB"/><rect x="10" y="11" width="20" height="3.5" rx="1.75" fill="#4B4AD6"/><rect x="10" y="18.25" width="14" height="3.5" rx="1.75" fill="#4B4AD6"/><rect x="10" y="25.5" width="9" height="3.5" rx="1.75" fill="#4B4AD6"/><circle cx="27.5" cy="27.25" r="3.25" fill="#4B4AD6"/></svg>
+<p style="font-size:40px;font-weight:600;letter-spacing:-1px;color:#12141C;text-align:center">Ask anything about your knowledge base</p>
+<p style="font-size:26px;color:#6B7080;text-align:center">Ask questions about your documents and get answers with sources.</p>
+<div style="height:16px"></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-self:stretch">
+<div style="display:flex;flex-direction:column;gap:6px;border:1px solid #E4E4DF;border-radius:12px;padding:18px 22px"><p style="font-size:26px;font-weight:600;color:#12141C">Summarize our architecture</p><p style="font-size:24px;color:#6B7080">“Give me a high-level overview of the system architecture.”</p></div>
+<div style="display:flex;flex-direction:column;gap:6px;border:1px solid #E4E4DF;border-radius:12px;padding:18px 22px"><p style="font-size:26px;font-weight:600;color:#12141C">Find security requirements</p><p style="font-size:24px;color:#6B7080">“What are the main security requirements?”</p></div>
+<div style="display:flex;flex-direction:column;gap:6px;border:1px solid #E4E4DF;border-radius:12px;padding:18px 22px"><p style="font-size:26px;font-weight:600;color:#12141C">Compare documents</p><p style="font-size:24px;color:#6B7080">“Compare the architecture described in these two documents.”</p></div>
+<div style="display:flex;flex-direction:column;gap:6px;border:1px solid #4B4AD6;background:#F6F6FD;border-radius:12px;padding:18px 22px"><p style="font-size:26px;font-weight:600;color:#12141C">Find specific information</p><p style="font-size:24px;color:#6B7080">“What does the deployment guide say about rollback?”</p></div>
+</div>
+<div style="flex:1"></div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px;align-self:stretch">
+<p style="font-size:24px;font-weight:500;color:#12141C;border:1px solid #E4E4DF;border-radius:8px;padding:2px 12px">All documents ▾</p>
+<p style="font-size:24px;color:#6B7080">Searching 24 documents</p>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:16px;align-self:stretch;border:1px solid #D6D6D0;border-radius:16px;background:#FCFCFA;padding:18px 20px;box-shadow:0 2px 8px rgba(18,20,28,0.05)">
+<p style="font-size:26px;color:#6B7080;border:1px solid #E4E4DF;border-radius:8px;padding:0 10px">+</p>
+<p style="flex:1;font-size:26px;color:#8A8F9C">Ask anything about your documents...</p>
+<p style="font-size:26px;font-weight:600;color:#FCFCFA;background:#4B4AD6;border-radius:8px;padding:2px 14px">↑</p>
+</div>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7080">Knowledge AI · Design specification · 05</p>
+<aside>Prompt cards are subtle: 1px border, no shadow, a soft indigo tint on hover (shown on the fourth card). Clicking one fills the composer instead of sending, so the user stays in control.</aside>
+</section>
+</div><div class="frame"><section id="conversation" data-transition="fade" style="background:#F4F4F1;color:#12141C;font-family:'Inter', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:row;gap:56px">
+<div style="width:400px;display:flex;flex-direction:column;gap:24px">
+<p style="font-size:24px;font-weight:600;letter-spacing:2px;color:#4B4AD6">03 · CHAT</p>
+<h2 style="font-size:48px;font-weight:600;line-height:1.1;letter-spacing:-1px;color:#12141C">Answers read like documents, not bubbles</h2>
+<p style="font-size:24px;line-height:1.45;color:#4A4F5E">User turns sit right in a soft tint. AI answers run full-width with real typography: headings, lists, tables, code and inline citations.</p>
+<div style="flex:1"></div>
+<div style="display:flex;flex-direction:column;gap:14px;border-top:1px solid #E4E4DF;padding:20px 0 0">
+<p style="font-size:24px;color:#4A4F5E"><b>Anatomy:</b> avatar · answer · sources · actions</p>
+<p style="font-size:24px;color:#4A4F5E"><b>Markdown:</b> h1–h3, lists, tables, code, bold</p>
+</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;box-shadow:0 24px 64px rgba(18,20,28,0.08);overflow:hidden">
+<div style="display:flex;flex-direction:row;align-items:center;justify-content:space-between;border-bottom:1px solid #E4E4DF;padding:12px 28px">
+<p style="font-size:26px;font-weight:600;color:#12141C">System Architecture</p>
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px;border:1px solid #E4E4DF;border-radius:8px;padding:4px 12px">
+<p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#4A4F5E">748K / 1M</p>
+<div style="width:96px;height:6px;border-radius:3px;background:#E4E4DF;display:flex"><div style="width:72px;border-radius:3px;background:#4B4AD6"></div></div>
+</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:18px;padding:28px 72px 24px">
+<div style="display:flex;flex-direction:row;justify-content:end">
+<p style="font-size:24px;color:#12141C;background:#EFEFEB;border-radius:12px;padding:12px 18px">What is the main architecture described in this presentation?</p>
+</div>
+<div style="display:flex;flex-direction:row;gap:18px">
+<svg aria-label="" width="36" height="36" viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="#4B4AD6"/><rect x="10" y="11" width="20" height="3.5" rx="1.75" fill="#FCFCFA"/><rect x="10" y="18.25" width="14" height="3.5" rx="1.75" fill="#FCFCFA"/><rect x="10" y="25.5" width="9" height="3.5" rx="1.75" fill="#FCFCFA"/><circle cx="27.5" cy="27.25" r="3.25" fill="#FCFCFA"/></svg>
+<div style="flex:1;display:flex;flex-direction:column;gap:12px">
+<h3 style="font-size:30px;font-weight:600;color:#12141C">A three-layer, event-driven architecture</h3>
+<p style="font-size:24px;line-height:1.5;color:#2A2E3A">The presentation describes three layers that talk through a message queue <span style="color:#4B4AD6"><b>[1]</b></span>:</p>
+<ul style="font-size:24px;line-height:1.5;color:#2A2E3A">
+<li><b>Experience</b> — web and mobile clients behind an API gateway <span style="color:#4B4AD6"><b>[1]</b></span></li>
+<li><b>Services</b> — 12 domain services; auth runs in isolation <span style="color:#4B4AD6"><b>[2]</b></span></li>
+<li><b>Data</b> — PostgreSQL per service, S3 for documents <span style="color:#4B4AD6"><b>[3]</b></span></li>
+</ul>
+<p style="font-size:24px;font-weight:600;color:#6B7080;padding:6px 0 0">Sources</p>
+<div style="display:flex;flex-direction:row;gap:10px;flex-wrap:wrap">
+<p style="font-size:24px;color:#12141C;border:1px solid #E4E4DF;background:#F7F7F4;border-radius:8px;padding:4px 12px"><span style="color:#4B4AD6"><b>1</b></span>  Architecture Overview.pptx · Slide 12</p>
+<p style="font-size:24px;color:#12141C;border:1px solid #E4E4DF;background:#F7F7F4;border-radius:8px;padding:4px 12px"><span style="color:#4B4AD6"><b>2</b></span>  System Design.docx · Page 18</p>
+<p style="font-size:24px;color:#12141C;border:1px solid #E4E4DF;background:#F7F7F4;border-radius:8px;padding:4px 12px"><span style="color:#4B4AD6"><b>3</b></span>  Deployment Guide.pdf · Page 7</p>
+</div>
+<div style="display:flex;flex-direction:row;gap:28px;align-items:center;padding:4px 0 0">
+<p style="font-size:24px;color:#6B7080">Copy</p>
+<p style="font-size:24px;color:#6B7080">Regenerate</p>
+<svg aria-label="ThumbsUp" viewBox="0 0 24 24" width="24" height="24" style="flex:none;width:24px;height:24px" fill="none" stroke="#6B7080" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>
+<p style="font-size:24px;color:#6B7080">1,240 tokens</p>
+</div>
+</div>
+</div>
+<div style="flex:1"></div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:16px;border:1px solid #D6D6D0;border-radius:16px;background:#FCFCFA;padding:14px 20px">
+<p style="font-size:24px;color:#6B7080;border:1px solid #E4E4DF;border-radius:8px;padding:0 10px">+</p>
+<p style="flex:1;font-size:24px;color:#8A8F9C">Ask a follow-up...</p>
+<p style="font-size:24px;color:#6B7080">All documents ▾</p>
+<p style="font-size:24px;font-weight:600;color:#FCFCFA;background:#4B4AD6;border-radius:8px;padding:2px 14px">↑</p>
+</div>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7080">Knowledge AI · Design specification · 06</p>
+<aside>The AI answer has no bubble: it is set like a document, max 760px measure. The token count under each answer ties directly to the header meter, which ticks up as the answer streams.</aside>
+</section>
+</div><div class="frame"><section id="citations" data-transition="fade" style="background:#F4F4F1;color:#12141C;font-family:'Inter', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:row;gap:56px">
+<div style="width:400px;display:flex;flex-direction:column;gap:24px">
+<p style="font-size:24px;font-weight:600;letter-spacing:2px;color:#4B4AD6">03 · CHAT</p>
+<h2 style="font-size:48px;font-weight:600;line-height:1.1;letter-spacing:-1px;color:#12141C">Every citation opens its source</h2>
+<p style="font-size:24px;line-height:1.45;color:#4A4F5E">Clicking [1] or a source chip slides a 420px panel in from the right. The chat narrows but stays readable, so the answer and its evidence sit side by side.</p>
+<div style="flex:1"></div>
+<div style="display:flex;flex-direction:column;gap:14px;border-top:1px solid #E4E4DF;padding:20px 0 0">
+<p style="font-size:24px;color:#4A4F5E"><b>240ms</b> slide-in, ease-out; Esc closes</p>
+<p style="font-size:24px;color:#4A4F5E"><b>Active</b> marker and chip turn indigo</p>
+<p style="font-size:24px;color:#4A4F5E"><b>Under 1024px</b> it becomes a full-screen drawer</p>
+</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:row;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;box-shadow:0 24px 64px rgba(18,20,28,0.08);overflow:hidden">
+<div style="flex:1;display:flex;flex-direction:column;gap:16px;padding:32px 36px;background:#F9F9F7">
+<h3 style="font-size:28px;font-weight:600;color:#12141C">A three-layer, event-driven architecture</h3>
+<p style="font-size:24px;line-height:1.55;color:#2A2E3A">All layers talk through a message queue <span style="color:#4B4AD6"><b><u>[1]</u></b></span>, so services never call each other directly.</p>
+<div style="display:flex;flex-direction:row;align-items:center;gap:10px;border:1px solid #4B4AD6;background:#ECECFB;border-radius:8px;padding:6px 12px">
+<p style="font-size:24px;font-weight:700;color:#4B4AD6">1</p>
+<p style="font-size:24px;color:#12141C">Architecture Overview.pptx · Slide 12</p>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:10px;border:1px solid #E4E4DF;background:#FCFCFA;border-radius:8px;padding:6px 12px">
+<p style="font-size:24px;font-weight:700;color:#4B4AD6">2</p>
+<p style="font-size:24px;color:#12141C">System Design.docx · Page 18</p>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:10px;border:1px solid #E4E4DF;background:#FCFCFA;border-radius:8px;padding:6px 12px">
+<p style="font-size:24px;font-weight:700;color:#4B4AD6">3</p>
+<p style="font-size:24px;color:#12141C">Deployment Guide.pdf · Page 7</p>
+</div>
+<div style="flex:1"></div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px;border:1px solid #D6D6D0;border-radius:16px;background:#FCFCFA;padding:12px 18px">
+<p style="flex:1;font-size:24px;color:#8A8F9C">Ask a follow-up...</p>
+<p style="font-size:24px;font-weight:600;color:#FCFCFA;background:#4B4AD6;border-radius:8px;padding:2px 12px">↑</p>
+</div>
+</div>
+<div style="width:540px;display:flex;flex-direction:column;gap:18px;background:#FCFCFA;border-left:1px solid #E4E4DF;padding:28px 32px;box-shadow:-16px 0 40px rgba(18,20,28,0.08)">
+<div style="display:flex;flex-direction:row;justify-content:space-between;align-items:center">
+<p style="font-size:24px;font-weight:600;letter-spacing:1px;color:#6B7080">SOURCE 1 OF 3</p>
+<p style="font-size:26px;color:#6B7080">‹  ›   ✕</p>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px">
+<p style="font-size:24px;font-weight:700;color:#B4541F;background:#FBEDE4;border-radius:6px;padding:4px 8px">PPT</p>
+<div style="display:flex;flex-direction:column"><p style="font-size:26px;font-weight:600;color:#12141C">Architecture Overview.pptx</p><p style="font-size:24px;color:#6B7080">Slide 12 of 42</p></div>
+</div>
+<div style="height:200px;display:flex;flex-direction:column;gap:10px;justify-content:center;background:#F0F0EC;border:1px solid #E4E4DF;border-radius:10px;padding:20px 28px">
+<div style="height:36px;border-radius:6px;background:#D9D9F7"></div>
+<div style="height:36px;border-radius:6px;background:#4B4AD6"></div>
+<div style="height:36px;border-radius:6px;background:#D9D9F7"></div>
+</div>
+<p style="font-size:24px;font-weight:600;color:#6B7080">Relevant excerpt</p>
+<p style="font-size:24px;line-height:1.5;color:#2A2E3A;border-left:3px solid #4B4AD6;padding:0 0 0 16px">“All inter-service communication is asynchronous. The system uses <b>RabbitMQ</b> as its message broker, with one exchange per domain.”</p>
+<div style="flex:1"></div>
+<div style="display:flex;flex-direction:row;gap:12px;border-top:1px solid #E4E4DF;padding:18px 0 0">
+<p style="font-size:24px;font-weight:600;color:#FCFCFA;background:#4B4AD6;border-radius:8px;padding:8px 16px">Open document</p>
+<p style="font-size:24px;font-weight:500;color:#12141C;border:1px solid #E4E4DF;border-radius:8px;padding:8px 16px">Copy excerpt</p>
+</div>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7080">Knowledge AI · Design specification · 07</p>
+<aside>Inline citation markers are small indigo pills with a number. The panel shows document, location, a thumbnail of the slide or page, the exact excerpt with the matched phrase in bold, and a way to open the full document. Arrow keys step between sources.</aside>
+</section>
+</div><div class="frame"><section id="composer" data-transition="fade" style="background:#F4F4F1;color:#12141C;font-family:'Inter', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:row;gap:56px">
+<div style="width:400px;display:flex;flex-direction:column;gap:24px">
+<p style="font-size:24px;font-weight:600;letter-spacing:2px;color:#4B4AD6">03 · CHAT</p>
+<h2 style="font-size:48px;font-weight:600;line-height:1.1;letter-spacing:-1px;color:#12141C">The composer keeps scope and control in reach</h2>
+<p style="font-size:24px;line-height:1.45;color:#4A4F5E">One input asks the question, sets what is searched and shows when the AI is working. Scope is never buried in settings.</p>
+<div style="flex:1"></div>
+<div style="display:flex;flex-direction:column;gap:14px;border-top:1px solid #E4E4DF;padding:20px 0 0">
+<p style="font-size:24px;color:#4A4F5E"><b>Enter</b> sends; <b>Shift+Enter</b> adds a line</p>
+<p style="font-size:24px;color:#4A4F5E"><b>Stop</b> replaces Send while streaming</p>
+<p style="font-size:24px;color:#4A4F5E"><b>Scope</b> is saved per conversation</p>
+</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:14px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;box-shadow:0 24px 64px rgba(18,20,28,0.08);overflow:hidden;padding:32px 40px">
+<p style="font-size:24px;font-weight:600;letter-spacing:1px;color:#6B7080">SCOPE MENU · OPEN</p>
+<div style="width:560px;display:flex;flex-direction:column;gap:2px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:12px;padding:10px;box-shadow:0 16px 48px rgba(18,20,28,0.14)">
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px;padding:8px 14px;border-radius:8px"><p style="flex:1;font-size:24px;color:#12141C">All documents</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#6B7080">24</p></div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px;padding:8px 14px;border-radius:8px;background:#ECECFB"><p style="flex:1;font-size:24px;font-weight:600;color:#12141C">✓  Engineering</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#4B4AD6">11</p></div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px;padding:8px 14px;border-radius:8px"><p style="flex:1;font-size:24px;color:#12141C">Security</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#6B7080">6</p></div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px;padding:8px 14px;border-radius:8px"><p style="flex:1;font-size:24px;color:#12141C">Onboarding</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#6B7080">7</p></div>
+<p style="font-size:24px;font-weight:600;color:#4B4AD6;border-top:1px solid #E4E4DF;padding:12px 14px 6px">Choose documents…</p>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px">
+<p style="font-size:24px;font-weight:500;color:#12141C;border:1px solid #4B4AD6;background:#F6F6FD;border-radius:8px;padding:2px 12px">Engineering ▾</p>
+<p style="font-size:24px;color:#6B7080">Searching 11 documents</p>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:16px;border:1px solid #D6D6D0;border-radius:16px;background:#FCFCFA;padding:16px 20px;box-shadow:0 2px 8px rgba(18,20,28,0.05)">
+<p style="font-size:24px;color:#6B7080;border:1px solid #E4E4DF;border-radius:8px;padding:0 10px">+</p>
+<p style="flex:1;font-size:24px;color:#8A8F9C">Ask anything about your documents...</p>
+<p style="font-size:24px;font-weight:600;color:#FCFCFA;background:#4B4AD6;border-radius:8px;padding:2px 14px">↑</p>
+</div>
+<div style="flex:1"></div>
+<div style="display:flex;flex-direction:row;gap:32px">
+<div style="flex:1;display:flex;flex-direction:column;gap:10px">
+<p style="font-size:24px;font-weight:600;letter-spacing:1px;color:#6B7080">TYPING</p>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px;border:1px solid #4B4AD6;border-radius:16px;background:#FCFCFA;padding:16px 20px;box-shadow:0 0 0 3px #DCDCF8">
+<p style="flex:1;font-size:24px;color:#12141C">Compare v1 and v2 rollback</p>
+<p style="font-size:24px;font-weight:600;color:#FCFCFA;background:#4B4AD6;border-radius:8px;padding:2px 14px">↑</p>
+</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:10px">
+<p style="font-size:24px;font-weight:600;letter-spacing:1px;color:#6B7080">STREAMING</p>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px;border:1px solid #D6D6D0;border-radius:16px;background:#F7F7F4;padding:16px 20px">
+<p style="flex:1;font-size:24px;color:#8A8F9C">Generating answer…</p>
+<p style="font-size:24px;font-weight:600;color:#FCFCFA;background:#12141C;border-radius:8px;padding:2px 14px">■ Stop</p>
+</div>
+</div>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7080">Knowledge AI · Design specification · 08</p>
+<aside>The scope chip sits just above the composer and opens a menu of All documents, each collection with its document count, and a picker for individual files. Choosing a collection updates the line beside it, so the user always reads exactly how many documents will be searched. While an answer streams, Send turns into a dark Stop button and the input is greyed out; stopping keeps the partial answer.</aside>
+</section>
+</div><div class="frame"><section id="limit" data-transition="fade" style="background:#F4F4F1;color:#12141C;font-family:'Inter', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:32px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<p style="font-size:24px;font-weight:600;letter-spacing:2px;color:#4B4AD6">03 · CHAT</p>
+<h2 style="font-size:56px;font-weight:600;line-height:1.1;letter-spacing:-1px;color:#12141C">Usage limits warn early and never lose a question</h2>
+</div>
+<div style="display:flex;flex-direction:row;gap:32px">
+<div style="flex:1;display:flex;flex-direction:column;gap:16px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:28px">
+<p style="font-size:24px;font-weight:600;letter-spacing:1px;color:#6B7080">NORMAL · 0–89%</p>
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px;align-self:flex-start;border:1px solid #E4E4DF;border-radius:8px;padding:4px 12px">
+<p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#4A4F5E">742K / 1M</p>
+<div style="width:96px;height:6px;border-radius:3px;background:#E4E4DF;display:flex"><div style="width:71px;border-radius:3px;background:#4B4AD6"></div></div>
+</div>
+<p style="font-size:24px;line-height:1.45;color:#4A4F5E">Grey and compact. It ticks up live as each answer streams.</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:16px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:28px">
+<p style="font-size:24px;font-weight:600;letter-spacing:1px;color:#9A5B00">WARNING · 90–99%</p>
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px;align-self:flex-start;border:1px solid #E8C47A;background:#FDF1DC;border-radius:8px;padding:4px 12px">
+<p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#9A5B00">912K / 1M</p>
+<div style="width:96px;height:6px;border-radius:3px;background:#F0DDB4;display:flex"><div style="width:88px;border-radius:3px;background:#D98E04"></div></div>
+</div>
+<p style="font-size:24px;line-height:1.45;color:#4A4F5E">The meter turns amber, and one toast tells the user and admins.</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:16px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:28px">
+<p style="font-size:24px;font-weight:600;letter-spacing:1px;color:#C8372D">QUOTA · 100%</p>
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px;align-self:flex-start;border:1px solid #EDB3AD;background:#FBE6E4;border-radius:8px;padding:4px 12px">
+<p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#C8372D">1M / 1M</p>
+<div style="width:96px;height:6px;border-radius:3px;background:#C8372D"></div>
+</div>
+<p style="font-size:24px;line-height:1.45;color:#4A4F5E">Sending pauses. Reading, search and sources keep working.</p>
+</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:18px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;box-shadow:0 24px 64px rgba(18,20,28,0.08);padding:28px 40px">
+<div style="display:flex;flex-direction:row;align-items:center;gap:20px;background:#FDF1DC;border:1px solid #F0D49A;border-radius:12px;padding:18px 24px">
+<svg aria-label="Warning" viewBox="0 0 24 24" width="32" height="32" style="flex:none;width:32px;height:32px" fill="none" stroke="#9A5B00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+<div style="flex:1;display:flex;flex-direction:column;gap:6px">
+<p style="font-size:24px;font-weight:600;color:#12141C">You've reached this month's token limit</p>
+<p style="font-size:24px;line-height:1.4;color:#4A4F5E">Your question is saved as a draft. Send it when usage resets on Nov 1, or after an admin raises the limit.</p>
+</div>
+<p style="font-size:24px;font-weight:600;color:#FCFCFA;background:#4B4AD6;border-radius:8px;padding:8px 16px">Request more</p>
+<p style="font-size:24px;font-weight:500;color:#12141C;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:8px;padding:8px 16px">View usage</p>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:16px;border:1px solid #E4E4DF;border-radius:16px;background:#F7F7F4;padding:16px 20px">
+<svg aria-label="Lock" viewBox="0 0 24 24" width="24" height="24" style="flex:none;width:24px;height:24px" fill="none" stroke="#8A8F9C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+<p style="flex:1;font-size:24px;color:#8A8F9C">What does the SLA say about weekend support?</p>
+<p style="font-size:24px;font-weight:600;color:#FCFCFA;background:#D6D6D0;border-radius:8px;padding:2px 14px">↑</p>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7080">Knowledge AI · Design specification · 09</p>
+<aside>Three meter states only: grey, amber at 90 percent, and the quota state at 100 percent. At the quota the composer locks but keeps the typed question as a draft, so nothing is lost. The banner offers two ways forward: ask an admin for more, or check usage. Everything that does not spend tokens, such as reading past answers, opening sources and search, keeps working.</aside>
+</section>
+</div><div class="frame"><section id="knowledge" data-transition="fade" style="background:#F4F4F1;color:#12141C;font-family:'Inter', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:32px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<p style="font-size:24px;font-weight:600;letter-spacing:2px;color:#4B4AD6">04 · KNOWLEDGE</p>
+<h2 style="font-size:56px;font-weight:600;line-height:1.1;letter-spacing:-1px;color:#12141C">Four indexing stages, one status everywhere</h2>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:16px">
+<div style="flex:1;display:flex;flex-direction:column;gap:14px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:28px">
+<div style="display:flex;flex-direction:row;align-items:center;justify-content:space-between"><p style="font-size:24px;font-weight:700;color:#4B4AD6;background:#ECECFB;border-radius:8px;padding:0 12px">1</p><p style="font-size:24px;font-weight:500;color:#4A4F5E;background:#EFEFEB;border-radius:999px;padding:2px 14px">Uploading</p></div>
+<h3 style="font-size:28px;font-weight:600;color:#12141C">Upload</h3>
+<p style="font-size:24px;line-height:1.45;color:#4A4F5E">The file transfers with a progress bar; type and size are checked.</p>
+</div>
+<svg aria-label="arrow" viewBox="0 0 40 22" width="40" height="22" preserveAspectRatio="none" style="flex:none;width:40px;height:22px"><polygon points="0,6 26,6 26,0 40,11 26,22 26,16 0,16" fill="#BDBCF2"/></svg>
+<div style="flex:1;display:flex;flex-direction:column;gap:14px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:28px">
+<div style="display:flex;flex-direction:row;align-items:center;justify-content:space-between"><p style="font-size:24px;font-weight:700;color:#4B4AD6;background:#ECECFB;border-radius:8px;padding:0 12px">2</p><p style="font-size:24px;font-weight:500;color:#4B4AD6;background:#ECECFB;border-radius:999px;padding:2px 14px">Processing</p></div>
+<h3 style="font-size:28px;font-weight:600;color:#12141C">Extract</h3>
+<p style="font-size:24px;line-height:1.45;color:#4A4F5E">Text, tables, slide notes and page numbers are pulled out.</p>
+</div>
+<svg aria-label="arrow" viewBox="0 0 40 22" width="40" height="22" preserveAspectRatio="none" style="flex:none;width:40px;height:22px"><polygon points="0,6 26,6 26,0 40,11 26,22 26,16 0,16" fill="#BDBCF2"/></svg>
+<div style="flex:1;display:flex;flex-direction:column;gap:14px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:28px">
+<div style="display:flex;flex-direction:row;align-items:center;justify-content:space-between"><p style="font-size:24px;font-weight:700;color:#4B4AD6;background:#ECECFB;border-radius:8px;padding:0 12px">3</p><p style="font-size:24px;font-weight:500;color:#4B4AD6;background:#ECECFB;border-radius:999px;padding:2px 14px">Processing</p></div>
+<h3 style="font-size:28px;font-weight:600;color:#12141C">Index</h3>
+<p style="font-size:24px;line-height:1.45;color:#4A4F5E">Split into passages and embedded into the vector index.</p>
+</div>
+<svg aria-label="arrow" viewBox="0 0 40 22" width="40" height="22" preserveAspectRatio="none" style="flex:none;width:40px;height:22px"><polygon points="0,6 26,6 26,0 40,11 26,22 26,16 0,16" fill="#BDBCF2"/></svg>
+<div style="flex:1;display:flex;flex-direction:column;gap:14px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:28px">
+<div style="display:flex;flex-direction:row;align-items:center;justify-content:space-between"><p style="font-size:24px;font-weight:700;color:#4B4AD6;background:#ECECFB;border-radius:8px;padding:0 12px">4</p><p style="font-size:24px;font-weight:500;color:#1F7A4D;background:#E3F3EA;border-radius:999px;padding:2px 14px">Ready</p></div>
+<h3 style="font-size:28px;font-weight:600;color:#12141C">Ready</h3>
+<p style="font-size:24px;line-height:1.45;color:#4A4F5E">Searchable in chat and search, with page-level citations.</p>
+</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:row;gap:32px">
+<div style="width:640px;display:flex;flex-direction:column;gap:14px;background:#FDF6F5;border:2px dashed #E8B4AE;border-radius:16px;padding:28px">
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px"><p style="font-size:24px;font-weight:500;color:#C8372D;background:#FBE6E4;border-radius:999px;padding:2px 14px">Failed</p><h3 style="font-size:28px;font-weight:600;color:#12141C">Any stage can fail</h3></div>
+<p style="font-size:24px;line-height:1.45;color:#4A4F5E">Unreadable, password-protected or over 100 MB. The reason is always shown, next to Retry and Replace.</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:18px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:28px 32px">
+<p style="font-size:24px;font-weight:600;letter-spacing:1px;color:#6B7080">LIBRARY TODAY</p>
+<div style="display:flex;flex-direction:row;gap:24px">
+<div style="flex:1;display:flex;flex-direction:column;gap:4px"><p style="font-size:44px;font-weight:600;color:#12141C">26</p><p style="font-size:24px;color:#4A4F5E">Documents</p></div>
+<div style="flex:1;display:flex;flex-direction:column;gap:4px"><p style="font-size:44px;font-weight:600;color:#1F7A4D">24</p><p style="font-size:24px;color:#4A4F5E">Ready</p></div>
+<div style="flex:1;display:flex;flex-direction:column;gap:4px"><p style="font-size:44px;font-weight:600;color:#4B4AD6">1</p><p style="font-size:24px;color:#4A4F5E">Processing</p></div>
+<div style="flex:1;display:flex;flex-direction:column;gap:4px"><p style="font-size:44px;font-weight:600;color:#C8372D">1</p><p style="font-size:24px;color:#4A4F5E">Failed</p></div>
+</div>
+<p style="font-size:24px;color:#4A4F5E">Only Ready documents are searched, which is why chat says “Searching 24 documents”.</p>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7080">Knowledge AI · Design specification · 10</p>
+<aside>This slide opens the knowledge section by naming the pipeline every document goes through. The user never sees words like chunking or embeddings: they see four statuses, and the same pill appears in the documents table, the upload modal, the details drawer and toasts. The count in the chat scope line is the number of Ready documents, so the numbers across the product always agree.</aside>
+</section>
+</div><div class="frame"><section id="documents" data-transition="fade" style="background:#F4F4F1;color:#12141C;font-family:'Inter', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:32px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<p style="font-size:24px;font-weight:600;letter-spacing:2px;color:#4B4AD6">04 · KNOWLEDGE</p>
+<h2 style="font-size:56px;font-weight:600;line-height:1.1;letter-spacing:-1px;color:#12141C">Documents: one library to scan, filter and trust</h2>
+</div>
+<div style="flex:1;display:flex;flex-direction:row;gap:48px">
+<div style="flex:1;display:flex;flex-direction:column;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;box-shadow:0 24px 64px rgba(18,20,28,0.08);overflow:hidden">
+<div style="display:flex;flex-direction:row;align-items:center;gap:16px;border-bottom:1px solid #E4E4DF;padding:12px 28px">
+<p style="font-size:26px;font-weight:600;color:#12141C">Documents</p>
+<p style="flex:1;font-size:24px;color:#6B7080">26 documents</p>
+<p style="font-size:24px;font-weight:600;color:#FCFCFA;background:#4B4AD6;border-radius:8px;padding:6px 18px">Upload</p>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px;padding:16px 28px">
+<div style="flex:1;display:flex;flex-direction:row;align-items:center;gap:12px;border:1px solid #D6D6D0;border-radius:8px;padding:6px 14px"><svg aria-label="Search" viewBox="0 0 24 24" width="24" height="24" style="flex:none;width:24px;height:24px" fill="none" stroke="#8A8F9C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><p style="font-size:24px;color:#8A8F9C">Search by name…</p></div>
+<p style="font-size:24px;color:#12141C;border:1px solid #E4E4DF;border-radius:8px;padding:6px 14px">Type ▾</p>
+<p style="font-size:24px;color:#12141C;border:1px solid #E4E4DF;border-radius:8px;padding:6px 14px">Status ▾</p>
+<p style="font-size:24px;color:#12141C;border:1px solid #E4E4DF;border-radius:8px;padding:6px 14px">Collection ▾</p>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:16px;background:#F7F7F4;border-top:1px solid #E4E4DF;border-bottom:1px solid #E4E4DF;padding:8px 28px">
+<p style="flex:1;font-size:24px;font-weight:600;letter-spacing:1px;color:#6B7080">NAME</p>
+<p style="width:210px;font-size:24px;font-weight:600;letter-spacing:1px;color:#6B7080">COLLECTION</p>
+<p style="width:180px;font-size:24px;font-weight:600;letter-spacing:1px;color:#6B7080">STATUS</p>
+<p style="width:160px;font-size:24px;font-weight:600;letter-spacing:1px;color:#6B7080">UPDATED</p>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:16px;border-bottom:1px solid #EDEDE8;padding:10px 28px">
+<div style="flex:1;display:flex;flex-direction:row;align-items:center;gap:14px"><p style="width:80px;font-size:24px;font-weight:700;color:#B4541F;background:#FBEDE4;border-radius:6px;padding:2px 0;text-align:center">PPT</p><p style="font-size:24px;color:#12141C">Architecture Overview.pptx</p></div>
+<p style="width:210px;font-size:24px;color:#4A4F5E">Engineering</p>
+<div style="width:180px;display:flex"><p style="font-size:24px;font-weight:500;color:#1F7A4D;background:#E3F3EA;border-radius:999px;padding:2px 14px">Ready</p></div>
+<p style="width:160px;font-size:24px;color:#6B7080">2 days ago</p>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:16px;border-bottom:1px solid #EDEDE8;padding:10px 28px">
+<div style="flex:1;display:flex;flex-direction:row;align-items:center;gap:14px"><p style="width:80px;font-size:24px;font-weight:700;color:#2F5FB3;background:#E6EEFA;border-radius:6px;padding:2px 0;text-align:center">DOC</p><p style="font-size:24px;color:#12141C">System Design.docx</p></div>
+<p style="width:210px;font-size:24px;color:#4A4F5E">Engineering</p>
+<div style="width:180px;display:flex"><p style="font-size:24px;font-weight:500;color:#1F7A4D;background:#E3F3EA;border-radius:999px;padding:2px 14px">Ready</p></div>
+<p style="width:160px;font-size:24px;color:#6B7080">5 days ago</p>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:16px;border-bottom:1px solid #EDEDE8;padding:10px 28px">
+<div style="flex:1;display:flex;flex-direction:row;align-items:center;gap:14px"><p style="width:80px;font-size:24px;font-weight:700;color:#C8372D;background:#FBE6E4;border-radius:6px;padding:2px 0;text-align:center">PDF</p><p style="font-size:24px;color:#12141C">Deployment Guide.pdf</p></div>
+<p style="width:210px;font-size:24px;color:#4A4F5E">Engineering</p>
+<div style="width:180px;display:flex"><p style="font-size:24px;font-weight:500;color:#1F7A4D;background:#E3F3EA;border-radius:999px;padding:2px 14px">Ready</p></div>
+<p style="width:160px;font-size:24px;color:#6B7080">Oct 2</p>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:16px;border-bottom:1px solid #EDEDE8;background:#F6F6FD;padding:10px 28px">
+<div style="flex:1;display:flex;flex-direction:row;align-items:center;gap:14px"><p style="width:80px;font-size:24px;font-weight:700;color:#1F7A4D;background:#E3F3EA;border-radius:6px;padding:2px 0;text-align:center">XLS</p><p style="font-size:24px;color:#12141C">Q3 Access Review.xlsx</p></div>
+<p style="width:210px;font-size:24px;color:#4A4F5E">Security</p>
+<div style="width:180px;display:flex"><p style="font-size:24px;font-weight:500;color:#4B4AD6;background:#ECECFB;border-radius:999px;padding:2px 14px">Processing</p></div>
+<p style="width:160px;font-size:24px;color:#6B7080">Just now</p>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:16px;border-bottom:1px solid #EDEDE8;padding:10px 28px">
+<div style="flex:1;display:flex;flex-direction:row;align-items:center;gap:14px"><p style="width:80px;font-size:24px;font-weight:700;color:#2F5FB3;background:#E6EEFA;border-radius:6px;padding:2px 0;text-align:center">DOC</p><p style="font-size:24px;color:#12141C">Employee Handbook.docx</p></div>
+<p style="width:210px;font-size:24px;color:#4A4F5E">Onboarding</p>
+<div style="width:180px;display:flex"><p style="font-size:24px;font-weight:500;color:#1F7A4D;background:#E3F3EA;border-radius:999px;padding:2px 14px">Ready</p></div>
+<p style="width:160px;font-size:24px;color:#6B7080">Sep 28</p>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:16px;padding:10px 28px">
+<div style="flex:1;display:flex;flex-direction:row;align-items:center;gap:14px"><p style="width:80px;font-size:24px;font-weight:700;color:#C8372D;background:#FBE6E4;border-radius:6px;padding:2px 0;text-align:center">PDF</p><p style="font-size:24px;color:#12141C">Vendor Contract (scan).pdf</p></div>
+<p style="width:210px;font-size:24px;color:#8A8F9C">—</p>
+<div style="width:180px;display:flex"><p style="font-size:24px;font-weight:500;color:#C8372D;background:#FBE6E4;border-radius:999px;padding:2px 14px">Failed</p></div>
+<p style="width:160px;font-size:24px;color:#6B7080">Today</p>
+</div>
+</div>
+<div style="width:380px;display:flex;flex-direction:column;gap:22px;justify-content:center">
+<div style="display:flex;flex-direction:column;gap:4px"><h3 style="font-size:26px;font-weight:600;color:#12141C">Status column</h3><p style="font-size:24px;color:#4A4F5E">Ready, Processing, Uploading and Failed update live, with no refresh.</p></div>
+<div style="display:flex;flex-direction:column;gap:4px"><h3 style="font-size:26px;font-weight:600;color:#12141C">Filters</h3><p style="font-size:24px;color:#4A4F5E">Type, status and collection combine; active ones show as removable chips.</p></div>
+<div style="display:flex;flex-direction:column;gap:4px"><h3 style="font-size:26px;font-weight:600;color:#12141C">Row click</h3><p style="font-size:24px;color:#4A4F5E">Opens the details drawer. A ⋯ menu offers Rename, Move and Delete.</p></div>
+<div style="display:flex;flex-direction:column;gap:4px"><h3 style="font-size:26px;font-weight:600;color:#12141C">Bulk select</h3><p style="font-size:24px;color:#4A4F5E">Checkboxes appear on hover to move or delete several files.</p></div>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7080">Knowledge AI · Design specification · 11</p>
+<aside>The documents page is a calm table, not a file manager. Type badges use one colour per format, status pills use the shared status colours, and the row being processed gets a faint indigo tint so the eye finds it. Failed rows stay in the list until the user retries, replaces or deletes them, so nothing disappears silently.</aside>
+</section>
+</div><div class="frame"><section id="upload" data-transition="fade" style="background:#F4F4F1;color:#12141C;font-family:'Inter', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:row;gap:56px">
+<div style="width:400px;display:flex;flex-direction:column;gap:24px">
+<p style="font-size:24px;font-weight:600;letter-spacing:2px;color:#4B4AD6">04 · KNOWLEDGE</p>
+<h2 style="font-size:48px;font-weight:600;line-height:1.1;letter-spacing:-1px;color:#12141C">Upload is a drop, not a form</h2>
+<p style="font-size:24px;line-height:1.45;color:#4A4F5E">Files can be dropped anywhere in Documents or on the composer. Each file reports its own progress, and indexing runs in the background.</p>
+<div style="flex:1"></div>
+<div style="display:flex;flex-direction:column;gap:14px;border-top:1px solid #E4E4DF;padding:20px 0 0">
+<p style="font-size:24px;color:#4A4F5E"><b>Batch</b> up to 50 files at once</p>
+<p style="font-size:24px;color:#4A4F5E"><b>Toast</b> when a batch is ready to ask</p>
+<p style="font-size:24px;color:#4A4F5E"><b>Failed</b> files say why and offer Retry</p>
+</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#E6E6E1;border:1px solid #DADAD4;border-radius:16px;overflow:hidden;padding:36px">
+<div style="width:900px;display:flex;flex-direction:column;gap:18px;background:#FCFCFA;border-radius:16px;padding:32px;box-shadow:0 40px 100px rgba(18,20,28,0.22)">
+<div style="display:flex;flex-direction:row;align-items:center;gap:16px">
+<h3 style="flex:1;font-size:28px;font-weight:600;color:#12141C">Upload documents</h3>
+<p style="font-size:24px;color:#12141C;border:1px solid #E4E4DF;border-radius:8px;padding:4px 12px">To: Engineering ▾</p>
+<p style="font-size:26px;color:#6B7080">✕</p>
+</div>
+<div style="display:flex;flex-direction:column;align-items:center;gap:8px;background:#F6F6FD;border:2px dashed #BDBCF2;border-radius:12px;padding:22px">
+<svg aria-label="Cloud" viewBox="0 0 24 24" width="40" height="40" style="flex:none;width:40px;height:40px" fill="none" stroke="#4B4AD6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+<p style="font-size:26px;font-weight:600;color:#12141C">Drop files here or <span style="color:#4B4AD6">browse</span></p>
+<p style="font-size:24px;color:#6B7080">PDF, DOCX, PPTX, XLSX, TXT, MD · up to 100 MB each</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;border:1px solid #E4E4DF;border-radius:10px;padding:12px 16px">
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px"><p style="width:80px;font-size:24px;font-weight:700;color:#C8372D;background:#FBE6E4;border-radius:6px;padding:2px 0;text-align:center">PDF</p><p style="flex:1;font-size:24px;color:#12141C">Runbook – Payments.pdf</p><p style="font-size:24px;font-weight:500;color:#4A4F5E;background:#EFEFEB;border-radius:999px;padding:2px 14px">Uploading</p></div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px"><div style="flex:1;height:6px;border-radius:3px;background:#E4E4DF;display:flex"><div style="width:64%;border-radius:3px;background:#4B4AD6"></div></div><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#6B7080">4.1 / 6.4 MB</p></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;border:1px solid #E4E4DF;border-radius:10px;padding:12px 16px">
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px"><p style="width:80px;font-size:24px;font-weight:700;color:#2F5FB3;background:#E6EEFA;border-radius:6px;padding:2px 0;text-align:center">DOC</p><p style="flex:1;font-size:24px;color:#12141C">Incident Review Sept.docx</p><p style="font-size:24px;font-weight:500;color:#4B4AD6;background:#ECECFB;border-radius:999px;padding:2px 14px">Processing</p></div>
+<p style="font-size:24px;color:#6B7080">Extracting text · page 9 of 14</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;border:1px solid #EDB3AD;background:#FDF6F5;border-radius:10px;padding:12px 16px">
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px"><p style="width:80px;font-size:24px;font-weight:700;color:#1F7A4D;background:#E3F3EA;border-radius:6px;padding:2px 0;text-align:center">XLS</p><p style="flex:1;font-size:24px;color:#12141C">Payroll 2026.xlsx</p><p style="font-size:24px;font-weight:500;color:#C8372D;background:#FBE6E4;border-radius:999px;padding:2px 14px">Failed</p></div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px"><p style="flex:1;font-size:24px;color:#C8372D">Password-protected. Remove the password and retry.</p><p style="font-size:24px;font-weight:600;color:#4B4AD6">Retry</p></div>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:16px;padding:4px 0 0">
+<p style="flex:1;font-size:24px;color:#6B7080">Indexing continues if you close this window.</p>
+<p style="font-size:24px;font-weight:600;color:#FCFCFA;background:#4B4AD6;border-radius:8px;padding:6px 20px">Done</p>
+</div>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7080">Knowledge AI · Design specification · 12</p>
+<aside>The upload modal shows one row per file with its own status pill. Uploading shows a byte-level progress bar, Processing names the step it is on, and Failed explains the reason in plain words with a Retry link. The destination collection can be chosen at the top. Closing the modal never cancels indexing; a toast says when the batch is ready to ask about.</aside>
+</section>
+</div><div class="frame"><section id="details" data-transition="fade" style="background:#F4F4F1;color:#12141C;font-family:'Inter', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:row;gap:56px">
+<div style="width:400px;display:flex;flex-direction:column;gap:24px">
+<p style="font-size:24px;font-weight:600;letter-spacing:2px;color:#4B4AD6">04 · KNOWLEDGE</p>
+<h2 style="font-size:48px;font-weight:600;line-height:1.1;letter-spacing:-1px;color:#12141C">Details answer one question: can the AI use this?</h2>
+<p style="font-size:24px;line-height:1.45;color:#4A4F5E">A side drawer, not a new page. Status and indexing facts come first, then where the file lives and how often it is cited.</p>
+<div style="flex:1"></div>
+<div style="display:flex;flex-direction:column;gap:14px;border-top:1px solid #E4E4DF;padding:20px 0 0">
+<p style="font-size:24px;color:#4A4F5E"><b>Ask about this</b> opens a chat scoped to the file</p>
+<p style="font-size:24px;color:#4A4F5E"><b>Re-index</b> after a new version</p>
+<p style="font-size:24px;color:#4A4F5E"><b>Delete</b> warns if saved chats cite it</p>
+</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:row;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;box-shadow:0 24px 64px rgba(18,20,28,0.08);overflow:hidden">
+<div style="flex:1;display:flex;flex-direction:column;background:#F9F9F7">
+<div style="display:flex;flex-direction:row;align-items:center;border-bottom:1px solid #E4E4DF;padding:12px 28px"><p style="font-size:26px;font-weight:600;color:#12141C">Documents</p></div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px;border-bottom:1px solid #EDEDE8;background:#ECECFB;padding:12px 28px"><p style="width:80px;font-size:24px;font-weight:700;color:#B4541F;background:#FBEDE4;border-radius:6px;padding:2px 0;text-align:center">PPT</p><p style="font-size:24px;font-weight:600;color:#12141C">Architecture Overview.pptx</p></div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px;border-bottom:1px solid #EDEDE8;padding:12px 28px"><p style="width:80px;font-size:24px;font-weight:700;color:#2F5FB3;background:#E6EEFA;border-radius:6px;padding:2px 0;text-align:center">DOC</p><p style="font-size:24px;color:#4A4F5E">System Design.docx</p></div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px;border-bottom:1px solid #EDEDE8;padding:12px 28px"><p style="width:80px;font-size:24px;font-weight:700;color:#C8372D;background:#FBE6E4;border-radius:6px;padding:2px 0;text-align:center">PDF</p><p style="font-size:24px;color:#4A4F5E">Deployment Guide.pdf</p></div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px;border-bottom:1px solid #EDEDE8;padding:12px 28px"><p style="width:80px;font-size:24px;font-weight:700;color:#1F7A4D;background:#E3F3EA;border-radius:6px;padding:2px 0;text-align:center">XLS</p><p style="font-size:24px;color:#4A4F5E">Q3 Access Review.xlsx</p></div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px;padding:12px 28px"><p style="width:80px;font-size:24px;font-weight:700;color:#2F5FB3;background:#E6EEFA;border-radius:6px;padding:2px 0;text-align:center">DOC</p><p style="font-size:24px;color:#4A4F5E">Employee Handbook.docx</p></div>
+</div>
+<div style="width:600px;display:flex;flex-direction:column;gap:18px;background:#FCFCFA;border-left:1px solid #E4E4DF;padding:28px 32px;box-shadow:-16px 0 40px rgba(18,20,28,0.08)">
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px">
+<p style="font-size:24px;font-weight:700;color:#B4541F;background:#FBEDE4;border-radius:6px;padding:4px 8px">PPT</p>
+<div style="flex:1;display:flex;flex-direction:column"><p style="font-size:26px;font-weight:600;color:#12141C">Architecture Overview.pptx</p><p style="font-size:24px;color:#6B7080">8.4 MB · uploaded by Dana Levi</p></div>
+<p style="font-size:26px;color:#6B7080">✕</p>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px"><p style="font-size:24px;font-weight:500;color:#1F7A4D;background:#E3F3EA;border-radius:999px;padding:2px 14px">Ready</p><p style="font-size:24px;color:#6B7080">Indexed Oct 4, 14:20</p></div>
+<div style="height:140px;display:flex;flex-direction:column;gap:10px;justify-content:center;background:#F0F0EC;border:1px solid #E4E4DF;border-radius:10px;padding:18px 28px">
+<div style="height:30px;border-radius:6px;background:#D9D9F7"></div>
+<div style="height:30px;border-radius:6px;background:#4B4AD6"></div>
+<div style="height:30px;border-radius:6px;background:#D9D9F7"></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;flex-direction:row;justify-content:space-between"><p style="font-size:24px;color:#4A4F5E">Slides</p><p style="font-size:24px;font-weight:500;color:#12141C">42</p></div>
+<div style="display:flex;flex-direction:row;justify-content:space-between"><p style="font-size:24px;color:#4A4F5E">Passages indexed</p><p style="font-size:24px;font-weight:500;color:#12141C">318</p></div>
+<div style="display:flex;flex-direction:row;justify-content:space-between;align-items:center"><p style="font-size:24px;color:#4A4F5E">Collections</p><p style="font-size:24px;font-weight:500;color:#4B4AD6;background:#ECECFB;border-radius:8px;padding:0 12px">Engineering</p></div>
+<div style="display:flex;flex-direction:row;justify-content:space-between"><p style="font-size:24px;color:#4A4F5E">Cited in answers</p><p style="font-size:24px;font-weight:500;color:#12141C">37 this month</p></div>
+</div>
+<div style="flex:1"></div>
+<p style="font-size:24px;font-weight:600;color:#FCFCFA;background:#4B4AD6;border-radius:8px;padding:8px 16px;text-align:center">Ask about this document</p>
+<div style="display:flex;flex-direction:row;gap:12px">
+<p style="font-size:24px;font-weight:500;color:#12141C;border:1px solid #E4E4DF;border-radius:8px;padding:8px 16px">Re-index</p>
+<p style="font-size:24px;font-weight:500;color:#12141C;border:1px solid #E4E4DF;border-radius:8px;padding:8px 16px">Download</p>
+<div style="flex:1"></div>
+<p style="font-size:24px;font-weight:500;color:#C8372D;padding:8px 4px">Delete</p>
+</div>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7080">Knowledge AI · Design specification · 13</p>
+<aside>Clicking a row slides this drawer in over the table, with the same 240ms motion as the source panel. The facts are the ones a user needs before trusting an answer: is it Ready, when it was indexed, how much was indexed, and whether the AI already cites it. The main action turns the document straight into a conversation.</aside>
+</section>
+</div><div class="frame"><section id="collections" data-transition="fade" style="background:#F4F4F1;color:#12141C;font-family:'Inter', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:32px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<p style="font-size:24px;font-weight:600;letter-spacing:2px;color:#4B4AD6">04 · KNOWLEDGE</p>
+<h2 style="font-size:56px;font-weight:600;line-height:1.1;letter-spacing:-1px;color:#12141C">Collections point the AI at the right shelf</h2>
+</div>
+<div style="display:flex;flex-direction:row;gap:32px">
+<div style="flex:1;display:flex;flex-direction:column;gap:14px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:28px">
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px"><div style="width:20px;height:20px;border-radius:10px;background:#4B4AD6"></div><h3 style="font-size:28px;font-weight:600;color:#12141C">Engineering</h3></div>
+<p style="font-size:24px;line-height:1.45;color:#4A4F5E">Architecture, runbooks and deployment guides.</p>
+<p style="font-size:24px;color:#6B7080">11 documents · 6 people</p>
+<div style="flex:1"></div>
+<p style="font-size:24px;font-weight:600;color:#4B4AD6;border-top:1px solid #E4E4DF;padding:14px 0 0">Chat with collection →</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:14px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:28px">
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px"><div style="width:20px;height:20px;border-radius:10px;background:#1F7A8C"></div><h3 style="font-size:28px;font-weight:600;color:#12141C">Security</h3></div>
+<p style="font-size:24px;line-height:1.45;color:#4A4F5E">Policies, access reviews and audit evidence.</p>
+<p style="font-size:24px;color:#6B7080">6 documents · 3 people</p>
+<div style="flex:1"></div>
+<p style="font-size:24px;font-weight:600;color:#4B4AD6;border-top:1px solid #E4E4DF;padding:14px 0 0">Chat with collection →</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:14px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:28px">
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px"><div style="width:20px;height:20px;border-radius:10px;background:#8A5CD0"></div><h3 style="font-size:28px;font-weight:600;color:#12141C">Onboarding</h3></div>
+<p style="font-size:24px;line-height:1.45;color:#4A4F5E">Handbook, benefits and first-week guides.</p>
+<p style="font-size:24px;color:#6B7080">7 documents · everyone</p>
+<div style="flex:1"></div>
+<p style="font-size:24px;font-weight:600;color:#4B4AD6;border-top:1px solid #E4E4DF;padding:14px 0 0">Chat with collection →</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;border:2px dashed #D6D6D0;border-radius:16px;padding:28px">
+<p style="font-size:44px;font-weight:400;color:#6B7080">+</p>
+<h3 style="font-size:28px;font-weight:600;color:#12141C">New collection</h3>
+<p style="font-size:24px;line-height:1.45;color:#6B7080;text-align:center">A file can live in several collections.</p>
+</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:14px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;box-shadow:0 24px 64px rgba(18,20,28,0.08);padding:28px 40px">
+<p style="font-size:24px;font-weight:600;letter-spacing:1px;color:#6B7080">AFTER “CHAT WITH COLLECTION” ON ENGINEERING</p>
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px">
+<p style="font-size:24px;font-weight:500;color:#12141C;border:1px solid #4B4AD6;background:#F6F6FD;border-radius:8px;padding:2px 12px">Engineering ▾</p>
+<p style="font-size:24px;color:#6B7080">Searching 11 documents</p>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:16px;border:1px solid #D6D6D0;border-radius:16px;background:#FCFCFA;padding:16px 20px;box-shadow:0 2px 8px rgba(18,20,28,0.05)">
+<p style="font-size:24px;color:#6B7080;border:1px solid #E4E4DF;border-radius:8px;padding:0 10px">+</p>
+<p style="flex:1;font-size:24px;color:#8A8F9C">Ask anything about Engineering...</p>
+<p style="font-size:24px;font-weight:600;color:#FCFCFA;background:#4B4AD6;border-radius:8px;padding:2px 14px">↑</p>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7080">Knowledge AI · Design specification · 14</p>
+<aside>Collections are named shelves with a colour dot that repeats wherever the collection appears. The main action on each card starts a new chat already scoped to that shelf, and the composer says so in the same words as everywhere else. Counts here are illustrative: 11 plus 6 plus 7 matches the 24 Ready documents.</aside>
+</section>
+</div><div class="frame"><section id="search" data-transition="fade" style="background:#F4F4F1;color:#12141C;font-family:'Inter', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:row;gap:56px">
+<div style="width:400px;display:flex;flex-direction:column;gap:24px">
+<p style="font-size:24px;font-weight:600;letter-spacing:2px;color:#4B4AD6">04 · KNOWLEDGE</p>
+<h2 style="font-size:48px;font-weight:600;line-height:1.1;letter-spacing:-1px;color:#12141C">Search finds passages, then hands off to chat</h2>
+<p style="font-size:24px;line-height:1.45;color:#4A4F5E">For when the user knows a word, not a question. Results are passages grouped by document, one step away from an answer.</p>
+<div style="flex:1"></div>
+<div style="display:flex;flex-direction:column;gap:14px;border-top:1px solid #E4E4DF;padding:20px 0 0">
+<p style="font-size:24px;color:#4A4F5E"><b>Semantic</b> by default, <b>Keyword</b> for exact terms</p>
+<p style="font-size:24px;color:#4A4F5E"><b>Filters</b> match the Documents page</p>
+<p style="font-size:24px;color:#4A4F5E"><b>Ask AI</b> carries the query into chat</p>
+</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;box-shadow:0 24px 64px rgba(18,20,28,0.08);overflow:hidden">
+<div style="display:flex;flex-direction:row;align-items:center;justify-content:space-between;border-bottom:1px solid #E4E4DF;padding:12px 28px">
+<p style="font-size:26px;font-weight:600;color:#12141C">Search</p>
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px;border:1px solid #E4E4DF;border-radius:8px;padding:4px 12px">
+<p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#4A4F5E">742K / 1M</p>
+<div style="width:96px;height:6px;border-radius:3px;background:#E4E4DF;display:flex"><div style="width:71px;border-radius:3px;background:#4B4AD6"></div></div>
+</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:16px;padding:24px 40px">
+<div style="display:flex;flex-direction:row;align-items:center;gap:16px">
+<div style="flex:1;display:flex;flex-direction:row;align-items:center;gap:12px;border:1px solid #4B4AD6;border-radius:12px;padding:10px 18px;box-shadow:0 0 0 3px #DCDCF8"><svg aria-label="Search" viewBox="0 0 24 24" width="24" height="24" style="flex:none;width:24px;height:24px" fill="none" stroke="#4B4AD6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><p style="font-size:24px;color:#12141C">rollback</p></div>
+<div style="display:flex;flex-direction:row;gap:4px;border:1px solid #E4E4DF;border-radius:10px;padding:4px">
+<p style="font-size:24px;font-weight:600;color:#4B4AD6;background:#ECECFB;border-radius:8px;padding:4px 14px">Semantic</p>
+<p style="font-size:24px;color:#6B7080;padding:4px 14px">Keyword</p>
+</div>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px;background:#F6F6FD;border:1px solid #DCDCF8;border-radius:12px;padding:12px 20px">
+<svg aria-label="Chat" viewBox="0 0 24 24" width="24" height="24" style="flex:none;width:24px;height:24px" fill="none" stroke="#4B4AD6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+<p style="flex:1;font-size:24px;color:#12141C">Ask AI: “How do we roll back a failed deploy?”</p>
+<p style="font-size:24px;font-weight:600;color:#4B4AD6">Ask →</p>
+</div>
+<p style="font-size:24px;color:#6B7080">9 passages in 3 documents</p>
+<div style="display:flex;flex-direction:column;gap:8px;border:1px solid #E4E4DF;border-radius:12px;padding:14px 20px">
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px"><p style="font-size:24px;font-weight:700;color:#C8372D;background:#FBE6E4;border-radius:6px;padding:0 8px">PDF</p><p style="font-size:24px;font-weight:600;color:#12141C">Deployment Guide.pdf</p><p style="font-size:24px;color:#6B7080">· Page 7 · 4 matches</p></div>
+<p style="font-size:24px;line-height:1.45;color:#2A2E3A">…switch traffic back to blue; a <b>rollback</b> takes under two minutes.</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;border:1px solid #E4E4DF;border-radius:12px;padding:14px 20px">
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px"><p style="font-size:24px;font-weight:700;color:#2F5FB3;background:#E6EEFA;border-radius:6px;padding:0 8px">DOC</p><p style="font-size:24px;font-weight:600;color:#12141C">System Design.docx</p><p style="font-size:24px;color:#6B7080">· Page 18 · 3 matches</p></div>
+<p style="font-size:24px;line-height:1.45;color:#2A2E3A">…migrations stay backward-compatible, so a <b>rollback</b> needs no schema change.</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;border:1px solid #E4E4DF;border-radius:12px;padding:14px 20px">
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px"><p style="font-size:24px;font-weight:700;color:#2F5FB3;background:#E6EEFA;border-radius:6px;padding:0 8px">DOC</p><p style="font-size:24px;font-weight:600;color:#12141C">Incident Review Sept.docx</p><p style="font-size:24px;color:#6B7080">· Page 3 · 2 matches</p></div>
+<p style="font-size:24px;line-height:1.45;color:#2A2E3A">…the delayed <b>rollback</b> extended the outage by 14 minutes.</p>
+</div>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7080">Knowledge AI · Design specification · 15</p>
+<aside>Search is the fallback for people who think in keywords. The top suggestion rewrites the keyword into a question and hands it to chat with one click. Each result shows the document, the location and the excerpt with the match in bold, the same pattern as the source panel, so users learn one way of reading evidence.</aside>
+</section>
+</div><div class="frame"><section id="usage" data-transition="fade" style="background:#F4F4F1;color:#12141C;font-family:'Inter', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:32px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<p style="font-size:24px;font-weight:600;letter-spacing:2px;color:#4B4AD6">05 · USAGE &amp; SETTINGS</p>
+<h2 style="font-size:56px;font-weight:600;line-height:1.1;letter-spacing:-1px;color:#12141C">Usage shows where tokens go before anyone asks</h2>
+</div>
+<div style="flex:1;display:flex;flex-direction:row;gap:48px">
+<div style="width:1056px;display:flex;flex-direction:column;gap:24px">
+<div style="display:flex;flex-direction:row;gap:24px">
+<div style="flex:1;display:flex;flex-direction:column;gap:6px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:24px 28px"><p style="font-size:24px;color:#6B7080">Used this period</p><p style="font-size:44px;font-weight:600;font-family:'JetBrains Mono', 'Courier New', monospace;color:#12141C">742K</p><p style="font-size:24px;color:#6B7080">74% of 1M</p></div>
+<div style="flex:1;display:flex;flex-direction:column;gap:6px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:24px 28px"><p style="font-size:24px;color:#6B7080">Remaining</p><p style="font-size:44px;font-weight:600;font-family:'JetBrains Mono', 'Courier New', monospace;color:#12141C">258K</p><p style="font-size:24px;color:#6B7080">Resets Nov 1</p></div>
+<div style="flex:1;display:flex;flex-direction:column;gap:6px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:24px 28px"><p style="font-size:24px;color:#6B7080">Estimated cost</p><p style="font-size:44px;font-weight:600;font-family:'JetBrains Mono', 'Courier New', monospace;color:#12141C">$3.42</p><p style="font-size:24px;color:#6B7080">Oct 1 – Oct 31</p></div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:12px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:24px 28px">
+<div style="display:flex;flex-direction:row;justify-content:space-between"><h3 style="font-size:26px;font-weight:600;color:#12141C">Daily tokens</h3><p style="font-size:24px;color:#6B7080">Today 40K so far</p></div>
+<svg aria-label="Bar chart of daily token use from Oct 1 to Oct 22, about 30 to 55 thousand on weekdays and under 15 thousand on weekends; today is highlighted" width="1000" height="250" viewBox="0 0 1000 250"><line x1="0" y1="240.5" x2="1000" y2="240.5" stroke="#E4E4DF" stroke-width="1"/><rect x="5" y="123" width="30" height="117" rx="4" fill="#BDBCF2"/><rect x="50" y="108" width="30" height="132" rx="4" fill="#BDBCF2"/><rect x="95" y="93" width="30" height="147" rx="4" fill="#BDBCF2"/><rect x="140" y="141" width="30" height="99" rx="4" fill="#BDBCF2"/><rect x="185" y="203" width="30" height="37" rx="4" fill="#BDBCF2"/><rect x="230" y="211" width="30" height="29" rx="4" fill="#BDBCF2"/><rect x="275" y="101" width="30" height="139" rx="4" fill="#BDBCF2"/><rect x="320" y="79" width="30" height="161" rx="4" fill="#BDBCF2"/><rect x="365" y="68" width="30" height="172" rx="4" fill="#BDBCF2"/><rect x="410" y="90" width="30" height="150" rx="4" fill="#BDBCF2"/><rect x="455" y="97" width="30" height="143" rx="4" fill="#BDBCF2"/><rect x="500" y="192" width="30" height="48" rx="4" fill="#BDBCF2"/><rect x="545" y="207" width="30" height="33" rx="4" fill="#BDBCF2"/><rect x="590" y="75" width="30" height="165" rx="4" fill="#BDBCF2"/><rect x="635" y="57" width="30" height="183" rx="4" fill="#BDBCF2"/><rect x="680" y="38" width="30" height="202" rx="4" fill="#BDBCF2"/><rect x="725" y="64" width="30" height="176" rx="4" fill="#BDBCF2"/><rect x="770" y="86" width="30" height="154" rx="4" fill="#BDBCF2"/><rect x="815" y="189" width="30" height="51" rx="4" fill="#BDBCF2"/><rect x="860" y="200" width="30" height="40" rx="4" fill="#BDBCF2"/><rect x="905" y="46" width="30" height="194" rx="4" fill="#BDBCF2"/><rect x="950" y="93" width="30" height="147" rx="4" fill="#4B4AD6"/></svg>
+<div style="display:flex;flex-direction:row;justify-content:space-between"><p style="font-size:24px;color:#6B7080">Oct 1</p><p style="font-size:24px;color:#6B7080">Oct 22</p></div>
+</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:24px">
+<div style="display:flex;flex-direction:column;gap:14px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:24px 28px">
+<h3 style="font-size:26px;font-weight:600;color:#12141C">By member</h3>
+<div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;flex-direction:row;justify-content:space-between"><p style="font-size:24px;color:#12141C">Dana Levi</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#4A4F5E">312K</p></div><div style="height:8px;border-radius:4px;background:#EFEFEB;display:flex"><div style="width:100%;border-radius:4px;background:#4B4AD6"></div></div></div>
+<div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;flex-direction:row;justify-content:space-between"><p style="font-size:24px;color:#12141C">Omer Katz</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#4A4F5E">188K</p></div><div style="height:8px;border-radius:4px;background:#EFEFEB;display:flex"><div style="width:60%;border-radius:4px;background:#6E6DE0"></div></div></div>
+<div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;flex-direction:row;justify-content:space-between"><p style="font-size:24px;color:#12141C">Noa Ben-David</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#4A4F5E">141K</p></div><div style="height:8px;border-radius:4px;background:#EFEFEB;display:flex"><div style="width:45%;border-radius:4px;background:#9796EA"></div></div></div>
+<div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;flex-direction:row;justify-content:space-between"><p style="font-size:24px;color:#12141C">5 others</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#4A4F5E">101K</p></div><div style="height:8px;border-radius:4px;background:#EFEFEB;display:flex"><div style="width:32%;border-radius:4px;background:#BDBCF2"></div></div></div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:16px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:24px 28px">
+<h3 style="font-size:26px;font-weight:600;color:#12141C">Limits &amp; alerts</h3>
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px"><p style="flex:1;font-size:24px;color:#4A4F5E">Monthly limit</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#12141C">1,000,000</p><p style="font-size:24px;font-weight:600;color:#4B4AD6">Edit</p></div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px"><p style="flex:1;font-size:24px;color:#4A4F5E">Alert admins at 90%</p><div style="width:52px;height:30px;border-radius:15px;background:#4B4AD6;display:flex;flex-direction:row;justify-content:flex-end;align-items:center;padding:3px"><div style="width:24px;height:24px;border-radius:12px;background:#FCFCFA"></div></div></div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px"><p style="flex:1;font-size:24px;color:#4A4F5E">Pause sending at 100%</p><div style="width:52px;height:30px;border-radius:15px;background:#4B4AD6;display:flex;flex-direction:row;justify-content:flex-end;align-items:center;padding:3px"><div style="width:24px;height:24px;border-radius:12px;background:#FCFCFA"></div></div></div>
+</div>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7080">Knowledge AI · Design specification · 16</p>
+<aside>The usage page is where the header meter's “View usage” link lands. Three numbers answer the first questions, the daily chart shows the weekday rhythm, and the member breakdown shows who drives usage. Admins set the monthly limit and the two automatic behaviours that power the amber and quota states. Figures are mock data that add up to the 742K shown in the header.</aside>
+</section>
+</div><div class="frame"><section id="models" data-transition="fade" style="background:#F4F4F1;color:#12141C;font-family:'Inter', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:row;gap:56px">
+<div style="width:400px;display:flex;flex-direction:column;gap:24px">
+<p style="font-size:24px;font-weight:600;letter-spacing:2px;color:#4B4AD6">05 · USAGE &amp; SETTINGS</p>
+<h2 style="font-size:48px;font-weight:600;line-height:1.1;letter-spacing:-1px;color:#12141C">AI model settings trade speed for depth in plain words</h2>
+<p style="font-size:24px;line-height:1.45;color:#4A4F5E">Admins pick one default. Options are described by what they do and what they cost, never by version numbers.</p>
+<div style="flex:1"></div>
+<div style="display:flex;flex-direction:column;gap:14px;border-top:1px solid #E4E4DF;padding:20px 0 0">
+<p style="font-size:24px;color:#4A4F5E"><b>Grounding</b> is on by default</p>
+<p style="font-size:24px;color:#4A4F5E"><b>Cost</b> multipliers feed the usage estimate</p>
+<p style="font-size:24px;color:#4A4F5E"><b>Changes</b> apply to new chats only</p>
+</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;box-shadow:0 24px 64px rgba(18,20,28,0.08);overflow:hidden">
+<div style="display:flex;flex-direction:row;align-items:center;border-bottom:1px solid #E4E4DF;padding:12px 28px"><p style="font-size:26px;font-weight:600;color:#12141C">Workspace settings</p></div>
+<div style="display:flex;flex-direction:row;gap:36px;border-bottom:1px solid #E4E4DF;padding:0 28px">
+<p style="font-size:24px;color:#6B7080;padding:12px 0">Usage</p>
+<p style="font-size:24px;font-weight:600;color:#4B4AD6;border-bottom:3px solid #4B4AD6;padding:12px 0">AI models</p>
+<p style="font-size:24px;color:#6B7080;padding:12px 0">Data sources</p>
+<p style="font-size:24px;color:#6B7080;padding:12px 0">Members</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:16px;padding:24px 36px">
+<p style="font-size:24px;font-weight:600;letter-spacing:1px;color:#6B7080">DEFAULT MODEL</p>
+<div style="display:flex;flex-direction:row;gap:16px">
+<div style="flex:1;display:flex;flex-direction:column;gap:8px;border:1px solid #E4E4DF;border-radius:12px;padding:18px 20px">
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px"><div style="width:24px;height:24px;border-radius:12px;border:2px solid #B8BBC4"></div><h3 style="font-size:26px;font-weight:600;color:#12141C">Fast</h3></div>
+<p style="font-size:24px;line-height:1.4;color:#4A4F5E">Quick lookups and short answers.</p>
+<p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#6B7080">≈0.5× tokens</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:8px;border:2px solid #4B4AD6;background:#F6F6FD;border-radius:12px;padding:17px 19px">
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px"><div style="width:24px;height:24px;border-radius:12px;border:7px solid #4B4AD6;background:#FCFCFA"></div><h3 style="font-size:26px;font-weight:600;color:#12141C">Balanced</h3></div>
+<p style="font-size:24px;line-height:1.4;color:#4A4F5E">Best for most questions. Recommended.</p>
+<p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#4B4AD6">1× tokens</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:8px;border:1px solid #E4E4DF;border-radius:12px;padding:18px 20px">
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px"><div style="width:24px;height:24px;border-radius:12px;border:2px solid #B8BBC4"></div><h3 style="font-size:26px;font-weight:600;color:#12141C">Deep</h3></div>
+<p style="font-size:24px;line-height:1.4;color:#4A4F5E">Long documents and multi-step comparisons.</p>
+<p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#6B7080">≈3× tokens</p>
+</div>
+</div>
+<p style="font-size:24px;font-weight:600;letter-spacing:1px;color:#6B7080;padding:8px 0 0">ANSWER BEHAVIOUR</p>
+<div style="display:flex;flex-direction:row;align-items:center;gap:20px;border-bottom:1px solid #EDEDE8;padding:0 0 12px">
+<div style="flex:1;display:flex;flex-direction:column;gap:2px"><p style="font-size:24px;font-weight:600;color:#12141C">Answer only from documents</p><p style="font-size:24px;color:#6B7080">The AI never fills gaps from general knowledge.</p></div>
+<div style="width:52px;height:30px;border-radius:15px;background:#4B4AD6;display:flex;flex-direction:row;justify-content:flex-end;align-items:center;padding:3px"><div style="width:24px;height:24px;border-radius:12px;background:#FCFCFA"></div></div>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:20px;border-bottom:1px solid #EDEDE8;padding:0 0 12px">
+<div style="flex:1;display:flex;flex-direction:column;gap:2px"><p style="font-size:24px;font-weight:600;color:#12141C">Say when nothing is found</p><p style="font-size:24px;color:#6B7080">Shows “I couldn't find this in your documents.”</p></div>
+<div style="width:52px;height:30px;border-radius:15px;background:#4B4AD6;display:flex;flex-direction:row;justify-content:flex-end;align-items:center;padding:3px"><div style="width:24px;height:24px;border-radius:12px;background:#FCFCFA"></div></div>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:20px">
+<div style="flex:1;display:flex;flex-direction:column;gap:2px"><p style="font-size:24px;font-weight:600;color:#12141C">Let members switch model per chat</p><p style="font-size:24px;color:#6B7080">Adds a model picker to the composer.</p></div>
+<div style="width:52px;height:30px;border-radius:15px;background:#D6D6D0;display:flex;flex-direction:row;justify-content:flex-start;align-items:center;padding:3px"><div style="width:24px;height:24px;border-radius:12px;background:#FCFCFA"></div></div>
+</div>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7080">Knowledge AI · Design specification · 17</p>
+<aside>Settings share one page with four tabs. On the AI models tab the admin chooses between three plainly named tiers, each with a token multiplier so the cost is never a surprise. Grounding settings sit right underneath because they matter more to trust than the model choice: by default the AI answers only from documents and says clearly when it cannot find something.</aside>
+</section>
+</div><div class="frame"><section id="sources" data-transition="fade" style="background:#F4F4F1;color:#12141C;font-family:'Inter', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:row;gap:56px">
+<div style="width:400px;display:flex;flex-direction:column;gap:24px">
+<p style="font-size:24px;font-weight:600;letter-spacing:2px;color:#4B4AD6">05 · USAGE &amp; SETTINGS</p>
+<h2 style="font-size:48px;font-weight:600;line-height:1.1;letter-spacing:-1px;color:#12141C">Data sources bring documents in without uploading</h2>
+<p style="font-size:24px;line-height:1.45;color:#4A4F5E">Connected sources sync on a schedule and keep each file's own permissions, so people only get answers from files they can open.</p>
+<div style="flex:1"></div>
+<div style="display:flex;flex-direction:column;gap:14px;border-top:1px solid #E4E4DF;padding:20px 0 0">
+<p style="font-size:24px;color:#4A4F5E"><b>Sync</b> every 6 hours or on demand</p>
+<p style="font-size:24px;color:#4A4F5E"><b>Permissions</b> follow the source</p>
+<p style="font-size:24px;color:#4A4F5E"><b>Deleted</b> at source, removed here</p>
+</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;box-shadow:0 24px 64px rgba(18,20,28,0.08);overflow:hidden">
+<div style="display:flex;flex-direction:row;align-items:center;border-bottom:1px solid #E4E4DF;padding:12px 28px"><p style="font-size:26px;font-weight:600;color:#12141C">Workspace settings</p></div>
+<div style="display:flex;flex-direction:row;gap:36px;border-bottom:1px solid #E4E4DF;padding:0 28px">
+<p style="font-size:24px;color:#6B7080;padding:12px 0">Usage</p>
+<p style="font-size:24px;color:#6B7080;padding:12px 0">AI models</p>
+<p style="font-size:24px;font-weight:600;color:#4B4AD6;border-bottom:3px solid #4B4AD6;padding:12px 0">Data sources</p>
+<p style="font-size:24px;color:#6B7080;padding:12px 0">Members</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:12px;padding:24px 36px">
+<div style="display:flex;flex-direction:row;align-items:center;gap:18px;border:1px solid #E4E4DF;border-radius:12px;padding:16px 20px">
+<p style="width:52px;font-size:24px;font-weight:700;color:#FCFCFA;background:#4B4AD6;border-radius:10px;padding:10px 0;text-align:center">UP</p>
+<div style="flex:1;display:flex;flex-direction:column;gap:2px"><p style="font-size:24px;font-weight:600;color:#12141C">Direct upload</p><p style="font-size:24px;color:#6B7080">Files added in Knowledge AI · 18 documents</p></div>
+<p style="font-size:24px;font-weight:500;color:#4A4F5E;background:#EFEFEB;border-radius:999px;padding:2px 14px">Built in</p>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:18px;border:1px solid #E4E4DF;border-radius:12px;padding:16px 20px">
+<p style="width:52px;font-size:24px;font-weight:700;color:#FCFCFA;background:#1F7A4D;border-radius:10px;padding:10px 0;text-align:center">GD</p>
+<div style="flex:1;display:flex;flex-direction:column;gap:2px"><p style="font-size:24px;font-weight:600;color:#12141C">Google Drive</p><p style="font-size:24px;color:#6B7080">6 documents · synced 12 min ago</p></div>
+<p style="font-size:24px;font-weight:500;color:#1F7A4D;background:#E3F3EA;border-radius:999px;padding:2px 14px">Connected</p>
+<p style="font-size:24px;font-weight:600;color:#4B4AD6">Sync now</p>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:18px;border:1px solid #E4E4DF;border-radius:12px;padding:16px 20px">
+<p style="width:52px;font-size:24px;font-weight:700;color:#FCFCFA;background:#1F7A8C;border-radius:10px;padding:10px 0;text-align:center">SP</p>
+<div style="flex:1;display:flex;flex-direction:column;gap:2px"><p style="font-size:24px;font-weight:600;color:#12141C">SharePoint</p><p style="font-size:24px;color:#6B7080">Security site · 2 of 9 files so far</p></div>
+<p style="font-size:24px;font-weight:500;color:#4B4AD6;background:#ECECFB;border-radius:999px;padding:2px 14px">Syncing</p>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:18px;border:1px solid #E4E4DF;border-radius:12px;padding:16px 20px">
+<p style="width:52px;font-size:24px;font-weight:700;color:#FCFCFA;background:#2F5FB3;border-radius:10px;padding:10px 0;text-align:center">CF</p>
+<div style="flex:1;display:flex;flex-direction:column;gap:2px"><p style="font-size:24px;font-weight:600;color:#12141C">Confluence</p><p style="font-size:24px;color:#6B7080">Spaces and pages</p></div>
+<p style="font-size:24px;font-weight:500;color:#12141C;border:1px solid #E4E4DF;border-radius:8px;padding:6px 16px">Connect</p>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:18px;border:1px solid #E4E4DF;border-radius:12px;padding:16px 20px">
+<p style="width:52px;font-size:24px;font-weight:700;color:#FCFCFA;background:#12141C;border-radius:10px;padding:10px 0;text-align:center">N</p>
+<div style="flex:1;display:flex;flex-direction:column;gap:2px"><p style="font-size:24px;font-weight:600;color:#12141C">Notion</p><p style="font-size:24px;color:#6B7080">Pages and databases</p></div>
+<p style="font-size:24px;font-weight:500;color:#12141C;border:1px solid #E4E4DF;border-radius:8px;padding:6px 16px">Connect</p>
+</div>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7080">Knowledge AI · Design specification · 18</p>
+<aside>Each source is one row: a simple monogram tile, what it brings in, and a status in the same pill language as documents. Synced files appear in the Documents table with their source shown, and go through the same four indexing stages. The counts are mock data that add up to the 26 documents in the library.</aside>
+</section>
+</div><div class="frame"><section id="members" data-transition="fade" style="background:#F4F4F1;color:#12141C;font-family:'Inter', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:row;gap:56px">
+<div style="width:400px;display:flex;flex-direction:column;gap:24px">
+<p style="font-size:24px;font-weight:600;letter-spacing:2px;color:#4B4AD6">05 · USAGE &amp; SETTINGS</p>
+<h2 style="font-size:48px;font-weight:600;line-height:1.1;letter-spacing:-1px;color:#12141C">Roles decide who can ask, add and change</h2>
+<p style="font-size:24px;line-height:1.45;color:#4A4F5E">Four roles cover most teams. Everyone can ask; fewer people can change what the AI knows or how the workspace runs.</p>
+<div style="flex:1"></div>
+<div style="display:flex;flex-direction:column;gap:14px;border-top:1px solid #E4E4DF;padding:20px 0 0">
+<p style="font-size:24px;color:#4A4F5E"><b>Invite</b> by email or company domain</p>
+<p style="font-size:24px;color:#4A4F5E"><b>Viewers</b> still see every citation</p>
+<p style="font-size:24px;color:#4A4F5E"><b>Owner</b> is the only billing role</p>
+</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;box-shadow:0 24px 64px rgba(18,20,28,0.08);overflow:hidden">
+<div style="display:flex;flex-direction:row;align-items:center;gap:16px;border-bottom:1px solid #E4E4DF;padding:12px 28px">
+<p style="font-size:26px;font-weight:600;color:#12141C">Members</p>
+<p style="flex:1;font-size:24px;color:#6B7080">8 members</p>
+<p style="font-size:24px;font-weight:600;color:#FCFCFA;background:#4B4AD6;border-radius:8px;padding:6px 18px">Invite</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;padding:12px 32px 20px">
+<div style="display:flex;flex-direction:row;align-items:center;gap:16px;border-bottom:1px solid #EDEDE8;padding:8px 0">
+<p style="width:56px;font-size:24px;font-weight:600;color:#4B4AD6;background:#ECECFB;border-radius:28px;padding:6px 0;text-align:center">DL</p>
+<p style="width:240px;font-size:24px;font-weight:600;color:#12141C">Dana Levi</p>
+<p style="flex:1;font-size:24px;color:#6B7080">dana@acme.com</p>
+<p style="width:170px;font-size:24px;color:#12141C;padding:4px 14px">Owner</p>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:16px;border-bottom:1px solid #EDEDE8;padding:8px 0">
+<p style="width:56px;font-size:24px;font-weight:600;color:#4B4AD6;background:#ECECFB;border-radius:28px;padding:6px 0;text-align:center">OK</p>
+<p style="width:240px;font-size:24px;font-weight:600;color:#12141C">Omer Katz</p>
+<p style="flex:1;font-size:24px;color:#6B7080">omer@acme.com</p>
+<p style="width:170px;font-size:24px;color:#12141C;border:1px solid #E4E4DF;border-radius:8px;padding:4px 14px">Admin ▾</p>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:16px;border-bottom:1px solid #EDEDE8;padding:8px 0">
+<p style="width:56px;font-size:24px;font-weight:600;color:#4B4AD6;background:#ECECFB;border-radius:28px;padding:6px 0;text-align:center">NB</p>
+<p style="width:240px;font-size:24px;font-weight:600;color:#12141C">Noa Ben-David</p>
+<p style="flex:1;font-size:24px;color:#6B7080">noa@acme.com</p>
+<p style="width:170px;font-size:24px;color:#12141C;border:1px solid #E4E4DF;border-radius:8px;padding:4px 14px">Editor ▾</p>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:16px;border-bottom:1px solid #EDEDE8;padding:8px 0">
+<p style="width:56px;font-size:24px;font-weight:600;color:#4B4AD6;background:#ECECFB;border-radius:28px;padding:6px 0;text-align:center">YM</p>
+<p style="width:240px;font-size:24px;font-weight:600;color:#12141C">Yossi Mizrahi</p>
+<p style="flex:1;font-size:24px;color:#6B7080">yossi@acme.com</p>
+<p style="width:170px;font-size:24px;color:#12141C;border:1px solid #E4E4DF;border-radius:8px;padding:4px 14px">Viewer ▾</p>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:16px;padding:8px 0">
+<p style="width:56px;font-size:24px;font-weight:600;color:#6B7080;background:#EFEFEB;border-radius:28px;padding:6px 0;text-align:center">M</p>
+<p style="width:240px;font-size:24px;color:#6B7080">Invitation sent</p>
+<p style="flex:1;font-size:24px;color:#6B7080">maya@acme.com</p>
+<p style="width:170px;font-size:24px;font-weight:600;color:#4B4AD6;padding:4px 14px">Resend</p>
+</div>
+<div style="flex:1"></div>
+<p style="font-size:24px;font-weight:600;letter-spacing:1px;color:#6B7080;padding:0 0 8px">PERMISSIONS</p>
+<div style="display:grid;grid-template-columns:1fr 140px 140px 140px 140px;background:#F7F7F4;border:1px solid #E4E4DF;border-radius:12px;padding:4px 20px">
+<p style="font-size:24px;font-weight:600;color:#6B7080;padding:8px 0;border-bottom:1px solid #E4E4DF">Capability</p><p style="font-size:24px;font-weight:600;color:#6B7080;padding:8px 0;border-bottom:1px solid #E4E4DF">Owner</p><p style="font-size:24px;font-weight:600;color:#6B7080;padding:8px 0;border-bottom:1px solid #E4E4DF">Admin</p><p style="font-size:24px;font-weight:600;color:#6B7080;padding:8px 0;border-bottom:1px solid #E4E4DF">Editor</p><p style="font-size:24px;font-weight:600;color:#6B7080;padding:8px 0;border-bottom:1px solid #E4E4DF">Viewer</p>
+<p style="font-size:24px;color:#12141C;padding:6px 0">Ask, search, view sources</p><p style="font-size:24px;font-weight:700;color:#4B4AD6;padding:6px 0">✓</p><p style="font-size:24px;font-weight:700;color:#4B4AD6;padding:6px 0">✓</p><p style="font-size:24px;font-weight:700;color:#4B4AD6;padding:6px 0">✓</p><p style="font-size:24px;font-weight:700;color:#4B4AD6;padding:6px 0">✓</p>
+<p style="font-size:24px;color:#12141C;padding:6px 0">Upload and edit documents</p><p style="font-size:24px;font-weight:700;color:#4B4AD6;padding:6px 0">✓</p><p style="font-size:24px;font-weight:700;color:#4B4AD6;padding:6px 0">✓</p><p style="font-size:24px;font-weight:700;color:#4B4AD6;padding:6px 0">✓</p><p style="font-size:24px;color:#B8BBC4;padding:6px 0">–</p>
+<p style="font-size:24px;color:#12141C;padding:6px 0">Models, sources, members</p><p style="font-size:24px;font-weight:700;color:#4B4AD6;padding:6px 0">✓</p><p style="font-size:24px;font-weight:700;color:#4B4AD6;padding:6px 0">✓</p><p style="font-size:24px;color:#B8BBC4;padding:6px 0">–</p><p style="font-size:24px;color:#B8BBC4;padding:6px 0">–</p>
+<p style="font-size:24px;color:#12141C;padding:6px 0">Billing</p><p style="font-size:24px;font-weight:700;color:#4B4AD6;padding:6px 0">✓</p><p style="font-size:24px;color:#B8BBC4;padding:6px 0">–</p><p style="font-size:24px;color:#B8BBC4;padding:6px 0">–</p><p style="font-size:24px;color:#B8BBC4;padding:6px 0">–</p>
+</div>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7080">Knowledge AI · Design specification · 19</p>
+<aside>Members is a short list with the role as an inline dropdown, so changing a role is one click and one confirmation. Pending invitations stay in the list with a Resend action. The permission matrix is shown on the page itself, so nobody has to guess what a role allows. Names and emails are mock data.</aside>
+</section>
+</div><div class="frame"><section id="system" data-transition="fade" style="background:#F4F4F1;color:#12141C;font-family:'Inter', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:32px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<p style="font-size:24px;font-weight:600;letter-spacing:2px;color:#4B4AD6">06 · DESIGN SYSTEM</p>
+<h2 style="font-size:56px;font-weight:600;line-height:1.1;letter-spacing:-1px;color:#12141C">A quiet neutral base with one indigo voice</h2>
+</div>
+<div style="flex:1;display:flex;flex-direction:row;gap:56px">
+<div style="width:1000px;display:flex;flex-direction:column;gap:16px">
+<p style="font-size:24px;font-weight:600;letter-spacing:1px;color:#6B7080">COLOUR</p>
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:20px">
+<div style="display:flex;flex-direction:column;gap:6px"><div style="height:64px;border-radius:10px;background:#F4F4F1;border:1px solid #D6D6D0"></div><p style="font-size:24px;font-weight:600;color:#12141C">Canvas</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#6B7080">#F4F4F1</p></div>
+<div style="display:flex;flex-direction:column;gap:6px"><div style="height:64px;border-radius:10px;background:#FCFCFA;border:1px solid #D6D6D0"></div><p style="font-size:24px;font-weight:600;color:#12141C">Surface</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#6B7080">#FCFCFA</p></div>
+<div style="display:flex;flex-direction:column;gap:6px"><div style="height:64px;border-radius:10px;background:#E4E4DF"></div><p style="font-size:24px;font-weight:600;color:#12141C">Border</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#6B7080">#E4E4DF</p></div>
+<div style="display:flex;flex-direction:column;gap:6px"><div style="height:64px;border-radius:10px;background:#12141C"></div><p style="font-size:24px;font-weight:600;color:#12141C">Text</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#6B7080">#12141C</p></div>
+<div style="display:flex;flex-direction:column;gap:6px"><div style="height:64px;border-radius:10px;background:#4A4F5E"></div><p style="font-size:24px;font-weight:600;color:#12141C">Text secondary</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#6B7080">#4A4F5E</p></div>
+<div style="display:flex;flex-direction:column;gap:6px"><div style="height:64px;border-radius:10px;background:#6B7080"></div><p style="font-size:24px;font-weight:600;color:#12141C">Text muted</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#6B7080">#6B7080</p></div>
+<div style="display:flex;flex-direction:column;gap:6px"><div style="height:64px;border-radius:10px;background:#4B4AD6"></div><p style="font-size:24px;font-weight:600;color:#12141C">Indigo 600</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#6B7080">#4B4AD6</p></div>
+<div style="display:flex;flex-direction:column;gap:6px"><div style="height:64px;border-radius:10px;background:#ECECFB"></div><p style="font-size:24px;font-weight:600;color:#12141C">Indigo 50</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#6B7080">#ECECFB</p></div>
+<div style="display:flex;flex-direction:column;gap:6px"><div style="height:64px;border-radius:10px;background:#1F7A4D"></div><p style="font-size:24px;font-weight:600;color:#12141C">Ready</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#6B7080">#1F7A4D</p></div>
+<div style="display:flex;flex-direction:column;gap:6px"><div style="height:64px;border-radius:10px;background:#D98E04"></div><p style="font-size:24px;font-weight:600;color:#12141C">Warning</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#6B7080">#D98E04</p></div>
+<div style="display:flex;flex-direction:column;gap:6px"><div style="height:64px;border-radius:10px;background:#C8372D"></div><p style="font-size:24px;font-weight:600;color:#12141C">Failed</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#6B7080">#C8372D</p></div>
+<div style="display:flex;flex-direction:column;gap:6px"><div style="height:64px;border-radius:10px;background:#8E8CF8"></div><p style="font-size:24px;font-weight:600;color:#12141C">Indigo 400</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#6B7080">#8E8CF8</p></div>
+</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:12px">
+<p style="font-size:24px;font-weight:600;letter-spacing:1px;color:#6B7080">TYPE · PRODUCT SIZES AT 1440PX</p>
+<div style="display:flex;flex-direction:row;align-items:baseline;justify-content:space-between;border-bottom:1px solid #E4E4DF;padding:6px 0 10px"><p style="font-size:40px;font-weight:600;letter-spacing:-1px;color:#12141C">Page title</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#6B7080">24/32 · 600</p></div>
+<div style="display:flex;flex-direction:row;align-items:baseline;justify-content:space-between;border-bottom:1px solid #E4E4DF;padding:6px 0 10px"><p style="font-size:32px;font-weight:600;color:#12141C">Answer heading</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#6B7080">18/26 · 600</p></div>
+<div style="display:flex;flex-direction:row;align-items:baseline;justify-content:space-between;border-bottom:1px solid #E4E4DF;padding:6px 0 10px"><p style="font-size:28px;color:#12141C">Body text</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#6B7080">15/24 · 400</p></div>
+<div style="display:flex;flex-direction:row;align-items:baseline;justify-content:space-between;border-bottom:1px solid #E4E4DF;padding:6px 0 10px"><p style="font-size:24px;color:#6B7080">Caption and labels</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#6B7080">13/18 · 400</p></div>
+<div style="display:flex;flex-direction:row;align-items:baseline;justify-content:space-between;border-bottom:1px solid #E4E4DF;padding:6px 0 10px"><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#12141C">742K / 1M</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#6B7080">Mono 13 · 500</p></div>
+<div style="flex:1"></div>
+<p style="font-size:24px;font-weight:600;letter-spacing:1px;color:#6B7080">SHAPE &amp; SPACE</p>
+<p style="font-size:24px;color:#4A4F5E"><b>Radius</b> 6 · 8 · 12 · 16</p>
+<p style="font-size:24px;color:#4A4F5E"><b>Spacing</b> 4-pt grid: 4 · 8 · 12 · 16 · 24 · 32</p>
+<p style="font-size:24px;color:#4A4F5E"><b>Shadow</b> only on floating layers</p>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7080">Knowledge AI · Design specification · 20</p>
+<aside>Colour is mostly warm neutrals so documents and answers carry the screen. Indigo is the single action and selection colour, and the three status colours are reserved for document status and usage states, never decoration. Type uses Inter for everything except numbers that count, such as tokens and file sizes, which use JetBrains Mono so they line up. Sizes on the right are the product's real sizes at a 1440px viewport; the samples are enlarged for the slide.</aside>
+</section>
+</div><div class="frame"><section id="components" data-transition="fade" style="background:#F4F4F1;color:#12141C;font-family:'Inter', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:28px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<p style="font-size:24px;font-weight:600;letter-spacing:2px;color:#4B4AD6">06 · DESIGN SYSTEM</p>
+<h2 style="font-size:56px;font-weight:600;line-height:1.1;letter-spacing:-1px;color:#12141C">A small kit of components, used the same way</h2>
+</div>
+<div style="flex:1;display:flex;flex-direction:row;gap:28px">
+<div style="flex:1;display:flex;flex-direction:column;gap:16px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:24px 28px">
+<h3 style="font-size:26px;font-weight:600;color:#12141C">Buttons</h3>
+<div style="display:flex;flex-direction:row;flex-wrap:wrap;gap:12px">
+<p style="font-size:24px;font-weight:600;color:#FCFCFA;background:#4B4AD6;border-radius:8px;padding:6px 18px">Primary</p>
+<p style="font-size:24px;font-weight:500;color:#12141C;border:1px solid #E4E4DF;border-radius:8px;padding:6px 18px">Secondary</p>
+<p style="font-size:24px;font-weight:600;color:#4B4AD6;padding:6px 10px">Ghost</p>
+<p style="font-size:24px;font-weight:600;color:#FCFCFA;background:#C8372D;border-radius:8px;padding:6px 18px">Delete</p>
+</div>
+<div style="flex:1"></div>
+<p style="font-size:24px;color:#6B7080">One primary per view; danger only for loss.</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:16px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:24px 28px">
+<h3 style="font-size:26px;font-weight:600;color:#12141C">Status pills</h3>
+<div style="display:flex;flex-direction:row;flex-wrap:wrap;gap:12px">
+<p style="font-size:24px;font-weight:500;color:#1F7A4D;background:#E3F3EA;border-radius:999px;padding:2px 14px">Ready</p>
+<p style="font-size:24px;font-weight:500;color:#4B4AD6;background:#ECECFB;border-radius:999px;padding:2px 14px">Processing</p>
+<p style="font-size:24px;font-weight:500;color:#4A4F5E;background:#EFEFEB;border-radius:999px;padding:2px 14px">Uploading</p>
+<p style="font-size:24px;font-weight:500;color:#C8372D;background:#FBE6E4;border-radius:999px;padding:2px 14px">Failed</p>
+</div>
+<div style="flex:1"></div>
+<p style="font-size:24px;color:#6B7080">Same words and colours in every view.</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:16px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:24px 28px">
+<h3 style="font-size:26px;font-weight:600;color:#12141C">Chips and citations</h3>
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px">
+<p style="font-size:24px;font-weight:500;color:#12141C;border:1px solid #E4E4DF;border-radius:8px;padding:2px 12px">All documents ▾</p>
+<p style="font-size:24px;font-weight:700;color:#4B4AD6;background:#ECECFB;border-radius:6px;padding:0 10px">1</p>
+</div>
+<p style="font-size:24px;color:#12141C;border:1px solid #E4E4DF;background:#F7F7F4;border-radius:8px;padding:4px 12px;align-self:flex-start"><span style="color:#4B4AD6"><b>2</b></span>  System Design.docx · p.18</p>
+<div style="flex:1"></div>
+<p style="font-size:24px;color:#6B7080">Scope chip, citation marker, source chip.</p>
+</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:row;gap:28px">
+<div style="flex:1;display:flex;flex-direction:column;gap:12px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:24px 28px">
+<h3 style="font-size:26px;font-weight:600;color:#12141C">Inputs</h3>
+<p style="font-size:24px;color:#8A8F9C;border:1px solid #D6D6D0;border-radius:10px;padding:8px 14px">Search by name…</p>
+<p style="font-size:24px;color:#12141C;border:1px solid #4B4AD6;border-radius:10px;padding:8px 14px;box-shadow:0 0 0 3px #DCDCF8">rollback</p>
+<p style="font-size:24px;color:#12141C;border:1px solid #C8372D;border-radius:10px;padding:8px 14px">Collection name</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:16px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:24px 28px">
+<h3 style="font-size:26px;font-weight:600;color:#12141C">Toggles and tabs</h3>
+<div style="display:flex;flex-direction:row;align-items:center;gap:16px">
+<div style="width:52px;height:30px;border-radius:15px;background:#4B4AD6;display:flex;flex-direction:row;justify-content:flex-end;align-items:center;padding:3px"><div style="width:24px;height:24px;border-radius:12px;background:#FCFCFA"></div></div>
+<p style="font-size:24px;color:#12141C">On</p>
+<div style="width:52px;height:30px;border-radius:15px;background:#D6D6D0;display:flex;flex-direction:row;justify-content:flex-start;align-items:center;padding:3px"><div style="width:24px;height:24px;border-radius:12px;background:#FCFCFA"></div></div>
+<p style="font-size:24px;color:#12141C">Off</p>
+</div>
+<div style="display:flex;flex-direction:row;gap:28px;border-bottom:1px solid #E4E4DF">
+<p style="font-size:24px;font-weight:600;color:#4B4AD6;border-bottom:3px solid #4B4AD6;padding:0 0 8px">Active</p>
+<p style="font-size:24px;color:#6B7080;padding:0 0 8px">Tab</p>
+<p style="font-size:24px;color:#6B7080;padding:0 0 8px">Tab</p>
+</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:12px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:24px 28px">
+<h3 style="font-size:26px;font-weight:600;color:#12141C">Feedback</h3>
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px;background:#12141C;border-radius:10px;padding:10px 16px">
+<svg aria-label="CheckCircle" viewBox="0 0 24 24" width="24" height="24" style="flex:none;width:24px;height:24px" fill="none" stroke="#7FD1A5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+<p style="flex:1;font-size:24px;color:#F2F2F6">3 files ready to ask</p>
+<p style="font-size:24px;font-weight:600;color:#8E8CF8">View</p>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px;background:#FDF1DC;border:1px solid #F0D49A;border-radius:10px;padding:10px 16px">
+<svg aria-label="Warning" viewBox="0 0 24 24" width="24" height="24" style="flex:none;width:24px;height:24px" fill="none" stroke="#9A5B00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+<p style="flex:1;font-size:24px;color:#12141C">90% of tokens used</p>
+</div>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7080">Knowledge AI · Design specification · 21</p>
+<aside>Six families cover every screen in this spec. Buttons come in four kinds with one primary per view. Status pills, chips and citation markers are the trust vocabulary and must look identical wherever they appear. Inputs show default, focused with an indigo ring, and error with a red border. Toasts are dark and short; warnings are amber banners.</aside>
+</section>
+</div><div class="frame"><section id="dark" data-transition="fade" style="background:#0D0F14;color:#E6E7EC;font-family:'Inter', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:32px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<p style="font-size:24px;font-weight:600;letter-spacing:2px;color:#8E8CF8">06 · DESIGN SYSTEM</p>
+<h2 style="font-size:56px;font-weight:600;line-height:1.1;letter-spacing:-1px;color:#F2F2F6">Dark mode swaps tokens, never the layout</h2>
+</div>
+<div style="flex:1;display:flex;flex-direction:row;gap:48px">
+<div style="flex:1;display:flex;flex-direction:column;background:#14171F;border:1px solid #272B37;border-radius:16px;box-shadow:0 40px 120px rgba(0,0,0,0.5);overflow:hidden">
+<div style="display:flex;flex-direction:row;align-items:center;justify-content:space-between;border-bottom:1px solid #272B37;padding:12px 28px">
+<p style="font-size:26px;font-weight:600;color:#E6E7EC">System Architecture</p>
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px;border:1px solid #272B37;border-radius:8px;padding:4px 12px">
+<p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#9096A6">748K / 1M</p>
+<div style="width:96px;height:6px;border-radius:3px;background:#272B37;display:flex"><div style="width:72px;border-radius:3px;background:#6D6BF0"></div></div>
+</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:18px;padding:28px 48px 24px">
+<div style="display:flex;flex-direction:row;justify-content:flex-end"><p style="font-size:24px;color:#E6E7EC;background:#1B1F29;border-radius:12px;padding:12px 18px">What is the main architecture?</p></div>
+<div style="display:flex;flex-direction:row;gap:18px">
+<svg aria-label="" data-alt="decorative" width="36" height="36" viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="#6D6BF0"/><rect x="10" y="11" width="20" height="3.5" rx="1.75" fill="#F4F4F8"/><rect x="10" y="18.25" width="14" height="3.5" rx="1.75" fill="#F4F4F8"/><rect x="10" y="25.5" width="9" height="3.5" rx="1.75" fill="#F4F4F8"/><circle cx="27.5" cy="27.25" r="3.25" fill="#F4F4F8"/></svg>
+<div style="flex:1;display:flex;flex-direction:column;gap:12px">
+<h3 style="font-size:28px;font-weight:600;color:#F2F2F6">A three-layer, event-driven architecture</h3>
+<p style="font-size:24px;line-height:1.5;color:#C9CCD6">All layers talk through a message queue <span style="color:#8E8CF8"><b>[1]</b></span>, so services never call each other directly.</p>
+<div style="display:flex;flex-direction:row;gap:10px;flex-wrap:wrap">
+<p style="font-size:24px;color:#E6E7EC;border:1px solid #272B37;background:#1B1F29;border-radius:8px;padding:4px 12px"><span style="color:#8E8CF8"><b>1</b></span>  Architecture Overview.pptx · Slide 12</p>
+</div>
+</div>
+</div>
+<div style="flex:1"></div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:16px;border:1px solid #2E3340;border-radius:16px;background:#1B1F29;padding:14px 20px">
+<p style="flex:1;font-size:24px;color:#9096A6">Ask a follow-up...</p>
+<p style="font-size:24px;font-weight:600;color:#F4F4F8;background:#6D6BF0;border-radius:8px;padding:2px 14px">↑</p>
+</div>
+</div>
+</div>
+<div style="width:600px;display:flex;flex-direction:column;gap:10px">
+<p style="font-size:24px;font-weight:600;letter-spacing:1px;color:#9096A6;padding:0 0 4px">TOKEN MAPPING · LIGHT → DARK</p>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px;border-bottom:1px solid #272B37;padding:0 0 8px"><div style="width:36px;height:36px;border-radius:8px;background:#F4F4F1"></div><div style="width:36px;height:36px;border-radius:8px;background:#0D0F14;border:1px solid #3A3F4D"></div><p style="width:170px;font-size:24px;font-weight:600;color:#E6E7EC">Canvas</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#9096A6">#F4F4F1 → #0D0F14</p></div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px;border-bottom:1px solid #272B37;padding:0 0 8px"><div style="width:36px;height:36px;border-radius:8px;background:#FCFCFA"></div><div style="width:36px;height:36px;border-radius:8px;background:#14171F;border:1px solid #3A3F4D"></div><p style="width:170px;font-size:24px;font-weight:600;color:#E6E7EC">Surface</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#9096A6">#FCFCFA → #14171F</p></div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px;border-bottom:1px solid #272B37;padding:0 0 8px"><div style="width:36px;height:36px;border-radius:8px;background:#F7F7F4"></div><div style="width:36px;height:36px;border-radius:8px;background:#1B1F29;border:1px solid #3A3F4D"></div><p style="width:170px;font-size:24px;font-weight:600;color:#E6E7EC">Raised</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#9096A6">#F7F7F4 → #1B1F29</p></div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px;border-bottom:1px solid #272B37;padding:0 0 8px"><div style="width:36px;height:36px;border-radius:8px;background:#E4E4DF"></div><div style="width:36px;height:36px;border-radius:8px;background:#272B37;border:1px solid #3A3F4D"></div><p style="width:170px;font-size:24px;font-weight:600;color:#E6E7EC">Border</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#9096A6">#E4E4DF → #272B37</p></div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px;border-bottom:1px solid #272B37;padding:0 0 8px"><div style="width:36px;height:36px;border-radius:8px;background:#12141C;border:1px solid #3A3F4D"></div><div style="width:36px;height:36px;border-radius:8px;background:#E6E7EC"></div><p style="width:170px;font-size:24px;font-weight:600;color:#E6E7EC">Text</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#9096A6">#12141C → #E6E7EC</p></div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px;border-bottom:1px solid #272B37;padding:0 0 8px"><div style="width:36px;height:36px;border-radius:8px;background:#4A4F5E"></div><div style="width:36px;height:36px;border-radius:8px;background:#9096A6"></div><p style="width:170px;font-size:24px;font-weight:600;color:#E6E7EC">Secondary</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#9096A6">#4A4F5E → #9096A6</p></div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px;border-bottom:1px solid #272B37;padding:0 0 8px"><div style="width:36px;height:36px;border-radius:8px;background:#4B4AD6"></div><div style="width:36px;height:36px;border-radius:8px;background:#8E8CF8"></div><p style="width:170px;font-size:24px;font-weight:600;color:#E6E7EC">Accent</p><p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#9096A6">#4B4AD6 → #8E8CF8</p></div>
+<div style="flex:1"></div>
+<p style="font-size:24px;line-height:1.45;color:#9096A6">Fills on dark use #6D6BF0; status colours lighten one step.</p>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#9096A6">Knowledge AI · Design specification · 22</p>
+<aside>Dark mode is a token swap: the same layout, spacing and components, with each colour token mapped to a dark value. Surfaces get lighter as they rise, from the canvas to raised cards, instead of relying on shadows. Indigo text lightens to keep contrast, and filled buttons use a slightly brighter indigo. The mode follows the system setting, with a manual switch in the account menu.</aside>
+</section>
+</div><div class="frame"><section id="states" data-transition="fade" style="background:#F4F4F1;color:#12141C;font-family:'Inter', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:28px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<p style="font-size:24px;font-weight:600;letter-spacing:2px;color:#4B4AD6">06 · DESIGN SYSTEM</p>
+<h2 style="font-size:56px;font-weight:600;line-height:1.1;letter-spacing:-1px;color:#12141C">Every screen plans for empty, loading and failure</h2>
+</div>
+<div style="flex:1;display:flex;flex-direction:row;gap:28px">
+<div style="flex:1;display:flex;flex-direction:column;gap:12px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:24px 28px">
+<p style="font-size:24px;font-weight:600;letter-spacing:1px;color:#6B7080">EMPTY LIBRARY</p>
+<div style="display:flex;flex-direction:row;gap:16px">
+<div style="width:52px;height:52px;border-radius:10px;background:#ECECFB;display:flex;align-items:center;justify-content:center"><svg aria-label="Book" viewBox="0 0 24 24" width="28" height="28" style="flex:none;width:28px;height:28px" fill="none" stroke="#4B4AD6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></div>
+<div style="flex:1;display:flex;flex-direction:column;gap:4px"><p style="font-size:26px;font-weight:600;color:#12141C">No documents yet</p><p style="font-size:24px;color:#6B7080">Upload files or connect a source to start asking.</p></div>
+</div>
+<div style="flex:1"></div>
+<p style="font-size:24px;font-weight:600;color:#FCFCFA;background:#4B4AD6;border-radius:8px;padding:6px 18px;align-self:flex-start">Upload documents</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:12px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:24px 28px">
+<p style="font-size:24px;font-weight:600;letter-spacing:1px;color:#6B7080">LOADING AN ANSWER</p>
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px">
+<svg aria-label="" data-alt="decorative" width="32" height="32" viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="#4B4AD6"/><rect x="10" y="11" width="20" height="3.5" rx="1.75" fill="#FCFCFA"/><rect x="10" y="18.25" width="14" height="3.5" rx="1.75" fill="#FCFCFA"/><rect x="10" y="25.5" width="9" height="3.5" rx="1.75" fill="#FCFCFA"/><circle cx="27.5" cy="27.25" r="3.25" fill="#FCFCFA"/></svg>
+<p style="font-size:24px;color:#6B7080">Searching 24 documents…</p>
+</div>
+<div style="height:18px;border-radius:6px;background:#ECECEA"></div>
+<div style="width:380px;height:18px;border-radius:6px;background:#ECECEA"></div>
+<div style="width:260px;height:18px;border-radius:6px;background:#ECECEA"></div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:12px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:24px 28px">
+<p style="font-size:24px;font-weight:600;letter-spacing:1px;color:#6B7080">NOTHING FOUND</p>
+<p style="font-size:24px;font-weight:600;color:#12141C">I couldn't find this in your documents.</p>
+<p style="font-size:24px;color:#6B7080">Try other words, or widen the scope.</p>
+<div style="flex:1"></div>
+<div style="display:flex;flex-direction:row;gap:12px">
+<p style="font-size:24px;font-weight:500;color:#12141C;border:1px solid #E4E4DF;border-radius:8px;padding:4px 14px">Widen scope</p>
+<p style="font-size:24px;font-weight:500;color:#12141C;border:1px solid #E4E4DF;border-radius:8px;padding:4px 14px">Upload a file</p>
+</div>
+</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:row;gap:28px">
+<div style="flex:1;display:flex;flex-direction:column;gap:12px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:24px 28px">
+<p style="font-size:24px;font-weight:600;letter-spacing:1px;color:#6B7080">UPLOAD FAILED</p>
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px"><p style="flex:1;font-size:24px;color:#12141C">Payroll 2026.xlsx</p><p style="font-size:24px;font-weight:500;color:#C8372D;background:#FBE6E4;border-radius:999px;padding:2px 14px">Failed</p></div>
+<p style="font-size:24px;color:#C8372D">Password-protected. Remove it and retry.</p>
+<div style="flex:1"></div>
+<div style="display:flex;flex-direction:row;gap:12px">
+<p style="font-size:24px;font-weight:600;color:#FCFCFA;background:#4B4AD6;border-radius:8px;padding:4px 16px">Retry</p>
+<p style="font-size:24px;font-weight:500;color:#12141C;border:1px solid #E4E4DF;border-radius:8px;padding:4px 16px">Replace file</p>
+</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:12px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:24px 28px">
+<p style="font-size:24px;font-weight:600;letter-spacing:1px;color:#6B7080">CONNECTION LOST</p>
+<div style="display:flex;flex-direction:row;gap:12px;background:#FDF1DC;border:1px solid #F0D49A;border-radius:10px;padding:12px 16px">
+<svg aria-label="Warning" viewBox="0 0 24 24" width="24" height="24" style="flex:none;width:24px;height:24px" fill="none" stroke="#9A5B00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+<p style="flex:1;font-size:24px;line-height:1.4;color:#12141C">Your message will send when you're back online.</p>
+</div>
+<div style="flex:1"></div>
+<p style="font-size:24px;font-weight:600;color:#4B4AD6">Retry now</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:12px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:24px 28px">
+<p style="font-size:24px;font-weight:600;letter-spacing:1px;color:#6B7080">NO SEARCH RESULTS</p>
+<p style="font-size:24px;font-weight:600;color:#12141C">No passages match “kubernetes”.</p>
+<p style="font-size:24px;color:#6B7080">Keyword search is on. Semantic search finds related wording.</p>
+<div style="flex:1"></div>
+<p style="font-size:24px;font-weight:500;color:#12141C;border:1px solid #E4E4DF;border-radius:8px;padding:4px 14px;align-self:flex-start">Try semantic search</p>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7080">Knowledge AI · Design specification · 23</p>
+<aside>Each state tells the user what happened and offers the next step in the same card. Loading shows skeleton lines and says what is being searched, so waiting still builds trust. Nothing found is an honest answer, not an error, and the AI never invents one. Failures name the cause in plain words. Offline keeps the message queued instead of losing it.</aside>
+</section>
+</div><div class="frame"><section id="responsive" data-transition="fade" style="background:#F4F4F1;color:#12141C;font-family:'Inter', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:32px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<p style="font-size:24px;font-weight:600;letter-spacing:2px;color:#4B4AD6">06 · DESIGN SYSTEM</p>
+<h2 style="font-size:56px;font-weight:600;line-height:1.1;letter-spacing:-1px;color:#12141C">Desktop-first, still usable on a laptop or phone</h2>
+</div>
+<div style="flex:1;display:flex;flex-direction:row;gap:48px;align-items:flex-start">
+<div style="width:520px;display:flex;flex-direction:column;gap:18px">
+<div style="height:330px;display:flex;flex-direction:row;background:#FCFCFA;border:2px solid #D6D6D0;border-radius:12px;overflow:hidden">
+<div style="width:96px;display:flex;flex-direction:column;gap:10px;background:#F7F7F4;border-right:2px solid #E4E4DF;padding:16px 12px">
+<div style="width:40px;height:16px;border-radius:5px;background:#4B4AD6"></div>
+<div style="height:10px;border-radius:5px;background:#D6D6D0"></div>
+<div style="height:10px;border-radius:5px;background:#D6D6D0"></div>
+<div style="height:10px;border-radius:5px;background:#D6D6D0"></div>
+<div style="height:10px;border-radius:5px;background:#D6D6D0"></div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:10px;padding:16px 18px">
+<div style="width:90px;height:12px;border-radius:6px;background:#E4E4DF;align-self:flex-end"></div>
+<div style="width:120px;height:14px;border-radius:7px;background:#EFEFEB;align-self:flex-end"></div>
+<div style="width:180px;height:10px;border-radius:5px;background:#D6D6D0"></div>
+<div style="width:160px;height:10px;border-radius:5px;background:#D6D6D0"></div>
+<div style="width:120px;height:10px;border-radius:5px;background:#D6D6D0"></div>
+<div style="flex:1"></div>
+<div style="height:30px;border-radius:8px;border:2px solid #D6D6D0"></div>
+</div>
+<div style="width:150px;display:flex;flex-direction:column;gap:10px;background:#F6F6FD;border-left:3px solid #4B4AD6;padding:16px 14px">
+<div style="height:10px;border-radius:5px;background:#BDBCF2"></div>
+<div style="height:60px;border-radius:6px;background:#DCDCF8"></div>
+<div style="height:10px;border-radius:5px;background:#BDBCF2"></div>
+<div style="width:80px;height:10px;border-radius:5px;background:#BDBCF2"></div>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:6px"><p style="font-size:26px;font-weight:600;color:#12141C">1280px and up · Full</p><p style="font-size:24px;line-height:1.4;color:#4A4F5E">Sidebar, chat and the 420px source panel side by side.</p></div>
+</div>
+<div style="width:400px;display:flex;flex-direction:column;gap:18px">
+<div style="height:330px;display:flex;flex-direction:row;background:#FCFCFA;border:2px solid #D6D6D0;border-radius:12px;overflow:hidden">
+<div style="width:36px;display:flex;flex-direction:column;gap:12px;background:#F7F7F4;border-right:2px solid #E4E4DF;padding:14px 8px">
+<div style="height:16px;border-radius:5px;background:#4B4AD6"></div>
+<div style="height:14px;border-radius:4px;background:#D6D6D0"></div>
+<div style="height:14px;border-radius:4px;background:#D6D6D0"></div>
+<div style="height:14px;border-radius:4px;background:#D6D6D0"></div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:10px;padding:16px 18px">
+<div style="width:90px;height:12px;border-radius:6px;background:#E4E4DF;align-self:flex-end"></div>
+<div style="width:150px;height:10px;border-radius:5px;background:#D6D6D0"></div>
+<div style="width:120px;height:10px;border-radius:5px;background:#D6D6D0"></div>
+<div style="flex:1"></div>
+<div style="height:30px;border-radius:8px;border:2px solid #D6D6D0"></div>
+</div>
+<div style="width:150px;display:flex;flex-direction:column;gap:10px;background:#F6F6FD;border-left:3px solid #4B4AD6;padding:16px 14px;box-shadow:-12px 0 24px rgba(18,20,28,0.12)">
+<div style="height:10px;border-radius:5px;background:#BDBCF2"></div>
+<div style="height:60px;border-radius:6px;background:#DCDCF8"></div>
+<div style="height:10px;border-radius:5px;background:#BDBCF2"></div>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:6px"><p style="font-size:26px;font-weight:600;color:#12141C">1024–1279px · Compact</p><p style="font-size:24px;line-height:1.4;color:#4A4F5E">Sidebar folds to a 64px icon rail; sources overlay the chat.</p></div>
+</div>
+<div style="width:300px;display:flex;flex-direction:column;gap:18px">
+<div style="height:330px;display:flex;flex-direction:column;gap:10px;background:#FCFCFA;border:2px solid #D6D6D0;border-radius:12px;overflow:hidden;padding:16px 18px">
+<div style="display:flex;flex-direction:row;justify-content:space-between;align-items:center"><p style="font-size:24px;color:#6B7080">☰</p><div style="width:80px;height:12px;border-radius:6px;background:#E4E4DF"></div></div>
+<div style="width:120px;height:14px;border-radius:7px;background:#EFEFEB;align-self:flex-end"></div>
+<div style="width:200px;height:10px;border-radius:5px;background:#D6D6D0"></div>
+<div style="width:160px;height:10px;border-radius:5px;background:#D6D6D0"></div>
+<div style="flex:1"></div>
+<div style="height:30px;border-radius:8px;border:2px solid #D6D6D0"></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:6px"><p style="font-size:26px;font-weight:600;color:#12141C">768–1023px · Tablet</p><p style="font-size:24px;line-height:1.4;color:#4A4F5E">Sidebar becomes a drawer; sources open full-screen.</p></div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:18px">
+<div style="width:180px;height:330px;display:flex;flex-direction:column;gap:10px;background:#FCFCFA;border:2px solid #D6D6D0;border-radius:24px;overflow:hidden;padding:18px 14px">
+<div style="display:flex;flex-direction:row;justify-content:space-between;align-items:center"><p style="font-size:24px;color:#6B7080">☰</p><div style="width:22px;height:22px;border-radius:11px;border:4px solid #4B4AD6"></div></div>
+<div style="width:90px;height:14px;border-radius:7px;background:#EFEFEB;align-self:flex-end"></div>
+<div style="width:130px;height:10px;border-radius:5px;background:#D6D6D0"></div>
+<div style="width:100px;height:10px;border-radius:5px;background:#D6D6D0"></div>
+<div style="flex:1"></div>
+<div style="height:30px;border-radius:8px;border:2px solid #D6D6D0"></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:6px"><p style="font-size:26px;font-weight:600;color:#12141C">Under 768px · Phone</p><p style="font-size:24px;line-height:1.4;color:#4A4F5E">One column. The meter becomes a ring; the composer sticks to the bottom.</p></div>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7080">Knowledge AI · Design specification · 24</p>
+<aside>The product is designed at 1440px and every breakpoint keeps the same features; only the arrangement changes. Below 1280 the sidebar folds to icons and the source panel overlays the answer. Below 1024 both the sidebar and the source panel become full-screen drawers. On a phone the token meter shrinks to a small ring and the composer stays pinned above the keyboard.</aside>
+</section>
+</div><div class="frame"><section id="flow" data-transition="fade" style="background:#F4F4F1;color:#12141C;font-family:'Inter', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:32px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<p style="font-size:24px;font-weight:600;letter-spacing:2px;color:#4B4AD6">07 · FLOW &amp; MOTION</p>
+<h2 style="font-size:56px;font-weight:600;line-height:1.1;letter-spacing:-1px;color:#12141C">End to end: from first upload to a trusted answer</h2>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px">
+<div style="flex:1;display:flex;flex-direction:column;gap:10px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:14px;padding:20px 22px;align-self:stretch">
+<p style="font-size:24px;font-weight:700;color:#4B4AD6;background:#ECECFB;border-radius:8px;padding:0 12px;align-self:flex-start">1</p>
+<h3 style="font-size:26px;font-weight:600;color:#12141C">Sign in</h3>
+<p style="font-size:24px;line-height:1.35;color:#4A4F5E">Pick a workspace; land on the empty chat.</p>
+<div style="flex:1"></div>
+<p style="font-size:24px;color:#6B7080">Slides 3, 5</p>
+</div>
+<svg aria-label="arrow" viewBox="0 0 40 22" width="32" height="18" preserveAspectRatio="none" style="flex:none;width:32px;height:18px"><polygon points="0,6 26,6 26,0 40,11 26,22 26,16 0,16" fill="#BDBCF2"/></svg>
+<div style="flex:1;display:flex;flex-direction:column;gap:10px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:14px;padding:20px 22px;align-self:stretch">
+<p style="font-size:24px;font-weight:700;color:#4B4AD6;background:#ECECFB;border-radius:8px;padding:0 12px;align-self:flex-start">2</p>
+<h3 style="font-size:26px;font-weight:600;color:#12141C">Upload</h3>
+<p style="font-size:24px;line-height:1.35;color:#4A4F5E">Drop files or connect a source.</p>
+<div style="flex:1"></div>
+<p style="font-size:24px;color:#6B7080">Slides 12, 18</p>
+</div>
+<svg aria-label="arrow" viewBox="0 0 40 22" width="32" height="18" preserveAspectRatio="none" style="flex:none;width:32px;height:18px"><polygon points="0,6 26,6 26,0 40,11 26,22 26,16 0,16" fill="#BDBCF2"/></svg>
+<div style="flex:1;display:flex;flex-direction:column;gap:10px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:14px;padding:20px 22px;align-self:stretch">
+<p style="font-size:24px;font-weight:700;color:#4B4AD6;background:#ECECFB;border-radius:8px;padding:0 12px;align-self:flex-start">3</p>
+<h3 style="font-size:26px;font-weight:600;color:#12141C">Indexing</h3>
+<p style="font-size:24px;line-height:1.35;color:#4A4F5E">Watch each file move to Ready.</p>
+<div style="flex:1"></div>
+<p style="font-size:24px;color:#6B7080">Slides 10, 11</p>
+</div>
+<svg aria-label="arrow" viewBox="0 0 40 22" width="32" height="18" preserveAspectRatio="none" style="flex:none;width:32px;height:18px"><polygon points="0,6 26,6 26,0 40,11 26,22 26,16 0,16" fill="#BDBCF2"/></svg>
+<div style="flex:1;display:flex;flex-direction:column;gap:10px;background:#F6F6FD;border:2px solid #4B4AD6;border-radius:14px;padding:19px 21px;align-self:stretch">
+<p style="font-size:24px;font-weight:700;color:#FCFCFA;background:#4B4AD6;border-radius:8px;padding:0 12px;align-self:flex-start">4</p>
+<h3 style="font-size:26px;font-weight:600;color:#12141C">Ask</h3>
+<p style="font-size:24px;line-height:1.35;color:#4A4F5E">A prompt card or their own question, scoped.</p>
+<div style="flex:1"></div>
+<p style="font-size:24px;color:#6B7080">Slides 5, 8</p>
+</div>
+<svg aria-label="arrow" viewBox="0 0 40 22" width="32" height="18" preserveAspectRatio="none" style="flex:none;width:32px;height:18px"><polygon points="0,6 26,6 26,0 40,11 26,22 26,16 0,16" fill="#BDBCF2"/></svg>
+<div style="flex:1;display:flex;flex-direction:column;gap:10px;background:#F6F6FD;border:2px solid #4B4AD6;border-radius:14px;padding:19px 21px;align-self:stretch">
+<p style="font-size:24px;font-weight:700;color:#FCFCFA;background:#4B4AD6;border-radius:8px;padding:0 12px;align-self:flex-start">5</p>
+<h3 style="font-size:26px;font-weight:600;color:#12141C">Verify</h3>
+<p style="font-size:24px;line-height:1.35;color:#4A4F5E">Open citations in the source panel.</p>
+<div style="flex:1"></div>
+<p style="font-size:24px;color:#6B7080">Slides 6, 7</p>
+</div>
+<svg aria-label="arrow" viewBox="0 0 40 22" width="32" height="18" preserveAspectRatio="none" style="flex:none;width:32px;height:18px"><polygon points="0,6 26,6 26,0 40,11 26,22 26,16 0,16" fill="#BDBCF2"/></svg>
+<div style="flex:1;display:flex;flex-direction:column;gap:10px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:14px;padding:20px 22px;align-self:stretch">
+<p style="font-size:24px;font-weight:700;color:#4B4AD6;background:#ECECFB;border-radius:8px;padding:0 12px;align-self:flex-start">6</p>
+<h3 style="font-size:26px;font-weight:600;color:#12141C">Organize</h3>
+<p style="font-size:24px;line-height:1.35;color:#4A4F5E">Group into collections; keep an eye on usage.</p>
+<div style="flex:1"></div>
+<p style="font-size:24px;color:#6B7080">Slides 14, 16</p>
+</div>
+</div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:18px;background:#ECECFB;border-radius:14px;padding:16px 28px">
+<svg aria-label="Activity" viewBox="0 0 24 24" width="28" height="28" style="flex:none;width:28px;height:28px" fill="none" stroke="#4B4AD6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+<p style="font-size:24px;color:#12141C"><b>The core loop is steps 4 and 5.</b> Follow-up questions bounce between asking and checking sources, and the token meter ticks up with every answer.</p>
+</div>
+<div style="flex:1"></div>
+<div style="display:flex;flex-direction:column;gap:14px">
+<p style="font-size:24px;font-weight:600;letter-spacing:1px;color:#6B7080">ADMIN PATH · SLIDES 16–19</p>
+<div style="display:flex;flex-direction:row;align-items:center;gap:16px">
+<p style="font-size:24px;font-weight:600;color:#12141C;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:10px;padding:12px 20px">Invite members</p>
+<p style="font-size:28px;color:#8A8F9C">→</p>
+<p style="font-size:24px;font-weight:600;color:#12141C;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:10px;padding:12px 20px">Choose the AI model</p>
+<p style="font-size:28px;color:#8A8F9C">→</p>
+<p style="font-size:24px;font-weight:600;color:#12141C;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:10px;padding:12px 20px">Connect data sources</p>
+<p style="font-size:28px;color:#8A8F9C">→</p>
+<p style="font-size:24px;font-weight:600;color:#12141C;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:10px;padding:12px 20px">Set limits and alerts</p>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7080">Knowledge AI · Design specification · 25</p>
+<aside>This is the journey the whole spec serves. A new user signs in, brings documents in, sees them become Ready, asks, and checks the sources. Steps 4 and 5 are highlighted because users repeat them all day. Admins have a short parallel path to set up the workspace. Each step names the slides that specify its screens.</aside>
+</section>
+</div><div class="frame"><section id="motion" data-transition="fade" style="background:#F4F4F1;color:#12141C;font-family:'Inter', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:32px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<p style="font-size:24px;font-weight:600;letter-spacing:2px;color:#4B4AD6">07 · FLOW &amp; MOTION</p>
+<h2 style="font-size:56px;font-weight:600;line-height:1.1;letter-spacing:-1px;color:#12141C">Quick, quiet motion and a fully wired prototype</h2>
+</div>
+<div style="flex:1;display:flex;flex-direction:row;gap:40px">
+<div style="width:760px;display:flex;flex-direction:column;gap:4px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:24px 28px">
+<h3 style="font-size:26px;font-weight:600;color:#12141C;padding:0 0 10px">Motion tokens</h3>
+<div style="display:flex;flex-direction:row;gap:16px;border-bottom:1px solid #E4E4DF;padding:8px 0"><p style="flex:1;font-size:24px;font-weight:600;color:#6B7080">Element</p><p style="width:110px;font-size:24px;font-weight:600;color:#6B7080">Time</p><p style="width:200px;font-size:24px;font-weight:600;color:#6B7080">Easing</p></div>
+<div style="display:flex;flex-direction:row;gap:16px;border-bottom:1px solid #EDEDE8;padding:8px 0"><p style="flex:1;font-size:24px;color:#12141C">Source panel, drawers</p><p style="width:110px;font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#4B4AD6">240ms</p><p style="width:200px;font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#4A4F5E">ease-out</p></div>
+<div style="display:flex;flex-direction:row;gap:16px;border-bottom:1px solid #EDEDE8;padding:8px 0"><p style="flex:1;font-size:24px;color:#12141C">Menus and popovers</p><p style="width:110px;font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#4B4AD6">160ms</p><p style="width:200px;font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#4A4F5E">ease-out</p></div>
+<div style="display:flex;flex-direction:row;gap:16px;border-bottom:1px solid #EDEDE8;padding:8px 0"><p style="flex:1;font-size:24px;color:#12141C">Modal (fade, 98→100%)</p><p style="width:110px;font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#4B4AD6">200ms</p><p style="width:200px;font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#4A4F5E">ease-out</p></div>
+<div style="display:flex;flex-direction:row;gap:16px;border-bottom:1px solid #EDEDE8;padding:8px 0"><p style="flex:1;font-size:24px;color:#12141C">Toast (holds 5s)</p><p style="width:110px;font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#4B4AD6">200ms</p><p style="width:200px;font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#4A4F5E">ease-out</p></div>
+<div style="display:flex;flex-direction:row;gap:16px;border-bottom:1px solid #EDEDE8;padding:8px 0"><p style="flex:1;font-size:24px;color:#12141C">Status pill change</p><p style="width:110px;font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#4B4AD6">200ms</p><p style="width:200px;font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#4A4F5E">crossfade</p></div>
+<div style="display:flex;flex-direction:row;gap:16px;border-bottom:1px solid #EDEDE8;padding:8px 0"><p style="flex:1;font-size:24px;color:#12141C">Streaming answer text</p><p style="width:110px;font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#4B4AD6">120ms</p><p style="width:200px;font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#4A4F5E">line fade</p></div>
+<div style="display:flex;flex-direction:row;gap:16px;padding:8px 0"><p style="flex:1;font-size:24px;color:#12141C">Reduced motion</p><p style="width:110px;font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#4B4AD6">—</p><p style="width:200px;font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#4A4F5E">fades only</p></div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:4px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:24px 28px">
+<h3 style="font-size:26px;font-weight:600;color:#12141C;padding:0 0 10px">Prototype interaction map</h3>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px;border-bottom:1px solid #EDEDE8;padding:10px 0"><p style="width:340px;font-size:24px;font-weight:500;color:#12141C;background:#F7F7F4;border:1px solid #E4E4DF;border-radius:8px;padding:4px 12px">Prompt card</p><p style="font-size:24px;color:#8A8F9C">→</p><p style="flex:1;font-size:24px;color:#4A4F5E">Fills the composer, does not send</p></div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px;border-bottom:1px solid #EDEDE8;padding:10px 0"><p style="width:340px;font-size:24px;font-weight:500;color:#12141C;background:#F7F7F4;border:1px solid #E4E4DF;border-radius:8px;padding:4px 12px">Citation or source chip</p><p style="font-size:24px;color:#8A8F9C">→</p><p style="flex:1;font-size:24px;color:#4A4F5E">Source panel on that passage</p></div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px;border-bottom:1px solid #EDEDE8;padding:10px 0"><p style="width:340px;font-size:24px;font-weight:500;color:#12141C;background:#F7F7F4;border:1px solid #E4E4DF;border-radius:8px;padding:4px 12px">Token meter</p><p style="font-size:24px;color:#8A8F9C">→</p><p style="flex:1;font-size:24px;color:#4A4F5E">Usage popover, then Usage page</p></div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px;border-bottom:1px solid #EDEDE8;padding:10px 0"><p style="width:340px;font-size:24px;font-weight:500;color:#12141C;background:#F7F7F4;border:1px solid #E4E4DF;border-radius:8px;padding:4px 12px">Upload</p><p style="font-size:24px;color:#8A8F9C">→</p><p style="flex:1;font-size:24px;color:#4A4F5E">Upload modal, then live status</p></div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px;border-bottom:1px solid #EDEDE8;padding:10px 0"><p style="width:340px;font-size:24px;font-weight:500;color:#12141C;background:#F7F7F4;border:1px solid #E4E4DF;border-radius:8px;padding:4px 12px">Collection card</p><p style="font-size:24px;color:#8A8F9C">→</p><p style="flex:1;font-size:24px;color:#4A4F5E">New chat scoped to it</p></div>
+<div style="display:flex;flex-direction:row;align-items:center;gap:14px;padding:10px 0"><p style="width:340px;font-size:24px;font-weight:500;color:#12141C;background:#F7F7F4;border:1px solid #E4E4DF;border-radius:8px;padding:4px 12px">Search “Ask AI”</p><p style="font-size:24px;color:#8A8F9C">→</p><p style="flex:1;font-size:24px;color:#4A4F5E">Chat with the query filled in</p></div>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7080">Knowledge AI · Design specification · 26</p>
+<aside>Motion is short and functional: things that slide in from the edge take 240ms, small menus 160ms, and nothing bounces. When the operating system asks for reduced motion, every movement becomes a simple fade. The interaction map lists every link the clickable prototype must wire, so the prototype covers the whole flow from the previous slide. This closes the specification.</aside>
+</section>
+</div></div><script>
+function fit(){var w=Math.min(window.innerWidth-48,1920),k=w/1920;document.querySelectorAll('.frame').forEach(function(f){f.style.width=w+'px';f.style.height=(1080*k)+'px';f.firstElementChild.style.transform='scale('+k+')';});}
+window.addEventListener('resize',fit);fit();</script></body></html>
