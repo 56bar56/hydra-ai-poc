@@ -1,6 +1,9 @@
 import { readServerEvents } from './serverEvents'
 import type { ChatEvent, ChatRequest, Collection, CollectionDetails, KnowledgeDocument, ModelErrorCode, ModelList, Passage, SearchHit, StorageInfo, TokenUsage, UploadResult } from './types'
 
+/** The most that the server returns. */
+export const MAX_SEARCH_RESULTS = 20
+
 export class ApiError extends Error {
   constructor(public readonly status: number) {
     super(`API request failed with status ${status}`)
@@ -107,7 +110,7 @@ export const api = {
   },
 
   search: (query: string, signal?: AbortSignal) =>
-    getJson<SearchHit[]>(`/search?q=${encodeURIComponent(query)}`, signal),
+    getJson<SearchHit[]>(`/search?q=${encodeURIComponent(query)}&limit=${MAX_SEARCH_RESULTS}`, signal),
 
   listModels: (signal?: AbortSignal) => getJson<ModelList>('/models', signal),
 

@@ -10,18 +10,22 @@ import { ALL_DOCUMENTS, isBlocked, useResolveScope, type Scope } from '../scope'
 
 export function ChatPage() {
   const { id } = useParams()
-  const collectionId = useSearchParams()[0].get('collection')
+  const [searchParams] = useSearchParams()
+  const collectionId = searchParams.get('collection')
+  const draft = searchParams.get('question') ?? ''
   // The key resets the draft, scope, scroll position and open source when the chat changes.
-  return <ChatView key={id ?? `new ${collectionId}`} id={id ?? null} collectionId={collectionId} />
+  return <ChatView key={id ?? `new ${searchParams}`} id={id ?? null} collectionId={collectionId} draft={draft} />
 }
 
 interface ChatViewProps {
   id: string | null
   /** A new chat starts with this collection as its scope. */
   collectionId: string | null
+  /** A question that the user started on another screen. */
+  draft: string
 }
 
-function ChatView({ id, collectionId }: ChatViewProps) {
+function ChatView({ id, collectionId, draft }: ChatViewProps) {
   const { t } = usePreferences()
   const navigate = useNavigate()
   const { chats, ask, answerAgain, setScope, canChooseScope, stop } = useChats()
@@ -103,6 +107,7 @@ function ChatView({ id, collectionId }: ChatViewProps) {
           {messages && t(answering ? 'answering' : 'answerFinished')}
         </p>
         <Composer
+          draft={draft}
           answering={answering}
           scope={scope}
           onScopeChange={canChooseScope ? (next) => (id ? setScope(id, next) : setNewScope(next)) : undefined}
