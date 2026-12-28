@@ -1,9 +1,16 @@
 import { readServerEvents } from './serverEvents'
-import type { ChatEvent, ChatTurn, KnowledgeDocument, Passage, SearchHit, StorageInfo, TokenUsage, UploadResult } from './types'
+import type { ChatEvent, ChatTurn, KnowledgeDocument, ModelErrorCode, ModelList, Passage, SearchHit, StorageInfo, TokenUsage, UploadResult } from './types'
 
 export class ApiError extends Error {
   constructor(public readonly status: number) {
     super(`API request failed with status ${status}`)
+  }
+}
+
+/** The new model does not work, so the old one is still used. */
+export class ModelError extends Error {
+  constructor(public readonly code: ModelErrorCode) {
+    super(code)
   }
 }
 
@@ -68,6 +75,19 @@ export const api = {
 
   search: (query: string, signal?: AbortSignal) =>
     getJson<SearchHit[]>(`/search?q=${encodeURIComponent(query)}`, signal),
+
+  listModels: (signal?: AbortSignal) => getJson<ModelList>('/models', signal),
+
+  async changeModel(label: string, apiKey?: string): Promise<ModelList> {
+    const response = await fetch('/api/models', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ label, apiKey }),
+    })
+    if (response.status === 422) throw new ModelError((await response.json()).error.code)
+    if (!response.ok) throw new ApiError(response.status)
+    return response.json()
+  },
 
   getUsage: (signal?: AbortSignal) => getJson<TokenUsage>('/usage', signal),
 

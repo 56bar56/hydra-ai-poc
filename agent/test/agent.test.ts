@@ -4,12 +4,18 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type * as Ui from '../../barbot/src/api/types.ts';
 import { Agent } from '../src/agent.ts';
 import { createApp } from '../src/app.ts';
-import type { ChatEvent, ChatTurn, Source } from '../src/events.ts';
+import type { ChatEvent, ChatTurn, ModelErrorCode, ModelList, Source } from '../src/events.ts';
+import { Models } from '../src/models.ts';
 import type { Tools } from '../src/tools.ts';
 
 // The type check fails here if the agent and the UI no longer agree on a format.
 type Fits<Agent extends Expected, Expected> = Agent;
-export type Contract = [Fits<ChatEvent, Ui.ChatEvent>, Fits<Ui.ChatTurn, ChatTurn>];
+export type Contract = [
+  Fits<ChatEvent, Ui.ChatEvent>,
+  Fits<Ui.ChatTurn, ChatTurn>,
+  Fits<ModelList, Ui.ModelList>,
+  Fits<ModelErrorCode, Ui.ModelErrorCode>,
+];
 
 const TOKEN = 'test-token-0123456789';
 const headers = { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' };
@@ -100,14 +106,25 @@ beforeEach(async () => {
     close: close as Tools['close'],
   };
   const config = {
+    host: '127.0.0.1',
     port: 0,
     mcpUrl: 'http://127.0.0.1:1/mcp',
-    model: { baseUrl: `${await listen(modelServer)}/v1`, name: 'test-model', options: { temperature: 0.2 } },
+    model: {
+      label: 'Built-in',
+      baseUrl: `${await listen(modelServer)}/v1`,
+      name: 'test-model',
+      options: { temperature: 0.2 },
+      tools: true,
+    },
+    localModels: [],
+    onlineModels: [],
     allowedTools: ['search_files'],
     tokenLimit: 5000,
     instructions: 'The rules.',
   };
-  url = await listen(createServer(createApp(new Agent(config, async () => tools), TOKEN, config.tokenLimit)));
+  const models = new Models(config);
+  const agent = new Agent(config, models, async () => tools);
+  url = await listen(createServer(createApp(agent, models, TOKEN, config.tokenLimit)));
 });
 
 afterEach(async () => {

@@ -312,7 +312,7 @@ MCP tools return errors as a result with `isError: true`. The API returns `{ "er
 
 ## 10. Security and logging
 
-- The server listens on `127.0.0.1` only.
+- The server listens on `127.0.0.1` only. In Docker it listens on all addresses of its container, but its port is not published, so only the other containers can reach it.
 - `/api` and `/mcp` need the token. The server refuses to start in HTTP mode without one of at least 16 characters. The Swagger page needs no token, but calls made from it do. Stdio mode does not use a token.
 - Both check the `Host` and `Origin` headers. Browser origins used by the harness are listed in the config.
 - All logs go to stderr. Nest writes most log levels to stdout by default, so we need our own logger.
@@ -327,9 +327,11 @@ The server reads `library.config.json` from the folder it is started in, or the 
 | `allowedFolders` | `[]` |
 | `maxFileSizeMb` | `50` |
 | `codeExtensions` | A list of common code file types |
+| `host` | `127.0.0.1`. Change it only in a container |
+| `allowedHosts` | `[]`. Names besides localhost that callers may use |
 | `port` | `3717` |
 | `allowedOrigins` | `http://localhost:5173` and `http://localhost:5174`, the UI's dev server |
-| `ollamaUrl` | `http://127.0.0.1:11434`. Only local addresses are accepted |
+| `ollamaUrl` | `http://127.0.0.1:11434`. Only this computer or a Docker service is accepted |
 | `embeddingModel` | `bge-m3` |
 | `store` | `memory` |
 

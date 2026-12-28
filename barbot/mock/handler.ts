@@ -2,6 +2,8 @@ import {
   type ChatTurn,
   documentTypeOf,
   MAX_FILE_BYTES,
+  type ModelErrorCode,
+  type ModelList,
   type KnowledgeDocument,
   type Passage,
   type SearchHit,
@@ -35,6 +37,7 @@ export function createMockApi(now: () => number = Date.now, chatDelayMs = 40) {
   const failOnce = new Set<string>()
   let nextId = entries.size + 1
   let usedTokens = 742_000
+  const models: ModelList = { current: 'Qwen3 4B', local: ['Qwen3 4B', 'Offline model'], online: ['Claude'] }
 
   function settleProcessing() {
     for (const [id, entry] of entries) {
@@ -97,6 +100,17 @@ export function createMockApi(now: () => number = Date.now, chatDelayMs = 40) {
     })
   }
 
+  /** The key "wrong" is refused, and "Offline model" never answers. */
+  async function changeModel(request: Request): Promise<Response> {
+    const { label, apiKey } = (await request.json()) as { label: string; apiKey?: string }
+    const refuse = (code: ModelErrorCode) => Response.json({ error: { code, message: code } }, { status: 422 })
+    if (![...models.local, ...models.online].includes(label)) return refuse('model_not_found')
+    if (label === 'Offline model') return refuse('unreachable')
+    if (models.online.includes(label) && (!apiKey || apiKey === 'wrong')) return refuse('invalid_key')
+    models.current = label
+    return Response.json(models)
+  }
+
   async function passages({ document, content }: Entry): Promise<Passage[]> {
     const seeded = seedPassages.filter((passage) => passage.documentId === document.id)
     if (seeded.length) return seeded.map(({ location, text }) => ({ location, text }))
@@ -153,7 +167,9 @@ export function createMockApi(now: () => number = Date.now, chatDelayMs = 40) {
     }
 
     if (resource === 'chat' && request.method === 'POST' && !id) return chat(request)
+    if (resource === 'models' && request.method === 'PUT' && !id) return changeModel(request)
     if (request.method !== 'GET' || id) return empty(404)
+    if (resource === 'models') return Response.json(models)
     if (resource === 'search') return Response.json(search(url.searchParams.get('q') ?? ''))
     if (resource === 'usage') {
       return Response.json({ usedTokens, limitTokens: 1_000_000 } satisfies TokenUsage)

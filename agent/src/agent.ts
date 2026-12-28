@@ -1,7 +1,10 @@
+import Anthropic from '@anthropic-ai/sdk';
 import OpenAI from 'openai';
 import { AnswerWriter, NOT_FOUND } from './answer-writer.ts';
 import type { Config } from './config.ts';
 import type { ChatEvent, ChatTurn, Source } from './events.ts';
+import type { ToolCall } from './model.ts';
+import type { Models } from './models.ts';
 import type { FileList, ToolResult, Tools } from './tools.ts';
 
 /** Model calls for one question. The last one gets no tools, so it has to answer. */
@@ -13,20 +16,17 @@ const MAX_HISTORY_CHARS = 2000;
 const MAX_TOOL_CHARS = 4000;
 const MAX_FILE_NAMES = 30;
 
-type Message = OpenAI.Chat.Completions.ChatCompletionMessageParam;
-type ToolCall = OpenAI.Chat.Completions.ChatCompletionMessageFunctionToolCall;
-
 export class Agent {
   readonly #config: Config;
   readonly #openTools: () => Promise<Tools>;
-  readonly #model: OpenAI;
+  readonly #models: Models;
   /** Since the service started. */
   usedTokens = 0;
 
-  constructor(config: Config, openTools: () => Promise<Tools>, apiKey = 'not-needed') {
+  constructor(config: Config, models: Models, openTools: () => Promise<Tools>) {
     this.#config = config;
     this.#openTools = openTools;
-    this.#model = new OpenAI({ baseURL: config.model.baseUrl, apiKey, maxRetries: 0 });
+    this.#models = models;
   }
 
   /** Answers the last question. Errors are thrown, see toErrorCode. */
@@ -58,62 +58,35 @@ export class Agent {
     const { library } = await tools.call('list_files', { page_size: MAX_FILE_NAMES }, signal);
     const files = library ? `${describeLibrary(library)}\n\n` : '';
 
-    const messages: Message[] = [
-      { role: 'system', content: this.#config.instructions },
-      ...recentTurns(turns.slice(0, -1)),
-      { role: 'user', content: `${files}${describe(sources, sources)}\n\nQuestion: ${question}` },
-    ];
+    const model = this.#models.current; // the user can change it during the answer
+    const conversation = model.start(
+      this.#config.instructions,
+      [
+        ...recentTurns(turns.slice(0, -1)),
+        { role: 'user', content: `${files}${describe(sources, sources)}\n\nQuestion: ${question}` },
+      ],
+      tools.list,
+    );
     const writer = new AnswerWriter(sources);
 
     for (let step = 1; step <= MAX_STEPS; step++) {
-      const calls: ToolCall[] = [];
-      const stream = await this.#model.chat.completions.create(
-        {
-          ...this.#config.model.options,
-          model: this.#config.model.name,
-          messages,
-          stream: true,
-          stream_options: { include_usage: true },
-          ...(step < MAX_STEPS && {
-            tools: tools.list.map((tool) => ({ type: 'function' as const, function: tool })),
-          }),
-        },
-        { signal },
-      );
-      let text = '';
-      let isCutOff = false;
-      for await (const { choices, usage: used } of stream) {
-        if (used) {
-          usage.inputTokens += used.prompt_tokens;
-          usage.outputTokens += used.completion_tokens;
-          this.usedTokens += used.prompt_tokens + used.completion_tokens;
-        }
-        if (choices[0]?.finish_reason === 'length') isCutOff = true;
-        const delta = choices[0]?.delta;
-        if (delta?.content) {
-          text += delta.content;
-          yield* writer.push(delta.content);
-        }
-        for (const part of delta?.tool_calls ?? []) {
-          const call = (calls[part.index] ??= {
-            id: part.id ?? `call_${step}_${part.index}`,
-            type: 'function',
-            function: { name: '', arguments: '' },
-          });
-          call.function.name += part.function?.name ?? '';
-          call.function.arguments += part.function?.arguments ?? '';
-        }
-      }
-      signal.throwIfAborted(); // the stream ends without an error when it is stopped
+      const reply = conversation.next(step < MAX_STEPS, signal);
+      let part = await reply.next();
+      for (; !part.done; part = await reply.next()) yield* writer.push(part.value);
+      const { calls, isCutOff, inputTokens, outputTokens } = part.value;
+      usage.inputTokens += inputTokens;
+      usage.outputTokens += outputTokens;
+      this.usedTokens += inputTokens + outputTokens;
       // Without this, a model that only had time to think would look like "not found".
       if (isCutOff) throw new Error('The model reached max_tokens before it finished the answer.');
       if (calls.length === 0) break;
 
-      messages.push({ role: 'assistant', content: text, tool_calls: calls });
+      const results = [];
       for (const call of calls) {
         const result = await runTool(tools, call, signal);
-        messages.push({ role: 'tool', tool_call_id: call.id, content: readable(result, sources) });
+        results.push({ id: call.id, text: readable(result, sources), isError: result.isError });
       }
+      conversation.addResults(results);
     }
     yield* writer.finish();
     yield { type: 'done', found: writer.found, ...usage };
@@ -121,7 +94,8 @@ export class Agent {
 }
 
 export function toErrorCode(error: unknown): 'model_unavailable' | 'internal' {
-  return error instanceof OpenAI.APIError ? 'model_unavailable' : 'internal';
+  const isFromModel = error instanceof OpenAI.APIError || error instanceof Anthropic.APIError;
+  return isFromModel ? 'model_unavailable' : 'internal';
 }
 
 /** A follow-up such as "and for managers?" only makes sense together with the question before it. */
@@ -151,11 +125,11 @@ function recentTurns(turns: ChatTurn[]): ChatTurn[] {
 async function runTool(tools: Tools, call: ToolCall, signal: AbortSignal): Promise<ToolResult> {
   let input: unknown;
   try {
-    input = JSON.parse(call.function.arguments || '{}');
+    input = JSON.parse(call.input || '{}');
   } catch {
     return { text: 'The input is not valid JSON.', isError: true };
   }
-  return tools.call(call.function.name, input as Record<string, unknown>, signal);
+  return tools.call(call.name, input as Record<string, unknown>, signal);
 }
 
 /** The text of a tool result for the model. New search results become numbered sources. */

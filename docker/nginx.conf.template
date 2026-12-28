@@ -1,0 +1,56 @@
+# The web server of the UI. The token is filled in when the container starts.
+
+# Requests from another website are refused: Origin must be missing, or have the same address as Host.
+map "$http_origin|$http_host" $is_foreign {
+  default 1;
+  "~^\|" 0;
+  "~^http://(?<address>[^|]+)\|\k<address>$" 0;
+}
+
+# Refuse other names. Otherwise a website could point its own name at this computer.
+server {
+  listen 80 default_server;
+  return 403;
+}
+
+server {
+  listen 80;
+  server_name localhost 127.0.0.1;
+  root /usr/share/nginx/html;
+  server_tokens off;
+
+  if ($is_foreign) {
+    return 403;
+  }
+
+  # Look the names up again, because a part gets a new address when it is recreated.
+  resolver 127.0.0.11 valid=5s;
+  set $agent http://agent:3718;
+  set $mcp_server http://mcp-server:3717;
+
+  # The token is added here, so it never reaches the browser.
+  proxy_set_header Authorization "Bearer ${LIBRARY_API_TOKEN}";
+  proxy_set_header Origin "";
+  proxy_http_version 1.1;
+  proxy_set_header Connection "";
+  client_max_body_size 60m;
+
+  location ~ ^/api/(chat|usage|models)$ {
+    proxy_pass $agent;
+    proxy_buffering off; # show the answer while it is written
+    proxy_read_timeout 10m; # the first answer waits until the model is loaded
+  }
+
+  location /api/ {
+    proxy_pass $mcp_server;
+  }
+
+  location /assets/ {
+    add_header Cache-Control "public, max-age=31536000, immutable";
+  }
+
+  location / {
+    try_files $uri /index.html;
+    add_header Cache-Control "no-cache";
+  }
+}

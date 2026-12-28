@@ -1,6 +1,6 @@
 # Agent
 
-The agent loop: it answers questions from the user's files with a local model. It implements `/api/chat` and `/api/usage` from [barbot/README.md](../barbot/README.md).
+The agent loop: it answers questions from the user's files with a local model, or with an online one that the user chooses. It implements `/api/chat`, `/api/models` and `/api/usage` from [barbot/README.md](../barbot/README.md).
 
 ```
 UI ──> agent ⇄ model (Ollama)
@@ -40,17 +40,49 @@ Restart the agent after a change.
 
 | In `agent.config.json` | Meaning |
 |---|---|
-| `port` | Where the agent listens, on this computer only |
+| `host`, `port` | Where the agent listens. By default, only this computer can reach it |
 | `mcpUrl` | The MCP server |
-| `model.baseUrl` | Any server with an OpenAI-compatible chat completions API |
-| `model.name` | The model. It must support tools |
-| `model.options` | Extra fields for each model call. `max_tokens` includes the model's thinking. An answer that reaches it fails with an error |
+| `model` | The built-in model. It is used after each start, and users can't remove it from the list |
+| `localModels`, `onlineModels` | More models to choose from, see [Models](#models) |
 | `allowedTools` | The MCP tools the model can use. `search_files` is always used |
 | `tokenLimit` | The limit shown in the UI's token meter, or `null`. It does not stop anything |
 
+Docker replaces the addresses with the environment variables `AGENT_HOST`, `AGENT_MCP_URL`, `AGENT_MODEL_URL` and `AGENT_LOCALHOST`.
+
 The rules for the model are in `instructions.md`. It must keep the `NOT_FOUND` rule and the `[1]` rule, because the code depends on them.
 
-**To try another Ollama model,** change the `FROM` line in `Modelfile` and run `ollama create` again.
+## Models
+
+Users change the model with the button at the top of the UI. The change is for everyone who uses this agent, and lasts until the agent restarts. Then the built-in model is used again.
+
+**Local models** need no key. Add each one to `localModels`:
+
+```json
+"localModels": [
+  { "label": "Llama", "baseUrl": "http://127.0.0.1:1234/v1", "name": "llama-3.1-8b" }
+]
+```
+
+The address must be on this computer or its network. If it is wrong, only this model fails, with a message in the UI.
+
+**Online models** are in `onlineModels`. The UI asks for the API key, and the agent checks it with the provider before it changes the model. To use a newer model, change its `name`.
+
+| Field | Meaning |
+|---|---|
+| `label` | The name in the UI. Each model needs a different one |
+| `baseUrl` | The address of the API. Local models need an OpenAI-compatible one, such as Ollama, LM Studio or vLLM. It usually ends with `/v1` |
+| `name` | The name of the model on that server |
+| `options` | Extra fields for each model call. `max_tokens` includes the model's thinking. An answer that reaches it fails with an error |
+| `tools` | Set it to `false` if the model can't use tools. It then answers from the first search only |
+| `api` | Only for online models: `claude`, or `openai` for every OpenAI-compatible API |
+
+- **Online models get the user's questions and parts of their files.** The UI says so before it connects. For a closed network, set `onlineModels` to `[]`.
+- **The API key stays in the agent's memory.** It is never saved, logged or sent back to the browser, and it is deleted when the model changes or the agent restarts.
+- **Local models need a context of about 8,000 tokens.** Ollama's default can be smaller, and then it cuts the text without an error. Set `num_ctx` in a Modelfile, like in [Modelfile](Modelfile).
+- ChatGPT has `"tools": false` because OpenAI's newest models can't use tools through this API.
+- Claude's `fallbacks` option lets another Claude model answer when the first one refuses. Remove it together with `betas` if you don't want that.
+
+**To replace the built-in model** with Docker, set `CHAT_MODEL` in `.env`, see [docker/README.md](../docker/README.md#change-the-model). Without Docker, change the `FROM` line in `Modelfile` and run `ollama create` again.
 
 ## Good to know
 

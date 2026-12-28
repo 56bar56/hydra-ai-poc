@@ -181,7 +181,7 @@ These follow the contract in [barbot/README.md](../../barbot/README.md). The typ
 | `GET /api/search?q=` | [Search](#search) |
 | `GET /api/storage` | `usedBytes`, and `totalBytes` (used by the library, plus free space on its disk) |
 
-`GET /api/usage` and `POST /api/chat` are not here. They belong to the agent loop.
+`/api/chat`, `/api/models` and `/api/usage` are not here. They belong to the agent loop.
 
 A document:
 

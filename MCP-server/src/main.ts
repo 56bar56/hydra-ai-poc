@@ -10,7 +10,7 @@ try {
     const token = loadToken();
     const { createHttpApp } = await import('./http.ts');
     const app = await createHttpApp({ config, token });
-    await app.listen(config.port, '127.0.0.1').catch(async (error: NodeJS.ErrnoException) => {
+    await app.listen(config.port, config.host).catch(async (error: NodeJS.ErrnoException) => {
       await app.close();
       if (error.code !== 'EADDRINUSE') throw error;
       throw new ConfigError(

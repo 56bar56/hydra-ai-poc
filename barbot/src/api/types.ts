@@ -88,3 +88,14 @@ export interface StorageInfo {
   usedBytes: number
   totalBytes: number
 }
+
+/** The models the user can choose from, by the name to show. */
+export interface ModelList {
+  current: string
+  /** They run on the user's computer or network. The first one is built in, so there is always one. */
+  local: string[]
+  /** They need an API key. Questions and file text are sent to their provider. */
+  online: string[]
+}
+
+export type ModelErrorCode = 'invalid_key' | 'unreachable' | 'model_not_found'

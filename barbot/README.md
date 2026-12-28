@@ -14,13 +14,13 @@ The UI always uses the real [MCP server](../MCP-server/README.md), so start that
 
 `npm test` and `npm run build` don't need the server.
 
-The dev server adds the token to each request, so it never reaches the browser. It sends `/api/chat` and `/api/usage` to the agent, and everything else to the MCP server.
+The dev server adds the token to each request, so it never reaches the browser. It sends `/api/chat`, `/api/models` and `/api/usage` to the agent, and everything else to the MCP server.
 
 Fonts and icons are bundled, so the running app needs no internet access.
 
 ## API the UI expects
 
-Types are in [src/api/types.ts](src/api/types.ts). The [MCP server](../MCP-server/docs/api.md#calls-for-the-ui) implements all of it except `/api/usage` and `/api/chat`, which are in the [agent](../agent/README.md).
+Types are in [src/api/types.ts](src/api/types.ts). The [MCP server](../MCP-server/docs/api.md#calls-for-the-ui) implements all of it except `/api/chat`, `/api/models` and `/api/usage`, which are in the [agent](../agent/README.md).
 
 | Request | Response |
 |---|---|
@@ -32,6 +32,8 @@ Types are in [src/api/types.ts](src/api/types.ts). The [MCP server](../MCP-serve
 | `GET /api/documents/:id/passages` | `Passage[]`, the extracted text in document order; `409` if not ready |
 | `GET /api/search?q=` | `SearchHit[]`, best first |
 | `GET /api/usage` | `TokenUsage` |
+| `GET /api/models` | `ModelList` |
+| `PUT /api/models` | Takes `{ label, apiKey? }`. Online models need `apiKey`. Returns the new `ModelList`, or 422 with `{ error: { code: ModelErrorCode } }`, and then the old model stays |
 | `GET /api/storage` | `StorageInfo` |
 
 The UI sends each file in its own upload request, at most three at a time.

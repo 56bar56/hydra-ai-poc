@@ -1,0 +1,115 @@
+# Runs the whole project: docker compose up
+# Setup and explanations are in docker/README.md.
+name: knowledge-ai
+
+services:
+  # The only part that can be reached from outside. It serves the UI and passes /api to the other parts.
+  ui:
+    build: ./barbot
+    environment:
+      LIBRARY_API_TOKEN: ${LIBRARY_API_TOKEN:?Copy .env.example to .env and set LIBRARY_API_TOKEN}
+    ports:
+      - 127.0.0.1:${UI_PORT:-8080}:80
+    volumes:
+      - ./docker/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+    depends_on:
+      mcp-server: { condition: service_healthy }
+      agent: { condition: service_healthy }
+    healthcheck:
+      test: wget -q -O /dev/null http://127.0.0.1/
+      interval: 10s
+      start_period: 30s
+      start_interval: 1s
+    restart: unless-stopped
+
+  agent:
+    build: ./agent
+    init: true
+    environment:
+      LIBRARY_API_TOKEN: ${LIBRARY_API_TOKEN}
+      AGENT_HOST: 0.0.0.0
+      AGENT_MCP_URL: http://mcp-server:3717/mcp
+      AGENT_MODEL_URL: http://ollama:11434/v1
+      AGENT_MODEL_LABEL: ${CHAT_MODEL:-}
+      # Local models in agent.config.json that use localhost run on the computer, outside Docker.
+      AGENT_LOCALHOST: host.docker.internal
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    volumes:
+      - ./agent/agent.config.json:/app/agent.config.json:ro
+      - ./agent/instructions.md:/app/instructions.md:ro
+    depends_on:
+      mcp-server: { condition: service_healthy }
+      models: { condition: service_completed_successfully }
+    healthcheck:
+      # Without the token the answer is 401, which is enough to know that it runs.
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3718/api/usage').catch(() => process.exit(1))"]
+      interval: 10s
+      start_period: 30s
+      start_interval: 1s
+    restart: unless-stopped
+
+  mcp-server:
+    build: ./MCP-server
+    init: true
+    environment:
+      LIBRARY_API_TOKEN: ${LIBRARY_API_TOKEN}
+      LIBRARY_CONFIG: /config/library.config.json
+    volumes:
+      - ./docker/library.config.json:/config/library.config.json:ro
+    depends_on:
+      models: { condition: service_completed_successfully }
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3717/docs').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      start_period: 30s
+      start_interval: 1s
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:0.40.19
+    environment:
+      OLLAMA_KEEP_ALIVE: 30m
+    volumes:
+      - ollama:/root/.ollama
+    healthcheck:
+      test: ollama list
+      interval: 10s
+      start_period: 60s
+      start_interval: 1s
+    restart: unless-stopped
+
+  # Prepares the models and stops. It needs the internet only for models that are missing.
+  models:
+    image: ollama/ollama:0.40.19
+    environment:
+      OLLAMA_HOST: ollama:11434
+      CHAT_MODEL: ${CHAT_MODEL:-}
+    volumes:
+      - ./agent/Modelfile:/Modelfile:ro
+    depends_on:
+      ollama: { condition: service_healthy }
+    entrypoint: [/bin/sh, -ec]
+    command:
+      - |
+        tr -d '\r' < /Modelfile > /tmp/Modelfile
+        # CHAT_MODEL in .env replaces the model named in the Modelfile.
+        if [ -n "$$CHAT_MODEL" ]; then sed -i "s|^FROM .*|FROM $$CHAT_MODEL|" /tmp/Modelfile; fi
+        chat_model=$$(sed -n 's/^FROM //p' /tmp/Modelfile)
+        for model in bge-m3 "$$chat_model"; do
+          if ollama show "$$model" > /dev/null 2>&1; then
+            echo "$$model is ready"
+          else
+            echo "Downloading $$model. This can take several minutes, only the first time."
+            ollama pull "$$model"
+          fi
+        done
+        if ! ollama show "$$chat_model" | sed -n '/Capabilities/,/^ *$$/p' | grep -qw tools; then
+          echo "$$chat_model cannot use tools, so it cannot search the files. Choose another CHAT_MODEL in .env."
+          exit 1
+        fi
+        ollama create knowledge-ai -f /tmp/Modelfile
+        echo "The chat uses $$chat_model"
+
+volumes:
+  ollama:

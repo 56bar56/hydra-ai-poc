@@ -3,6 +3,7 @@ import express, { type Express, type NextFunction, type Request, type Response }
 import { z } from 'zod';
 import { toErrorCode, type Agent } from './agent.ts';
 import type { ChatEvent } from './events.ts';
+import { ModelError, type Models } from './models.ts';
 
 const chatSchema = z.object({
   messages: z
@@ -14,8 +15,10 @@ const chatSchema = z.object({
     .refine((messages) => messages.at(-1)?.role === 'user', { message: 'must end with a question' }),
 });
 
+const choiceSchema = z.object({ label: z.string().max(200), apiKey: z.string().trim().max(1000).optional() });
+
 /** The chat API of the UI. Its contract is in barbot/README.md. */
-export function createApp(agent: Agent, token: string, tokenLimit: number | null): Express {
+export function createApp(agent: Agent, models: Models, token: string, tokenLimit: number | null): Express {
   const app = express();
   app.disable('x-powered-by');
 
@@ -26,6 +29,23 @@ export function createApp(agent: Agent, token: string, tokenLimit: number | null
 
   app.get('/api/usage', (_request, response) => {
     response.json({ usedTokens: agent.usedTokens, limitTokens: tokenLimit });
+  });
+
+  app.get('/api/models', (_request, response) => {
+    response.json(models.list());
+  });
+
+  app.put('/api/models', express.json({ limit: '10kb' }), async (request, response) => {
+    const input = choiceSchema.safeParse(request.body);
+    if (!input.success) return sendError(response, 400, 'INVALID_INPUT', z.prettifyError(input.error));
+    try {
+      await models.choose(input.data.label, input.data.apiKey);
+    } catch (error) {
+      if (!(error instanceof ModelError)) throw error;
+      console.error(`Could not change to ${input.data.label}: ${error.message}`);
+      return sendError(response, 422, error.code, error.message);
+    }
+    response.json(models.list());
   });
 
   app.post('/api/chat', express.json({ limit: '2mb' }), async (request, response) => {

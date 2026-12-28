@@ -22,14 +22,15 @@ This is a POC for a local demo.
 | MCP server | Working; files are kept in memory until the DB is ready |
 | API for files, search and storage | Implemented in the MCP server |
 | API for chat and token usage | Implemented in the agent loop; needs team review |
-| Agent loop | First version works with a local model |
-| DB, Docker Compose | Not started |
+| Agent loop | First version works with a local model. Users can also choose other models |
+| Docker Compose | Works for the UI, agent, MCP server and model; no DB or preloaded files yet. See [docker/README.md](docker/README.md) |
+| DB | Not started |
 
 Owners are listed in the [README](README.md#parts). Add your name when you take a part.
 
 ## Decided
 
-- It runs on a **closed network**, with no internet access at runtime. Models, packages, fonts and Docker images must all be available locally.
+- It runs on a **closed network**, with no internet access at runtime. Models, packages, fonts and Docker images must all be available locally. Online models are optional: the user connects them with an API key, and `onlineModels` in `agent/agent.config.json` must be empty on a closed network.
 - The MCP server uses **NestJS** and the UI uses **React**.
 - Only the MCP server talks to the DB.
 - The chat model is chosen in a **config file**. Any server with an OpenAI-compatible completions API should work.
@@ -98,7 +99,7 @@ Next: the Search screen. Chats are kept in memory and disappear when the page re
 
 ## Working on the UI
 
-Setup steps are in the [README](README.md#run-the-ui). Run these in `barbot/`:
+Setup steps are in the [README](README.md#run-the-ui-for-development). Run these in `barbot/`:
 
 | Command | What it does |
 |---|---|

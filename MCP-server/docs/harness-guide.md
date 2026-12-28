@@ -34,7 +34,7 @@ If uploads fail but the list loads, check the address in the browser. The librar
 
 Both use the same library, so the bot can use an uploaded file as soon as it is `ready`.
 
-**The harness must run on the same computer as the library.** Calls from other computers are not accepted.
+**The harness must run on the same computer as the library.** Calls from other computers are not accepted. With Docker, see [docker/README.md](../../docker/README.md).
 
 ## Start the library
 

@@ -15,7 +15,7 @@ const TOOLS = ['add_file', 'delete_file', 'list_files', 'read_file', 'save_text'
 describe('HTTP mode', () => {
   let app: TestApp;
   beforeAll(async () => {
-    app = await startApp({ allowedOrigins: ['http://localhost:5173'] });
+    app = await startApp({ allowedOrigins: ['http://localhost:5173'], allowedHosts: ['mcp-server'] });
   });
   afterAll(() => app.close());
 
@@ -65,6 +65,12 @@ describe('HTTP mode', () => {
       'ORIGIN_NOT_ALLOWED',
     );
     expect((await raw(path, { authorization, origin: 'null' })).status).toBe(403);
+  });
+
+  it('accepts the configured host names', async () => {
+    const authorization = `Bearer ${TOKEN}`;
+    expect((await raw('/api/files', { authorization, host: 'mcp-server:3717' })).status).toBe(200);
+    expect((await raw('/api/files', { authorization, host: 'mcp-server.evil.example' })).status).toBe(403);
   });
 
   it('lets the configured harness website call the API', async () => {
@@ -198,10 +204,15 @@ describe('config', () => {
       'https://ollama.example',
       'http://127.0.0.1.evil.example',
       'http://192.168.1.5:11434',
+      'http://3232235781:11434', // 192.168.1.5 as one number
+      'http://[fd00::1]:11434',
     ]) {
       expect(() => parseConfig({ ollamaUrl })).toThrow(/on this computer/);
     }
-    expect(parseConfig({ ollamaUrl: 'http://localhost:11434' }).ollamaUrl).toBe('http://localhost:11434');
+    for (const ollamaUrl of ['http://localhost:11434', 'http://ollama:11434']) {
+      expect(parseConfig({ ollamaUrl }).ollamaUrl).toBe(ollamaUrl);
+    }
+    expect(parseConfig({}).host).toBe('127.0.0.1');
   });
 
   it('rejects settings it does not know', () => {

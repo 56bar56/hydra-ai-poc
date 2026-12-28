@@ -8,16 +8,24 @@ import { STORE_NAMES } from './stores/index.ts';
 const UI_ORIGINS = ['http://localhost:5173', 'http://localhost:5174'];
 const LOCAL_HOSTS = ['127.0.0.1', 'localhost', '[::1]'];
 
+/** Names without a dot, such as "ollama", are Docker services. Internet addresses always have a dot or a colon. */
+const isLocalHost = (name: string) => LOCAL_HOSTS.includes(name) || /^[a-z][a-z0-9-]*$/.test(name);
+
 const configSchema = z.strictObject({
   allowedFolders: z.array(z.string().min(1)).default([]),
   maxFileSizeMb: z.number().positive().max(500).default(50),
   codeExtensions: z.array(z.string().regex(/^\.[a-z0-9]+$/)).default(DEFAULT_CODE_EXTENSIONS),
+  /** Change it only in a container. Other computers could reach the server. */
+  host: z.string().min(1).default('127.0.0.1'),
+  /** Names besides localhost that callers may use, such as the name of a Docker service. */
+  allowedHosts: z.array(z.string().min(1)).default([]),
   port: z.int().min(0).max(65_535).default(3717),
   allowedOrigins: z.array(z.url().transform((url) => new URL(url).origin)).default(UI_ORIGINS),
   ollamaUrl: z
     .url()
-    .refine((url) => URL.canParse(url) && LOCAL_HOSTS.includes(new URL(url).hostname), {
-      message: 'must be on this computer (127.0.0.1 or localhost), because file text is sent to it',
+    .refine((url) => URL.canParse(url) && isLocalHost(new URL(url).hostname), {
+      message:
+        'must be on this computer (127.0.0.1, localhost or a Docker service), because file text is sent to it',
     })
     .default('http://127.0.0.1:11434'),
   embeddingModel: z.string().min(1).default('bge-m3'),

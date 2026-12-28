@@ -26,7 +26,7 @@ export async function createHttpApp(
   });
   app.disable('x-powered-by');
   app.enableCors({ origin: options.config.allowedOrigins, exposedHeaders: ['mcp-session-id'] });
-  app.use(checkHostAndOrigin(options.config.allowedOrigins));
+  app.use(checkHostAndOrigin(options.config.allowedOrigins, options.config.allowedHosts));
   app.use(['/api', '/mcp'], requireToken(options.token));
 
   const logger = new Logger('Mcp');

@@ -147,6 +147,23 @@ h1, h2, p { margin: 0; }
   white-space: nowrap;
 }
 .token-meter .meter { width: 56px; }
+.model-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 200px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--fg2);
+  font-size: 12px;
+}
+.model-button:hover { background: var(--hover); color: var(--fg); }
+.model-button svg { flex-shrink: 0; }
+.model-button bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Controls */
 .button-primary {
@@ -220,6 +237,7 @@ h1, h2, p { margin: 0; }
 }
 @media (max-width: 480px) {
   .token-meter .meter { display: none; }
+  .model-button bdi { display: none; }
 }
 
 /* Documents */
@@ -330,6 +348,22 @@ a.file-name:hover { color: var(--accent-fg); text-decoration: underline; }
 .dialog h2 { margin-bottom: 10px; color: var(--fg); font-size: 17px; font-weight: 600; }
 .dialog p + p { margin-top: 8px; }
 .dialog-file { color: var(--fg); font-weight: 500; overflow-wrap: anywhere; }
+.model-group { margin: 16px 0 0; padding: 0; border: 0; }
+.model-group legend { padding: 0; color: var(--fg); font-weight: 600; }
+.model-group small, .model-key small { color: var(--fg3); font-size: 12px; }
+.model-option { display: flex; align-items: center; gap: 10px; margin-top: 6px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--fg); cursor: pointer; }
+.model-option:hover { background: var(--hover); }
+.model-option:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.model-option input { accent-color: var(--accent); }
+.model-key { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; }
+.model-key label { color: var(--fg); font-weight: 500; }
+.model-key input { height: 36px; padding: 0 10px; border: 1px solid var(--line2); border-radius: 8px; background: var(--bg); color: var(--fg); font: inherit; }
+.model-key .notice { background: var(--subtle); color: var(--fg); }
+/* Stays visible when the dialog is taller than the window. */
+.model-footer { position: sticky; bottom: -24px; margin: 16px -24px -24px; padding: 16px 24px 24px; background: var(--surface); }
+.model-footer .dialog-actions { margin-top: 0; }
+.model-footer .alert { margin-bottom: 12px; }
+button.button-primary:disabled { opacity: 0.6; cursor: default; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 
 /* Document viewer */

@@ -2,10 +2,38 @@
   "port": 3718,
   "mcpUrl": "http://127.0.0.1:3717/mcp",
   "model": {
+    "label": "Qwen3 4B",
     "baseUrl": "http://127.0.0.1:11434/v1",
     "name": "knowledge-ai",
     "options": { "temperature": 0, "max_tokens": 3000 }
   },
+  "localModels": [],
+  "onlineModels": [
+    {
+      "label": "Claude",
+      "api": "claude",
+      "baseUrl": "https://api.anthropic.com",
+      "name": "claude-opus-5-6",
+      "options": {
+        "output_config": { "effort": "medium" },
+        "betas": ["server-side-fallback-2026-07-01"],
+        "fallbacks": "default"
+      }
+    },
+    {
+      "label": "ChatGPT",
+      "api": "openai",
+      "baseUrl": "https://api.openai.com/v1",
+      "name": "gpt-6.3-astra",
+      "tools": false
+    },
+    {
+      "label": "Gemini",
+      "api": "openai",
+      "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+      "name": "gemini-3.8-flash"
+    }
+  ],
   "allowedTools": ["search_files", "list_files"],
   "tokenLimit": null
 }

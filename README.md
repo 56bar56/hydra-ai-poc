@@ -9,7 +9,7 @@ Knowledge AI answers questions in Hebrew and English from uploaded files (`.docx
 ## Architecture
 
 ```
-Browser ── UI (React) ──> agent loop ──> model (any OpenAI-compatible server)
+Browser ── UI (React) ──> agent loop ──> model (local, or online with an API key)
               │               │
               │ files, search │ MCP tools
               └──────> MCP server (NestJS) ──> DB
@@ -22,12 +22,16 @@ Only the MCP server talks to the DB.
 | Part | Folder | Owner | Status |
 |---|---|---|---|
 | UI | [barbot/](barbot/) | Fadi | Documents and Chat screens work; Search is a placeholder |
-| Agent loop: reads the config, calls the model, uses the MCP tools | [agent/](agent/) | Bar | First version works with a local model |
+| Agent loop: reads the config, calls the model, uses the MCP tools | [agent/](agent/) | Bar | First version works with a local model. Users can also choose other models |
 | MCP server: upload, indexing, search, reading | [MCP-server/](MCP-server/) | Bar | Works with the UI; files are kept in memory until the DB is ready |
 | DB: schema and preloaded knowledge | `db/` (proposed) | To be decided | Not started |
-| Docker Compose: runs everything with one command | `docker-compose.yml` (proposed) | To be decided | Not started |
+| Docker Compose: runs everything with one command | [docker-compose.yml](docker-compose.yml), [docker/](docker/) | Bar | Works; no DB or preloaded files yet |
 
-## Run the UI
+## Run everything
+
+With Docker, `docker compose up -d` starts all the parts. The first-time steps are in [docker/README.md](docker/README.md).
+
+## Run the UI for development
 
 Needs Node 22.12 or newer (or 20.19+).
 
