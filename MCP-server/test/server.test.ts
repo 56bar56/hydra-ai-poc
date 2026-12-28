@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
-import { networkInterfaces, tmpdir } from 'node:os';
+import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
@@ -134,7 +134,14 @@ describe('HTTP mode', () => {
 
 describe('the started program', () => {
   // Away from this folder, where a developer may have a library.config.json.
-  const cwd = tmpdir();
+  let folder: Awaited<ReturnType<typeof tempFolder>>;
+  let cwd: string;
+  beforeAll(async () => {
+    folder = await tempFolder();
+    cwd = folder.path;
+    await writeFile(join(cwd, 'library.config.json'), JSON.stringify({ store: 'memory' }));
+  });
+  afterAll(() => folder.remove());
 
   it('refuses HTTP mode without a token', async () => {
     const { LIBRARY_API_TOKEN: _, ...env } = process.env;
@@ -147,10 +154,9 @@ describe('the started program', () => {
 
   it('says when the port is taken', async () => {
     const app = await startApp();
-    const folder = await tempFolder();
     try {
       const config = join(folder.path, 'config.json');
-      await writeFile(config, JSON.stringify({ port: Number(new URL(app.url).port) }));
+      await writeFile(config, JSON.stringify({ store: 'memory', port: Number(new URL(app.url).port) }));
       const env = { ...process.env, LIBRARY_API_TOKEN: TOKEN, LIBRARY_CONFIG: config };
       const child = spawn(process.execPath, [MAIN], { env });
       let stderr = '';
@@ -159,7 +165,6 @@ describe('the started program', () => {
       expect(stderr).toContain('is used by another program');
     } finally {
       await app.close();
-      await folder.remove();
     }
   });
 
@@ -187,13 +192,12 @@ describe('the started program', () => {
   });
 
   it('serves the same tools over stdio', async () => {
-    const folder = await tempFolder();
     const client = new Client({ name: 'test', version: '1.0.0' });
     await client.connect(
       new StdioClientTransport({
         command: process.execPath,
         args: [MAIN, '--stdio'],
-        cwd: folder.path,
+        cwd,
         stderr: 'ignore',
       }),
     );
@@ -203,7 +207,6 @@ describe('the started program', () => {
       expect(result.structuredContent).toMatchObject({ files: [], total: 0 });
     } finally {
       await client.close();
-      await folder.remove();
     }
   });
 });

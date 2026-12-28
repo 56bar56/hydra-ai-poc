@@ -8,48 +8,54 @@ A file library for our AI bot. Users upload files, and the bot can list, read an
 
 ## Start
 
-You need Node 24, pnpm and [Ollama](https://ollama.com). Run these commands in this folder (`MCP-server`).
+You need Node 24, pnpm, [Ollama](https://ollama.com) and Docker for PostgreSQL. Run these commands in this folder (`MCP-server`).
 
 ```sh
 ollama pull bge-m3
+docker compose up -d --wait postgres
 pnpm install
 pnpm build
 ```
 
-Set a secret token of at least 16 characters: copy `.env.example` to `.env` and write it there. Then start the server:
+Copy `.env.example` to `.env`, and in it:
+
+- set `LIBRARY_API_TOKEN` to a secret of at least 16 characters
+- keep `LIBRARY_DATABASE_URL`, the connection to PostgreSQL. Its password is only for development on one computer
+
+Then start the server. It creates or updates the tables by itself:
 
 ```sh
 pnpm start
 ```
 
-The environment variable `LIBRARY_API_TOKEN` also works, and is used instead of the file when both are set.
+Environment variables with these names also work, and are used instead of the file when both are set.
 
 The API documentation is at http://127.0.0.1:3717/docs. To use it with the UI, see [Connect the UI](docs/harness-guide.md#connect-the-ui-barbot).
 
-**The library is empty after every restart**, because it is kept in memory by default. Original files are never changed or deleted.
+## Where the library is kept
 
-## Use PostgreSQL
+The library stays after a restart. It has two parts:
 
-1. Start PostgreSQL with pgvector. It needs Docker, but no other part of the project:
+- **The PostgreSQL database** has the document details, their text and the search data.
+- **The folder `filesFolder`** has our copies of the original files. By default it is `library-files` in this folder.
 
-   ```sh
-   docker compose up -d --wait postgres
-   ```
+**They belong together.** Back up, move, restore or delete both together, while the server is stopped. On start, the server deletes copies in the folder that belong to no document in the database. So **never start it with this folder and another or an empty database**: that deletes the copies. The other way round, documents without their copy can be read and searched but not downloaded.
 
-2. Set the connection in `.env`. The line is ready in `.env.example`:
+The server only deletes files that the library made in this folder. It never changes or deletes the users' original files.
 
-   ```
-   LIBRARY_DATABASE_URL=postgres://library:local-dev-only@127.0.0.1:5433/library
-   ```
+When the server starts, it also finishes what was interrupted:
 
-   This password is only for development on one computer. In stdio mode `.env` is not read, so set the environment variable there.
+- A new document that was waiting or being indexed is indexed again from the beginning. It waits up to 5 minutes for Ollama to start. If our copy of it is missing or damaged, it is marked `failed`.
+- A document that was being replaced keeps its old version. Upload the new version again.
 
-3. Set `"store": "postgres"` in `library.config.json` and start the server. It creates or updates the tables by itself.
+### Try it without a database
 
-**Not ready for real use yet.** Documents stay in the database after a restart, but our copies of the original files do not, so downloading one or retrying a failed one returns `ORIGINAL_MISSING`. Documents that were still being indexed stay `processing`.
+Set `"store": "memory"` in `library.config.json`. Everything is then kept in memory and a temporary folder, and **is lost when the server stops**. The server uses this store only when you choose it, never because PostgreSQL is missing.
 
 ### When the server refuses to start
 
+- **It cannot connect to PostgreSQL.** Start PostgreSQL as shown above, or correct `LIBRARY_DATABASE_URL`.
+- **It cannot save files.** Set `filesFolder` to a folder that the server may write to.
 - **The library is in use by another server.** Only one server can use a library at a time, in HTTP or stdio mode. Many people and programs can use that one server together, so connect to it instead of starting a second one. After a server was killed, just start it again. If its whole computer crashed, wait a minute first.
 - **The library was built with another embedding model.** Vectors from different models cannot be compared. Set `embeddingModel` back to the model named in the message, or empty the library as shown below and add the documents again.
 
@@ -57,7 +63,7 @@ If a running server loses its connection to PostgreSQL, it changes nothing until
 
 ### Empty the library
 
-Stop the server and run this. It deletes everything in the development database:
+Stop the server and run this. It deletes everything in the development database, and the next start deletes the copies of the files:
 
 ```sh
 docker compose exec postgres psql -U library -c "DROP TABLE schema_version, collection_files, collections, sections, chunks, files"
@@ -77,10 +83,10 @@ claude mcp add --transport http file-library http://127.0.0.1:3717/mcp --header 
 
 Claude Code then uses the same library as the UI. Do not let it start a second server on a PostgreSQL library, because that one [refuses to start](#when-the-server-refuses-to-start).
 
-Without a running server, Claude Code can start its own over stdio. To use a config file in this mode, set `LIBRARY_CONFIG` to its full path.
+Without a running server, Claude Code can start its own over stdio. `.env` is not read in this mode, so give it the database connection. To use a config file, also set `LIBRARY_CONFIG` to its full path.
 
 ```sh
-claude mcp add file-library -- node C:/path/to/hydra-ai-poc/MCP-server/dist/main.js --stdio
+claude mcp add file-library --env LIBRARY_DATABASE_URL=postgres://library:local-dev-only@127.0.0.1:5433/library -- node C:/path/to/hydra-ai-poc/MCP-server/dist/main.js --stdio
 ```
 
 ## Develop

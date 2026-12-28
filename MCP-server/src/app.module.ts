@@ -12,7 +12,13 @@ import { Library } from './library/library.ts';
 import { createRunFolder } from './run-folder.ts';
 import { STORES } from './stores/index.ts';
 
-const FILES_DIR = Symbol('FILES_DIR');
+const FILES_FOLDER = Symbol('FILES_FOLDER');
+
+interface FilesFolder {
+  path: string;
+  /** Whether it goes away with this run, as everything in the in-memory store does. */
+  isTemporary: boolean;
+}
 
 export interface AppOptions {
   config: Config;
@@ -25,11 +31,11 @@ export interface AppOptions {
 @Module({})
 export class AppModule implements OnApplicationShutdown {
   readonly #library: Library;
-  readonly #filesDir: string;
+  readonly #filesFolder: FilesFolder;
 
-  constructor(@Inject(Library) library: Library, @Inject(FILES_DIR) filesDir: string) {
+  constructor(@Inject(Library) library: Library, @Inject(FILES_FOLDER) filesFolder: FilesFolder) {
     this.#library = library;
-    this.#filesDir = filesDir;
+    this.#filesFolder = filesFolder;
   }
 
   static register({ config, databaseUrl, embedder }: AppOptions): DynamicModule {
@@ -41,11 +47,17 @@ export class AppModule implements OnApplicationShutdown {
         UploadReceiver,
         { provide: FEEDBACK_STORE, useFactory: () => new MemoryFeedbackStore() },
         { provide: MAX_FILE_BYTES, useValue: maxFileBytes },
-        { provide: FILES_DIR, useFactory: () => createRunFolder() },
+        {
+          provide: FILES_FOLDER,
+          useFactory: async (): Promise<FilesFolder> =>
+            config.store === 'memory'
+              ? { path: await createRunFolder(), isTemporary: true }
+              : { path: config.filesFolder, isTemporary: false },
+        },
         {
           provide: Library,
-          inject: [FILES_DIR],
-          useFactory: async (filesDir: string) => {
+          inject: [FILES_FOLDER],
+          useFactory: async (filesFolder: FilesFolder) => {
             const logger = new Logger('Library');
             const usedEmbedder = embedder ?? new OllamaEmbedder(config.ollamaUrl, config.embeddingModel);
             const library = new Library({
@@ -55,13 +67,18 @@ export class AppModule implements OnApplicationShutdown {
                 onNotice: (message) => logger.warn(message),
               }),
               embedder: usedEmbedder,
-              filesDir,
+              filesDir: filesFolder.path,
               allowedFolders: config.allowedFolders,
               codeExtensions: config.codeExtensions,
               maxFileBytes,
               logError: (message, error) => logger.error(message, describe(error)),
             });
-            await library.open();
+            try {
+              await library.open();
+            } catch (error) {
+              await library.close(); // gives the library back, so another server can use it
+              throw error;
+            }
             return library;
           },
         },
@@ -71,8 +88,8 @@ export class AppModule implements OnApplicationShutdown {
 
   async onApplicationShutdown(): Promise<void> {
     await this.#library.close();
-    // Copies do not outlive a run yet, also when the store does.
-    await rm(this.#filesDir, { recursive: true, force: true, maxRetries: 3 });
+    const { path, isTemporary } = this.#filesFolder;
+    if (isTemporary) await rm(path, { recursive: true, force: true, maxRetries: 3 });
   }
 }
 

@@ -23,9 +23,9 @@ A store saves the library's data and runs its two searches. The interface is in 
    pnpm vitest run test/stores.test.ts
    ```
 
-4. Turn it on with `"store": "postgres"` in `library.config.json`.
+4. Turn it on with `"store"` in `library.config.json`. `postgres` is the default.
 
-A permanent folder for file copies, and restarts are part of ticket 16, which we do together.
+The library itself keeps the file copies and continues after a restart. A store only has to return everything it saved. Copies are kept in `filesFolder` for every store except `memory`.
 
 ## Change the PostgreSQL schema
 

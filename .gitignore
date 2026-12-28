@@ -10,6 +10,9 @@ coverage/
 library.config.json
 !docker/library.config.json
 
+# The library's copies of documents
+/MCP-server/library-files/
+
 # Copies for a computer without internet, see docker/README.md
 /images.tar
 /models.tar

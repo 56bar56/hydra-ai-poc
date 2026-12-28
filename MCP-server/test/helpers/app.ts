@@ -60,7 +60,10 @@ export async function startApp(
   embedder: Embedder = new FakeEmbedder(),
   databaseUrl?: string,
 ) {
-  const app = await createHttpApp({ config: parseConfig(config), token: TOKEN, embedder, databaseUrl });
+  // Never the default folder, because it may hold a developer's own library.
+  const ownFolder = config.filesFolder ? null : await tempFolder();
+  const settings = { store: 'memory', filesFolder: ownFolder?.path, ...config };
+  const app = await createHttpApp({ config: parseConfig(settings), token: TOKEN, embedder, databaseUrl });
   await app.listen(0, '127.0.0.1');
   const { port } = app.getHttpServer().address() as { port: number };
   const url = `http://127.0.0.1:${port}`;
@@ -133,6 +136,7 @@ export async function startApp(
     close: async () => {
       await client.close();
       await app.close();
+      await ownFolder?.remove();
     },
   };
 }

@@ -1,14 +1,15 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { createReadStream } from 'node:fs';
+import { constants, createReadStream } from 'node:fs';
 import { access, mkdir, open, readdir, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { splitIntoChunks } from './chunker.ts';
 import { cleanText, queryTerms, toSearchText } from './clean-text.ts';
 import type { Embedder } from './embedder.ts';
-import { describeError, LibraryError } from './errors.ts';
+import { ConfigError, describeError, LibraryError } from './errors.ts';
 import { extractFile } from './extract/index.ts';
 import { checkFirstBytes, fileTypeOf } from './file-types.ts';
+import { INCOMING, removeLeftovers } from './leftovers.ts';
 import { getPage, type TextPage } from './paging.ts';
 import { copyAllowedFile, resolveAllowedPath, tooLarge } from './path-guard.ts';
 import type { LibraryStore } from './store.ts';
@@ -37,6 +38,9 @@ const PARALLEL_READS = 2;
 const MAX_WAITING_CHARS = 32 * 1024 * 1024;
 /** How often indexing checks whether a lost library is back. */
 const STORE_RETRY_MS = 500;
+/** After a restart of the computer, the embedding model may start later than this server. */
+const MODEL_WAIT_MS = 5 * 60_000;
+const MODEL_RETRY_MS = 1000;
 /** The score of a result that is first in both lists. */
 export const MAX_SCORE = 2 / (RRF_K + 1);
 
@@ -95,11 +99,52 @@ export class Library {
 
   /** Where new files wait before they are checked and added. */
   get incomingDir(): string {
-    return join(this.#options.filesDir, 'incoming');
+    return join(this.#options.filesDir, INCOMING);
   }
 
+  /** Prepares the library, and finishes what the last run did not. Returns before indexing is done. */
   async open(): Promise<void> {
-    await mkdir(this.incomingDir, { recursive: true });
+    await this.#prepareFolder();
+    await this.#exclusive(async () => {
+      const files = await this.#allFiles();
+      await removeLeftovers(this.#options.filesDir, files).catch((error: unknown) => {
+        this.#options.logError('Some leftover copies could not be removed', error);
+      });
+      for (const file of files) await this.#recover(file);
+    });
+  }
+
+  async #prepareFolder(): Promise<void> {
+    const { filesDir } = this.#options;
+    try {
+      await mkdir(this.incomingDir, { recursive: true });
+      for (const folder of [filesDir, this.incomingDir]) await access(folder, constants.W_OK);
+    } catch (error) {
+      throw new ConfigError(
+        `Cannot save files in "${filesDir}": ${(error as Error).message}
+Set "filesFolder" in library.config.json to a folder that this server may write to.`,
+        { cause: error },
+      );
+    }
+  }
+
+  /** Continues with a file that was being indexed or replaced when the server stopped. */
+  async #recover(file: FileRecord): Promise<void> {
+    if (file.replacement?.status === 'processing') {
+      await this.#store.updateFile(file.id, { replacement: null }); // the old version stays in use
+    }
+    if (file.status !== 'processing') return;
+    const copy = this.#copyPath(file);
+    const isIntact = (await hashFile(copy).catch(() => null)) === file.sha256;
+    if (isIntact) {
+      await this.#start(newRecord(file), copy, { modelDeadline: Date.now() + MODEL_WAIT_MS });
+      return;
+    }
+    const error = new LibraryError(
+      'ORIGINAL_MISSING',
+      `The server stopped before "${file.name}" was indexed, and the library's copy of it is missing or damaged. Add it again.`,
+    );
+    await this.#store.updateFile(file.id, failure(error));
   }
 
   /** Stops all indexing. */
@@ -161,29 +206,30 @@ export class Library {
   /** Our copy of the original file, exactly as it was added. */
   async getCopy(id: string): Promise<{ file: FileRecord; path: string }> {
     const file = await this.getFile(id);
-    const path = this.#copyPath(file);
-    await access(path).catch((error: NodeJS.ErrnoException) => {
-      if (error.code !== 'ENOENT') throw error;
-      throw new LibraryError(
-        'ORIGINAL_MISSING',
-        `The original of "${file.name}" is no longer available. Delete it from the library and add it again.`,
-      );
-    });
-    return { file, path };
+    if (await this.#hasCopy(file)) return { file, path: this.#copyPath(file) };
+    throw new LibraryError(
+      'ORIGINAL_MISSING',
+      `The original of "${file.name}" is no longer available. Delete it from the library and add it again.`,
+    );
   }
 
   /** Space used by the library, and space still free on its disk. */
   async getStorage(): Promise<{ usedBytes: number; freeBytes: number }> {
-    let usedBytes = 0;
-    for (let page = 1, seen = 0, total = 1; seen < total; page++) {
-      const list = await this.listFiles(page, LIST_BATCH);
-      if (list.files.length === 0) break;
-      for (const file of list.files) usedBytes += file.sizeBytes;
-      seen += list.files.length;
-      total = list.total;
-    }
+    const usedBytes = (await this.#allFiles()).reduce((sum, file) => sum + file.sizeBytes, 0);
     const disk = await statfs(this.#options.filesDir);
     return { usedBytes, freeBytes: disk.bavail * disk.bsize };
+  }
+
+  /** Oldest first. */
+  async #allFiles(): Promise<FileRecord[]> {
+    const files: FileRecord[] = [];
+    for (let page = 1, total = 1; files.length < total; page++) {
+      const list = await this.listFiles(page, LIST_BATCH);
+      if (list.files.length === 0) break;
+      files.push(...list.files);
+      total = list.total;
+    }
+    return files.reverse();
   }
 
   /** Indexes a failed file again, from our copy. Returns before it is done. */
@@ -375,7 +421,7 @@ export class Library {
         });
         return {
           outcome: existing ? ('updated' as const) : ('added' as const),
-          job: await this.#start(file, incoming, onProgress),
+          job: await this.#start(file, incoming, { onProgress }),
         };
       });
       return { outcome, file: await follow(job, onProgress) };
@@ -435,7 +481,7 @@ export class Library {
               sizeBytes,
               sha256,
             });
-            const started = await this.#start(file, incoming, onProgress);
+            const started = await this.#start(file, incoming, { onProgress });
             return { outcome: 'updated', file: (await this.#store.getFile(file.id))!, job: started };
           }
           if (job) await this.#stopJob(samePath.id, 'The original file was changed back.');
@@ -447,13 +493,13 @@ export class Library {
         if (sameContent && (await this.#needsRestart(sameContent))) {
           const { id, name, type, origin, sourcePath, createdAt } = sameContent;
           const file = newRecord({ id, name, type, origin, sourcePath, createdAt, sizeBytes, sha256 });
-          return { outcome: 'updated', file, job: await this.#start(file, incoming, onProgress) };
+          return { outcome: 'updated', file, job: await this.#start(file, incoming, { onProgress }) };
         }
         if (sameContent) {
           return { outcome: 'already_exists', file: sameContent, job: this.#jobs.get(sameContent.id) };
         }
         const file = newRecord({ ...source, sizeBytes, sha256 });
-        return { outcome: 'added', file, job: await this.#start(file, incoming, onProgress) };
+        return { outcome: 'added', file, job: await this.#start(file, incoming, { onProgress }) };
       });
     } finally {
       await rm(incoming, { force: true });
@@ -461,7 +507,14 @@ export class Library {
   }
 
   /** Stores the copy and starts indexing. While a ready file is replaced, its old version stays in use. */
-  async #start(newFile: FileRecord, incoming: string, onProgress?: ProgressListener): Promise<Job> {
+  async #start(
+    newFile: FileRecord,
+    incoming: string,
+    {
+      onProgress,
+      modelDeadline = 0,
+    }: { onProgress?: ProgressListener | undefined; modelDeadline?: number } = {},
+  ): Promise<Job> {
     const existing = await this.#store.getFile(newFile.id);
     const isReplacement = existing?.status === 'ready';
     const file = isReplacement ? { ...newFile, version: existing.version + 1 } : newFile;
@@ -478,7 +531,7 @@ export class Library {
     const stop = new AbortController();
     // Listen from the start. A small file can be indexed before the caller gets the job.
     const listeners = new Set<ProgressListener>(onProgress ? [onProgress] : []);
-    const done = this.#index(file, copy, stop.signal, listeners);
+    const done = this.#index(file, copy, stop.signal, listeners, modelDeadline);
     const job: Job = { file, stop, listeners, done };
     this.#jobs.set(file.id, job);
     done
@@ -494,6 +547,7 @@ export class Library {
     copy: string,
     signal: AbortSignal,
     listeners: Set<ProgressListener>,
+    modelDeadline: number,
   ): Promise<FileRecord> {
     const { embedder } = this.#options;
     const order = ++this.#lastOrder;
@@ -536,13 +590,11 @@ export class Library {
         const texts = batch.map((piece) =>
           cleanText([file.name, headingsOf(piece.location), piece.text].join('\n')),
         );
-        const vectors = await this.#embedding.run(
-          { order, size: pieces.length - start },
-          signal,
-          async () => {
+        const vectors = await untilModelAnswers(modelDeadline, signal, () =>
+          this.#embedding.run({ order, size: pieces.length - start }, signal, async () => {
             await report('embedding', 25 + Math.floor((start / pieces.length) * 74));
             return embedder.embed(texts, signal);
-          },
+          }),
         );
         for (const [index, piece] of batch.entries()) {
           chunks.push({
@@ -587,12 +639,7 @@ export class Library {
         await this.#whenAvailable(signal, async () => {
           const changes = (await isReplacement())
             ? { replacement: { name: file.name, status: 'failed' as const, error: describeError(reason) } }
-            : {
-                status: 'failed' as const,
-                progress: null,
-                error: describeError(reason),
-                updatedAt: new Date().toISOString(),
-              };
+            : failure(reason);
           await this.#store.updateFile(file.id, changes);
         });
       }
@@ -622,6 +669,16 @@ export class Library {
   /** Each version has its own copy, named after its content. */
   #copyPath(file: FileRecord): string {
     return join(this.#options.filesDir, file.id, file.sha256);
+  }
+
+  async #hasCopy(file: FileRecord): Promise<boolean> {
+    try {
+      await access(this.#copyPath(file));
+      return true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+      throw error;
+    }
   }
 
   async #removeOtherCopies(keep: string): Promise<void> {
@@ -673,6 +730,25 @@ function isWaitingFor(current: FileRecord, file: FileRecord): boolean {
   // The connection can break just after the result was saved. Saving it again changes nothing.
   if (current.version === file.version && current.sha256 === file.sha256) return true;
   return current.replacement?.status === 'processing' && current.version === file.version - 1;
+}
+
+/** Repeats a step until the embedding model is available, or the deadline has passed. */
+async function untilModelAnswers<T>(
+  deadline: number,
+  signal: AbortSignal,
+  step: () => Promise<T>,
+): Promise<T> {
+  for (;;) {
+    try {
+      return await step();
+    } catch (error) {
+      const isUnavailable = error instanceof LibraryError && error.code === 'EMBEDDING_UNAVAILABLE';
+      if (!isUnavailable || signal.aborted || Date.now() >= deadline) throw error;
+    }
+    await sleep(MODEL_RETRY_MS, undefined, { signal }).catch(() => {
+      throw signal.reason;
+    });
+  }
 }
 
 async function follow(job: Job, onProgress?: ProgressListener): Promise<FileRecord> {
@@ -729,6 +805,16 @@ function newRecord(
     replacement: null,
     createdAt: source.createdAt ?? now,
     updatedAt: now,
+  };
+}
+
+/** What changes in a file that could not be indexed. */
+function failure(reason: unknown) {
+  return {
+    status: 'failed' as const,
+    progress: null,
+    error: describeError(reason),
+    updatedAt: new Date().toISOString(),
   };
 }
 

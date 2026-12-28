@@ -23,12 +23,12 @@ This is a POC for a local demo.
 | UI: Choosing which documents a question searches | Working with the agent and the MCP server. See [docs/question-scope-api.md](docs/question-scope-api.md) |
 | UI: Search screen | Working with the MCP server |
 | Feedback on answers | Working with the MCP server, but always kept in memory. The table it needs is in [docs/answer-feedback.md](docs/answer-feedback.md) |
-| MCP server | Working; documents are kept in memory by default |
+| MCP server | Working; the library stays after a restart |
 | API for files, search and storage | Implemented in the MCP server |
 | API for chat and token usage | Implemented in the agent loop; needs team review |
 | Agent loop | First version works with a local model. Users can also choose other models |
-| Docker Compose | Works for the UI, agent, MCP server and model; PostgreSQL is included, but the MCP server does not use it yet. No preloaded files. See [docker/README.md](docker/README.md) |
-| DB | The PostgreSQL store works with `"store": "postgres"`. It becomes the default when the original files are also kept after a restart |
+| Docker Compose | Works for the UI, agent, MCP server, PostgreSQL and model. No preloaded files. See [docker/README.md](docker/README.md) |
+| DB | The PostgreSQL store works and is the default. Our copies of the original files are in a folder that belongs to the database |
 
 Owners are listed in the [README](README.md#parts). Add your name when you take a part.
 
@@ -38,6 +38,7 @@ Owners are listed in the [README](README.md#parts). Add your name when you take 
 - The MCP server uses **NestJS** and the UI uses **React**.
 - Only the MCP server talks to the DB.
 - The DB is **PostgreSQL with pgvector**, so document details, text and vectors live in one place. Search combines vectors with keywords, because names, numbers and abbreviations need exact matches. See [ADR 1](docs/adr/0001-postgres-with-pgvector.md).
+- Our copies of the original files are in a folder, not in the DB. The folder and the database **belong together**: back up, move and delete both together.
 - The chat model is chosen in a **config file**. Any server with an OpenAI-compatible completions API should work.
 - Supported files: `.docx`, `.xlsx`, `.pdf`, `.md`, `.pptx`.
 - Hebrew and English are both supported, in the interface and in the documents.

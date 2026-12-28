@@ -94,7 +94,7 @@ export class LibraryHold {
         this.#options.onNotice?.('This server has the library again.');
         return;
       } catch (error) {
-        const problem = error instanceof Error ? error.message || String(error) : String(error);
+        const problem = messageOf(error);
         if (problem !== lastProblem) this.#options.onNotice?.(`Cannot use the library yet: ${problem}`);
         lastProblem = problem;
       }
@@ -148,7 +148,9 @@ async function connect({ databaseUrl, embeddingModel, updates }: HoldOptions, wa
   });
   client.on('error', () => undefined); // "end" follows, and a running query reports it too
   try {
-    await client.connect();
+    await client.connect().catch((error: unknown) => {
+      throw cannotConnect(databaseUrl, error);
+    });
     // When the server's computer disappears, PostgreSQL notices within a minute instead of two hours.
     await client.query(
       'SET tcp_keepalives_idle = 20; SET tcp_keepalives_interval = 10; SET tcp_keepalives_count = 3',
@@ -197,6 +199,22 @@ async function checkModel(client: Client, wanted: string): Promise<void> {
 export function modelNames(model: string): string[] {
   if (model.endsWith(':latest')) return [model, model.slice(0, -':latest'.length)];
   return model.includes(':') ? [model] : [model, `${model}:latest`];
+}
+
+function cannotConnect(databaseUrl: string, error: unknown): ConfigError {
+  // Never show the whole address, because it has the password.
+  return new ConfigError(
+    `Cannot connect to PostgreSQL at ${new URL(databaseUrl).host}: ${messageOf(error)}
+- If it is not running, start it with: docker compose up -d --wait postgres
+- If it is, check the address, user, password and database name in LIBRARY_DATABASE_URL. The README has an example.`,
+    { cause: error },
+  );
+}
+
+/** Some network errors have only a code. */
+function messageOf(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  return error.message || ('code' in error ? String(error.code) : String(error));
 }
 
 function inUse(): ConfigError {

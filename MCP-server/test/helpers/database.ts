@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 
 /** PostgreSQL from docker-compose.yml. The tests make their own databases in it and touch no other. */
-const SERVER_URL =
+export const SERVER_URL =
   process.env.TEST_DATABASE_URL ?? 'postgres://library:local-dev-only@127.0.0.1:5433/library';
 
 /** Makes a new, empty database. */
