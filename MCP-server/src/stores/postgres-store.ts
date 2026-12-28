@@ -1,0 +1,428 @@
+import { Pool, type PoolClient } from 'pg';
+import { splitWords } from '../library/clean-text.ts';
+import { LibraryError } from '../library/errors.ts';
+import type { LibraryStore } from '../library/store.ts';
+import type {
+  Chunk,
+  ChunkHit,
+  CollectionRecord,
+  FileContent,
+  FileRecord,
+  Location,
+  Section,
+} from '../library/types.ts';
+import { SCHEMA_UPDATES, updateSchema } from './postgres-schema.ts';
+
+const CONNECT_TIMEOUT_MS = 10_000;
+const INSERT_BATCH = 100;
+// A partial match must always score lower than an exact one, which scores at least 0.5.
+const PARTIAL_WEIGHT = 0.4;
+
+const FILE_COLUMNS = {
+  id: 'id',
+  name: 'name',
+  type: 'type',
+  origin: 'origin',
+  sourcePath: 'source_path',
+  sizeBytes: 'size_bytes',
+  sha256: 'sha256',
+  status: 'status',
+  progress: 'progress',
+  error: 'error',
+  warnings: 'warnings',
+  version: 'version',
+  versionCreatedAt: 'version_created_at',
+  replacement: 'replacement',
+  createdAt: 'created_at',
+  updatedAt: 'updated_at',
+} satisfies Record<keyof FileRecord, string>;
+const JSON_FIELDS = new Set<string>(['progress', 'error', 'warnings', 'replacement']);
+
+type FileRow = Omit<
+  FileRecord,
+  'sourcePath' | 'sizeBytes' | 'versionCreatedAt' | 'createdAt' | 'updatedAt'
+> & {
+  source_path: string | null;
+  size_bytes: string;
+  version_created_at: Date;
+  created_at: Date;
+  updated_at: Date;
+};
+
+interface CollectionRow {
+  id: string;
+  name: string;
+  description: string;
+  file_ids: string[];
+  created_at: Date;
+}
+
+interface HitRow {
+  id: string;
+  file_id: string;
+  position: number;
+  text: string;
+  search_text: string;
+  location: Location;
+  file_name: string;
+}
+const HIT_COLUMNS = 'c.id, c.file_id, c.position, c.text, c.search_text, c.location, f.name AS file_name';
+
+/** Keeps the library in PostgreSQL, with pgvector for meaning and pg_trgm for parts of words. */
+export class PostgresStore implements LibraryStore {
+  readonly #pool: Pool;
+
+  private constructor(pool: Pool) {
+    this.#pool = pool;
+  }
+
+  /** Connects, and updates an older schema first. */
+  static async open(databaseUrl: string, updates = SCHEMA_UPDATES): Promise<PostgresStore> {
+    const pool = new Pool({ connectionString: databaseUrl, connectionTimeoutMillis: CONNECT_TIMEOUT_MS });
+    // An unused connection that breaks is replaced by the next query, which reports any lasting problem.
+    pool.on('error', () => undefined);
+    try {
+      await updateSchema(pool, updates);
+    } catch (error) {
+      await pool.end();
+      throw error;
+    }
+    return new PostgresStore(pool);
+  }
+
+  async createFile(file: FileRecord): Promise<void> {
+    const { columns, values } = toColumns(file);
+    const places = columns.map((_, i) => `$${i + 1}`);
+    await this.#pool.query(`INSERT INTO files (${columns.join(', ')}) VALUES (${places.join(', ')})`, values);
+  }
+
+  async updateFile(id: string, changes: Partial<Omit<FileRecord, 'id'>>): Promise<void> {
+    if (Object.keys(changes).length > 0) await updateRow(this.#pool, id, changes);
+  }
+
+  async getFile(id: string): Promise<FileRecord | null> {
+    return this.#findFile('id = $1', id);
+  }
+
+  async findBySourcePath(path: string): Promise<FileRecord | null> {
+    return this.#findFile('source_path = $1', path);
+  }
+
+  async findByHash(sha256: string): Promise<FileRecord | null> {
+    return this.#findFile(`sha256 = $1 AND origin <> 'saved_text'`, sha256);
+  }
+
+  async findSavedTextByName(name: string): Promise<FileRecord | null> {
+    return this.#findFile(`lower(name) = lower($1) AND origin = 'saved_text'`, name);
+  }
+
+  async listFiles(
+    offset: number,
+    limit: number,
+    fileIds?: string[],
+  ): Promise<{ files: FileRecord[]; total: number }> {
+    const ids = toIdList(fileIds);
+    const [page, count] = await Promise.all([
+      this.#pool.query<FileRow>(
+        `SELECT * FROM files f WHERE ${isIn('$3')} ORDER BY added DESC OFFSET $1 LIMIT $2`,
+        [offset, limit, ids],
+      ),
+      this.#pool.query<{ total: number }>(
+        `SELECT count(*)::integer AS total FROM files f WHERE ${isIn('$1')}`,
+        [ids],
+      ),
+    ]);
+    return { files: page.rows.map(toRecord), total: count.rows[0]!.total };
+  }
+
+  async commitContent(file: FileRecord, content: FileContent): Promise<void> {
+    await this.#transaction(async (client) => {
+      // This also locks the row, so the file cannot be deleted halfway through.
+      if (!(await updateRow(client, file.id, file))) {
+        throw new LibraryError('FILE_NOT_FOUND', `The file "${file.name}" was deleted.`);
+      }
+      await client.query('UPDATE files SET embedding_model = $2 WHERE id = $1', [
+        file.id,
+        content.embeddingModel,
+      ]);
+      await client.query('DELETE FROM sections WHERE file_id = $1', [file.id]);
+      await client.query('DELETE FROM chunks WHERE file_id = $1', [file.id]);
+      await insertSections(client, file.id, content.sections);
+      await insertChunks(client, file.id, content.chunks);
+    });
+  }
+
+  async getSections(fileId: string): Promise<Section[]> {
+    const { rows } = await this.#pool.query<Section>(
+      'SELECT text, location FROM sections WHERE file_id = $1 ORDER BY position',
+      [fileId],
+    );
+    return rows;
+  }
+
+  async deleteFile(id: string): Promise<boolean> {
+    // The sections, chunks and places in collections go with it, see ON DELETE CASCADE in the schema.
+    const { rowCount } = await this.#pool.query('DELETE FROM files WHERE id = $1', [id]);
+    return rowCount === 1;
+  }
+
+  async listCollections(): Promise<CollectionRecord[]> {
+    const { rows } = await this.#pool.query<CollectionRow>(
+      `SELECT id, name, description, created_at, ARRAY(
+         SELECT file_id FROM collection_files WHERE collection_id = c.id ORDER BY added
+       ) AS file_ids
+       FROM collections c ORDER BY added`,
+    );
+    return rows.map(({ id, name, description, file_ids, created_at }) => ({
+      id,
+      name,
+      description,
+      fileIds: file_ids,
+      createdAt: created_at.toISOString(),
+    }));
+  }
+
+  async createCollection({ id, name, description, createdAt }: CollectionRecord): Promise<void> {
+    await this.#pool.query(
+      'INSERT INTO collections (id, name, description, created_at) VALUES ($1, $2, $3, $4)',
+      [id, storableText(name), storableText(description), createdAt],
+    );
+  }
+
+  async updateCollection(
+    id: string,
+    { name, description }: Partial<Pick<CollectionRecord, 'name' | 'description'>>,
+  ): Promise<void> {
+    await this.#pool.query(
+      `UPDATE collections SET name = coalesce($2, name), description = coalesce($3, description)
+       WHERE id = $1`,
+      [id, name && storableText(name), description && storableText(description)],
+    );
+  }
+
+  async deleteCollection(id: string): Promise<boolean> {
+    const { rowCount } = await this.#pool.query('DELETE FROM collections WHERE id = $1', [id]);
+    return rowCount === 1;
+  }
+
+  async setFileCollections(fileId: string, collectionIds: string[]): Promise<void> {
+    await this.#transaction(async (client) => {
+      await client.query('DELETE FROM collection_files WHERE file_id = $1', [fileId]);
+      await client.query(
+        `INSERT INTO collection_files (collection_id, file_id)
+         SELECT c.id, f.id FROM collections c, files f WHERE c.id = ANY($2::text[]) AND f.id = $1`,
+        [fileId, collectionIds],
+      );
+    });
+  }
+
+  async searchByMeaning(embedding: number[], limit: number, fileIds?: string[]): Promise<ChunkHit[]> {
+    // There is no vector index on purpose, so this compares every vector and misses nothing.
+    const { rows } = await this.#pool.query<HitRow>(
+      `SELECT ${HIT_COLUMNS}
+       FROM chunks c JOIN files f ON f.id = c.file_id
+       WHERE f.status = 'ready' AND ${isIn('$3')}
+       ORDER BY c.embedding <=> $1::vector, f.added, c.position
+       LIMIT $2`,
+      [toVector(embedding), limit, toIdList(fileIds)],
+    );
+    return rows.map(toHit);
+  }
+
+  async searchByWords(terms: string[], limit: number, fileIds?: string[]): Promise<ChunkHit[]> {
+    if (terms.length === 0) return [];
+    // One part per term, so PostgreSQL can decide for each whether the trigram index helps.
+    const matches = terms.map((_, i) => {
+      const term = `$${i * 2 + 3}::text`;
+      const pattern = `$${i * 2 + 4}::text`;
+      return `
+        SELECT ${i} AS term, c.id, f.added, c.position,
+          cardinality(array_positions(c.words, ${term})) AS exact,
+          (SELECT count(*) FROM unnest(c.words) word WHERE strpos(word, ${term}) > 0) AS partial
+        FROM chunks c JOIN files f ON f.id = c.file_id
+        WHERE f.status = 'ready' AND ${isIn('$2')} AND c.search_text LIKE ${pattern}`;
+    });
+    // Rare terms count for more. More matches score higher, but with smaller and smaller steps.
+    const { rows } = await this.#pool.query<HitRow>(
+      `WITH matches AS MATERIALIZED (${matches.join(' UNION ALL ')}),
+       total AS (
+         SELECT count(*) AS chunks FROM chunks c JOIN files f ON f.id = c.file_id
+         WHERE f.status = 'ready' AND ${isIn('$2')}
+       ),
+       weights AS (
+         SELECT term, ln(1 + (SELECT chunks FROM total) / (count(*) + 0.5)::float8) AS weight
+         FROM matches GROUP BY term
+       ),
+       best AS (
+         SELECT id, added, position, sum(weight * CASE
+             WHEN exact > 0 THEN exact / (exact + 1)::float8
+             ELSE ${PARTIAL_WEIGHT} * greatest(partial, 1) / (greatest(partial, 1) + 1)::float8
+           END) AS score
+         FROM matches JOIN weights USING (term)
+         GROUP BY id, added, position
+         ORDER BY score DESC, added, position
+         LIMIT $1
+       )
+       SELECT ${HIT_COLUMNS}
+       FROM best JOIN chunks c ON c.id = best.id JOIN files f ON f.id = c.file_id
+       ORDER BY best.score DESC, best.added, best.position`,
+      [limit, toIdList(fileIds), ...terms.flatMap((term) => [term, `%${escapeLike(term)}%`])],
+    );
+    return rows.map(toHit);
+  }
+
+  async close(): Promise<void> {
+    await this.#pool.end();
+  }
+
+  /** The oldest match. */
+  async #findFile(condition: string, value: string): Promise<FileRecord | null> {
+    if (value.includes('\0')) return null; // PostgreSQL refuses this character, so nothing stored has it
+    const { rows } = await this.#pool.query<FileRow>(
+      `SELECT * FROM files WHERE ${condition} ORDER BY added LIMIT 1`,
+      [value],
+    );
+    return rows[0] ? toRecord(rows[0]) : null;
+  }
+
+  async #transaction(action: (client: PoolClient) => Promise<void>): Promise<void> {
+    const client = await this.#pool.connect();
+    let broken = false;
+    // The pool watches only unused connections. Without this, a lost connection would stop the server.
+    const onError = () => (broken = true);
+    client.on('error', onError);
+    try {
+      await client.query('BEGIN');
+      await action(client);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => (broken = true));
+      throw error;
+    } finally {
+      if (!broken) client.off('error', onError);
+      client.release(broken);
+    }
+  }
+}
+
+function toColumns(fields: Partial<FileRecord>): { columns: string[]; values: unknown[] } {
+  const entries = Object.entries(fields);
+  return {
+    columns: entries.map(([field]) => FILE_COLUMNS[field as keyof FileRecord]),
+    values: entries.map(([field, value]) =>
+      JSON_FIELDS.has(field) && value !== null ? JSON.stringify(value) : value,
+    ),
+  };
+}
+
+/** Returns false if there is no such file. */
+async function updateRow(
+  database: Pool | PoolClient,
+  id: string,
+  changes: Partial<FileRecord>,
+): Promise<boolean> {
+  const { columns, values } = toColumns(changes);
+  const assignments = columns.map((column, i) => `${column} = $${i + 2}`);
+  const { rowCount } = await database.query(`UPDATE files SET ${assignments.join(', ')} WHERE id = $1`, [
+    id,
+    ...values,
+  ]);
+  return rowCount === 1;
+}
+
+async function insertSections(client: PoolClient, fileId: string, sections: Section[]): Promise<void> {
+  for (let start = 0; start < sections.length; start += INSERT_BATCH) {
+    const batch = sections.slice(start, start + INSERT_BATCH);
+    await client.query(
+      `INSERT INTO sections (file_id, position, text, location)
+       SELECT $1, * FROM unnest($2::integer[], $3::text[], $4::json[])`,
+      [
+        fileId,
+        batch.map((_, i) => start + i),
+        batch.map(({ text }) => storableText(text)),
+        batch.map(({ location }) => JSON.stringify(location)),
+      ],
+    );
+  }
+}
+
+async function insertChunks(client: PoolClient, fileId: string, chunks: Chunk[]): Promise<void> {
+  for (let start = 0; start < chunks.length; start += INSERT_BATCH) {
+    const batch = chunks.slice(start, start + INSERT_BATCH);
+    await client.query(
+      `INSERT INTO chunks (file_id, id, position, text, search_text, words, location, embedding)
+       SELECT $1, id, position, text, search_text, string_to_array(words, ' '), location, embedding
+       FROM unnest($2::text[], $3::integer[], $4::text[], $5::text[], $6::text[], $7::json[], $8::vector[])
+         AS chunk (id, position, text, search_text, words, location, embedding)`,
+      [
+        fileId,
+        batch.map(({ id }) => id),
+        batch.map(({ position }) => position),
+        batch.map(({ text }) => storableText(text)),
+        batch.map(({ searchText }) => storableText(searchText)),
+        batch.map(({ searchText }) => splitWords(searchText).join(' ')), // a word never contains a space
+        batch.map(({ location }) => JSON.stringify(location)),
+        batch.map(({ embedding }) => toVector(embedding)),
+      ],
+    );
+  }
+}
+
+/** Without a list, every file is in it. With an empty list, no file is. */
+function isIn(ids: string): string {
+  return `(${ids}::text[] IS NULL OR f.id = ANY(${ids}::text[]))`;
+}
+
+/** Leaves out IDs that PostgreSQL would refuse. No file has them. */
+function toIdList(fileIds?: string[]): string[] | null {
+  return fileIds?.filter((id) => !id.includes('\0')) ?? null;
+}
+
+/** PostgreSQL cannot store the character U+0000, which damaged files may contain. */
+function storableText(text: string): string {
+  return text.replaceAll('\0', '\uFFFD');
+}
+
+function toVector(values: number[]): string {
+  return `[${values.join(',')}]`;
+}
+
+/** Makes `%`, `_` and `\` in a LIKE pattern stand for themselves. */
+function escapeLike(term: string): string {
+  return term.replace(/[\\%_]/g, '\\$&');
+}
+
+function toRecord(row: FileRow): FileRecord {
+  return {
+    id: row.id,
+    name: row.name,
+    type: row.type,
+    origin: row.origin,
+    sourcePath: row.source_path,
+    sizeBytes: Number(row.size_bytes),
+    sha256: row.sha256,
+    status: row.status,
+    progress: row.progress,
+    error: row.error,
+    warnings: row.warnings,
+    version: row.version,
+    versionCreatedAt: row.version_created_at.toISOString(),
+    replacement: row.replacement,
+    createdAt: row.created_at.toISOString(),
+    updatedAt: row.updated_at.toISOString(),
+  };
+}
+
+function toHit(row: HitRow): ChunkHit {
+  return {
+    chunk: {
+      id: row.id,
+      fileId: row.file_id,
+      position: row.position,
+      text: row.text,
+      searchText: row.search_text,
+      location: row.location,
+    },
+    fileName: row.file_name,
+  };
+}

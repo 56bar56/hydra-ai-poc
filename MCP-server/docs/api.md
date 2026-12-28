@@ -357,6 +357,7 @@ With `file_ids`, `search_files` and `list_files` use only those files, and `tota
 | `FILE_TOO_LARGE` | 413 | Show the limit from the message |
 | `UNSUPPORTED_TYPE` | 415 | Show the supported types from the message |
 | `NOT_FAILED` | 409 | Only a failed document can be retried |
+| `ORIGINAL_MISSING` | 410 | Our copy of the original is gone, so it cannot be downloaded or retried. Delete the document and add it again |
 | `EXTRACTION_FAILED` | 422 | The file is damaged, in an old format or took too long. Show the message |
 | `INTERNAL_ERROR` | 500 | Show a general error and check the library's log |
 | `EMBEDDING_UNAVAILABLE` | 503 | Ollama is not running, or the model is missing. The message says how to fix it |

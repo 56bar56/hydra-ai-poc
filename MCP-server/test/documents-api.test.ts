@@ -1,4 +1,4 @@
-import { mkdir, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import type * as Ui from '../../barbot/src/api/types.ts';
@@ -154,6 +154,27 @@ it('downloads the exact original, whatever its status', async () => {
 
   const failed = await add('bad.pdf', '%PDF-1.7 broken');
   expect(await (await call(`/documents/${failed.id}/content`)).text()).toBe('%PDF-1.7 broken');
+});
+
+it('says so when our copy of the original is gone', async () => {
+  const ready = await add('plan.md', 'the plan');
+  const failed = await add('bad.pdf', '%PDF-1.7 broken');
+  for (const { id } of [ready, failed]) await rm(join(app.filesDir, id), { recursive: true });
+
+  for (const response of [
+    await call(`/documents/${ready.id}/content`),
+    await call(`/documents/${ready.id}/content`, { method: 'HEAD' }),
+    await call(`/documents/${failed.id}/retry`, { method: 'POST' }),
+  ]) {
+    expect(response.status).toBe(410);
+    expect(response.headers.get('content-disposition')).toBeNull();
+  }
+  const { error } = (await (await call(`/documents/${ready.id}/content`)).json()) as {
+    error: { code: string; message: string };
+  };
+  expect(error.code).toBe('ORIGINAL_MISSING');
+  expect(error.message).toContain('"plan.md"');
+  expect(await app.readAll(ready.id)).toBe('the plan'); // the text is still there
 });
 
 it('downloads the version in use when a newer one failed', async () => {

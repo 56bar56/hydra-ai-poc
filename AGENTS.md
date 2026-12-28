@@ -12,7 +12,7 @@ This repo is public: treat every push, issue and PR as published.
 
 `MCP-server/`, `agent/` and `barbot/` are separate packages with no root command. CI (`.github/workflows/checks.yml`) runs these on every PR. Before pushing, run them in each package you touched:
 
-- `MCP-server/`, `agent/` (pnpm): `pnpm lint`, `pnpm typecheck`, `pnpm test`
+- `MCP-server/`, `agent/` (pnpm): `pnpm lint`, `pnpm typecheck`, `pnpm test`. The `MCP-server/` tests need PostgreSQL: `docker compose up -d --wait postgres`
 - `barbot/` (npm): `npm run build`, which includes the type check, and `npm test`
 
 ## Agent skills

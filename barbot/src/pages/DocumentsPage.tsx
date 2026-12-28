@@ -16,6 +16,7 @@ import { VersionTag } from '../components/VersionTag'
 import { isBusy, useDocuments } from '../documents'
 import { formatBytes } from '../format'
 import { usePreferences } from '../preferences'
+import { useDownload } from '../useDownload'
 
 type StatusFilter = 'all' | 'ready' | 'processing' | 'failed'
 
@@ -38,6 +39,7 @@ export function DocumentsPage() {
   const [deleting, setDeleting] = useState<KnowledgeDocument | null>(null)
   const [grouping, setGrouping] = useState<KnowledgeDocument | null>(null)
   const [retryFailed, setRetryFailed] = useState(false)
+  const { download, error: downloadError } = useDownload()
   const fileInput = useRef<HTMLInputElement>(null)
 
   const visible = documents?.filter(
@@ -107,6 +109,7 @@ export function DocumentsPage() {
 
       {failed && <p className="alert" role="alert">{t('loadFailed')}</p>}
       {retryFailed && <p className="alert" role="alert">{t('actionFailed')}</p>}
+      {downloadError && <p className="alert" role="alert">{t(downloadError)}</p>}
 
       {!documents ? (
         !failed && <p className="table-message">{t('loading')}</p>
@@ -176,6 +179,7 @@ export function DocumentsPage() {
                     key={document.id}
                     document={document}
                     onRetry={() => void onRetry(document.id)}
+                    onDownload={() => void download(document)}
                     onDelete={() => setDeleting(document)}
                     onGroup={collections ? () => setGrouping(document) : undefined}
                   />
@@ -204,12 +208,13 @@ export function DocumentsPage() {
 interface RowProps {
   document: KnowledgeDocument
   onRetry: () => void
+  onDownload: () => void
   onDelete: () => void
   /** Missing when collections are not available. */
   onGroup?: () => void
 }
 
-function DocumentRow({ document, onRetry, onDelete, onGroup }: RowProps) {
+function DocumentRow({ document, onRetry, onDownload, onDelete, onGroup }: RowProps) {
   const { t, language } = usePreferences()
   const { id, name, type, status, error, sizeBytes, uploadedAt, versionUploadedAt } = document
 
@@ -249,7 +254,17 @@ function DocumentRow({ document, onRetry, onDelete, onGroup }: RowProps) {
             </button>
           )}
           <ReplaceButton document={document} />
-          <a className="icon-button" href={api.documentContentUrl(id)} download={name} aria-label={t('downloadFile', { name })} title={t('download')}>
+          <a
+            className="icon-button"
+            href={api.documentContentUrl(id)}
+            download={name}
+            onClick={(event) => {
+              event.preventDefault()
+              onDownload()
+            }}
+            aria-label={t('downloadFile', { name })}
+            title={t('download')}
+          >
             <Download size={16} />
           </a>
           <button className="icon-button" onClick={onDelete} aria-label={t('removeFile', { name })} title={t('remove')}>

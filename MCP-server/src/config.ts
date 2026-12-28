@@ -60,6 +60,15 @@ export function loadConfig(): Config {
   return parseConfig(value);
 }
 
+/** The connection has a password, so it comes from the environment and not from the config file. */
+export function loadDatabaseUrl(): string {
+  const url = process.env.LIBRARY_DATABASE_URL?.trim() ?? '';
+  if (/^postgres(ql)?:\/\//.test(url) && URL.canParse(url)) return url;
+  throw new ConfigError(
+    'The "postgres" store needs the environment variable LIBRARY_DATABASE_URL, such as postgres://user:password@127.0.0.1:5433/library. The README explains how to start PostgreSQL.',
+  );
+}
+
 export function loadToken(): string {
   const token = process.env.LIBRARY_API_TOKEN?.trim() ?? '';
   if (token.length >= 16) return token;

@@ -37,6 +37,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
+      - name: Start PostgreSQL
+        if: matrix.package == 'MCP-server'
+        run: docker compose up -d --wait postgres
       - run: pnpm test
 
   barbot:

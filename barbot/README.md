@@ -27,10 +27,10 @@ Types are in [src/api/types.ts](src/api/types.ts). The [MCP server](../MCP-serve
 | `GET /api/documents` | `KnowledgeDocument[]` |
 | `POST /api/documents` (multipart, field `files`, repeatable) | `202` `UploadResult` |
 | `DELETE /api/documents/:id` | `204`; also removes its passages from search |
-| `POST /api/documents/:id/retry` | `202` `KnowledgeDocument`; `409` if it has not failed |
+| `POST /api/documents/:id/retry` | `202` `KnowledgeDocument`; `409` if it has not failed, `410` if the original is gone |
 | `POST /api/documents/:id/replacement` (multipart, field `file`) | `202` `KnowledgeDocument`. Uploads a new version. The old one stays in use until the new one is ready |
 | `DELETE /api/documents/:id/replacement` | `204`; stops a new version, or forgets one that failed |
-| `GET /api/documents/:id/content` | The original file, sent as a download |
+| `GET /api/documents/:id/content` | The original file, sent as a download; `410` if it is gone. The UI sends `HEAD` first, to explain a failure |
 | `GET /api/documents/:id/passages` | `Passage[]`, the extracted text in document order; `409` if not ready |
 | `PUT /api/documents/:id/collections` | Takes `{ collectionIds }`, all the collections the document should be in. `204` |
 | `GET /api/collections` | `Collection[]`, oldest first |

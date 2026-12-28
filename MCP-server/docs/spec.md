@@ -23,7 +23,7 @@ A third way, **MCP over stdio**, is a separate start mode for local tools such a
 
 ### Not included for now
 
-The harness UI, the real database, user accounts, OCR for scanned files, and generating chat answers.
+The harness UI, user accounts, OCR for scanned files, and generating chat answers.
 
 ## 2. Decisions
 
@@ -33,7 +33,7 @@ The harness UI, the real database, user accounts, OCR for scanned files, and gen
 | 2 | MCP SDK | `@modelcontextprotocol/server` v2 with `registerTool`. Never the old `server.tool()` |
 | 3 | Embeddings | BGE-M3, running locally through Ollama |
 | 4 | Privacy | Embedding never sends file text off the computer. The bot's model will probably be local too. If it is in the cloud, it sees whatever the tools return, and that is accepted |
-| 5 | Database | SQLite, built by the DB worker. See [database.md](database.md). We use an in-memory store until it is ready |
+| 5 | Database | PostgreSQL with pgvector. See [ADR 1](../../docs/adr/0001-postgres-with-pgvector.md). The in-memory store stays the default until file copies are also kept after a restart |
 | 6 | Languages | Hebrew and English, including mixed text, from day one |
 | 7 | Users | One user and one shared library per computer. No accounts |
 | 8 | File copies | We keep our own copy of every file. Deleting removes our copy, never the original |
@@ -44,7 +44,7 @@ The harness UI, the real database, user accounts, OCR for scanned files, and gen
 
 ```
 Harness UI  ── HTTP ──>  /api  ─┐
-Bot (via harness) ─────>  /mcp ─┼─>  Library logic  ─┬─>  Store (in memory now, real DB later)
+Bot (via harness) ─────>  /mcp ─┼─>  Library logic  ─┬─>  Store (in memory, or PostgreSQL)
 Local tools ── stdio ──────────┘                     ├─>  Embedder (Ollama, BGE-M3)
                                                      └─>  File copies on disk
 ```
@@ -52,9 +52,11 @@ Local tools ── stdio ──────────┘                     �
 - The library logic knows nothing about HTTP or MCP. `/api`, `/mcp` and stdio are thin layers that check input, call it and format the result.
 - The store and the embedder sit behind interfaces, so either can be replaced.
 - **HTTP mode** (default) serves `/api` and `/mcp` from the same process, so a file uploaded in the UI is visible to the bot.
-- **Stdio mode** opens no HTTP port. Until the real database exists, it has its own separate library.
+- **Stdio mode** opens no HTTP port. With the in-memory store, it has its own separate library. Only one process may use a PostgreSQL library at a time.
 
 ### After a restart
+
+With the PostgreSQL store, document details, text and search data stay, but file copies do not yet. The rest of this section is about the in-memory store.
 
 With the in-memory store, the library starts empty on every start. File copies and saved text live in a temporary folder for that run. **Anything saved only in the library is lost on restart.** The folder is removed when the server stops. If the server was killed, the next start removes it. Users' original files are not touched.
 
@@ -301,6 +303,7 @@ MCP tools return errors as a result with `isError: true`. The API returns `{ "er
 | `PAGE_OUT_OF_RANGE` | 400 | The page does not exist. The message gives the valid range |
 | `FILE_NOT_READY` | 409 | The file is still being indexed, or indexing failed |
 | `NOT_FAILED` | 409 | A retry of a file that has not failed |
+| `ORIGINAL_MISSING` | 410 | A download or retry of a file whose copy is gone |
 | `NAME_EXISTS` | n/a | `save_text` was given a name already in use |
 | `FILE_TOO_LARGE` | 413 | Over the size limit. The message gives the limit |
 | `UNSUPPORTED_TYPE` | 415 | The type is not supported. The message lists those that are |
@@ -337,9 +340,9 @@ The server reads `library.config.json` from the folder it is started in, or the 
 | `allowedOrigins` | `http://localhost:5173` and `http://localhost:5174`, the UI's dev server |
 | `ollamaUrl` | `http://127.0.0.1:11434`. Only this computer or a Docker service is accepted |
 | `embeddingModel` | `bge-m3` |
-| `store` | `memory` |
+| `store` | `memory`. `postgres` also needs `LIBRARY_DATABASE_URL` |
 
-The token comes from the environment variable `LIBRARY_API_TOKEN`, so it is never saved in the repo.
+The token comes from the environment variable `LIBRARY_API_TOKEN`, so it is never saved in the repo. So does the PostgreSQL connection, `LIBRARY_DATABASE_URL`, because it has a password.
 
 ## 12. Defaults chosen while writing this spec
 
