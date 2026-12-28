@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/client';
-import { Client as DatabaseClient, Pool } from 'pg';
+import { Client as DatabaseClient } from 'pg';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { FileRecord } from '../src/library/types.ts';
@@ -133,9 +133,11 @@ describe('the schema', () => {
   const embedding = new Array<number>(1024).fill(0.5);
   const chunk = { id: 'c1', fileId: file.id, position: 0, text: 'נוהל', searchText: 'נוהל', location };
 
+  const open = (updates?: readonly string[]) =>
+    PostgresStore.open({ databaseUrl: database.url, embeddingModel: 'test', updates });
   /** Opens the database, does something, and closes it. */
   const withStore = async <T>(updates: readonly string[], action: (store: PostgresStore) => Promise<T>) => {
-    const store = await PostgresStore.open(database.url, updates);
+    const store = await open(updates);
     try {
       return await action(store);
     } finally {
@@ -169,22 +171,23 @@ describe('the schema', () => {
   });
 
   it('is updated from version 1, from before collections and document versions', async () => {
-    const pool = new Pool({ connectionString: database.url });
+    const client = new DatabaseClient({ connectionString: database.url });
+    await client.connect();
     try {
-      await updateSchema(pool, SCHEMA_UPDATES.slice(0, 1));
-      await pool.query(
+      await updateSchema(client, SCHEMA_UPDATES.slice(0, 1));
+      await client.query(
         `INSERT INTO files (id, name, type, origin, size_bytes, sha256, status, warnings, created_at, updated_at)
          VALUES ($1, $2, 'pdf', 'upload', $3, 'abc', 'ready', '[]', $4, $5)`,
         [file.id, file.name, file.sizeBytes, file.createdAt, file.updatedAt],
       );
       const page = '{"kind":"page","page":3}';
-      await pool.query(`INSERT INTO sections VALUES ($1, 0, 'נוהל', '${page}')`, [file.id]);
-      await pool.query(`INSERT INTO chunks VALUES ('c1', $1, 0, 'נוהל', 'נוהל', '{נוהל}', '${page}', $2)`, [
+      await client.query(`INSERT INTO sections VALUES ($1, 0, 'נוהל', '${page}')`, [file.id]);
+      await client.query(`INSERT INTO chunks VALUES ('c1', $1, 0, 'נוהל', 'נוהל', '{נוהל}', '${page}', $2)`, [
         file.id,
         JSON.stringify(embedding),
       ]);
     } finally {
-      await pool.end();
+      await client.end();
     }
     await expectFile(SCHEMA_UPDATES);
   });
@@ -192,8 +195,16 @@ describe('the schema', () => {
   it('stays as it was when an update fails', async () => {
     await addFile();
     const broken = [...SCHEMA_UPDATES, 'DELETE FROM files; SELECT 1 / 0'];
-    await expect(PostgresStore.open(database.url, broken)).rejects.toThrow('division by zero');
+    await expect(open(broken)).rejects.toThrow('division by zero');
     await expectFile(SCHEMA_UPDATES);
+  });
+
+  it('stays as it was when the embedding model is refused', async () => {
+    await addFile();
+    const updates = [...SCHEMA_UPDATES, 'ALTER TABLE files ADD COLUMN note text'];
+    const options = { databaseUrl: database.url, embeddingModel: 'other', updates };
+    await expect(PostgresStore.open(options)).rejects.toThrow('"other"');
+    await expectFile(SCHEMA_UPDATES); // an updated schema would be too new
   });
 
   // Vitest also fails the run if the lost connection raises an error that nobody handles.
@@ -210,7 +221,11 @@ describe('the schema', () => {
         );
         const lost = expect(replacement).rejects.toThrow();
         const waiting = `FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
-        await expect.poll(async () => (await other.query(`SELECT 1 ${waiting}`)).rowCount).toBe(1);
+        const countWaiting = async () => {
+          await other.query('SELECT pg_stat_clear_snapshot()'); // a transaction sees old activity otherwise
+          return (await other.query(`SELECT 1 ${waiting}`)).rowCount;
+        };
+        await expect.poll(countWaiting).toBe(1);
         await other.query(`SELECT pg_terminate_backend(pid) ${waiting}`);
         await lost;
         await other.query('ROLLBACK');
@@ -224,7 +239,7 @@ describe('the schema', () => {
 
   it('is refused when it is newer than the server', async () => {
     await withStore([...SCHEMA_UPDATES, 'SELECT 1'], async () => undefined);
-    await expect(PostgresStore.open(database.url)).rejects.toThrow(/Update the server/);
+    await expect(open()).rejects.toThrow(/Update the server/);
   });
 });
 

@@ -52,7 +52,13 @@ Local tools ── stdio ──────────┘                     �
 - The library logic knows nothing about HTTP or MCP. `/api`, `/mcp` and stdio are thin layers that check input, call it and format the result.
 - The store and the embedder sit behind interfaces, so either can be replaced.
 - **HTTP mode** (default) serves `/api` and `/mcp` from the same process, so a file uploaded in the UI is visible to the bot.
-- **Stdio mode** opens no HTTP port. With the in-memory store, it has its own separate library. Only one process may use a PostgreSQL library at a time.
+- **Stdio mode** opens no HTTP port. With the in-memory store, it has its own separate library.
+
+### One server for each PostgreSQL library
+
+- Only one server process, in either mode, uses a PostgreSQL library at a time. A second one refuses to start and says why. PostgreSQL holds the lock for as long as the server's connection lives, so nothing has to be cleaned up after a server is killed.
+- Every change goes through the connection that has the lock. If it is lost, the server changes nothing until it has the library again. New changes wait up to 5 seconds for it and then return `LIBRARY_UNAVAILABLE`. Indexing waits as long as needed. Reading and searching still work if PostgreSQL can be reached.
+- The server also refuses to start when the library has documents that were indexed with another embedding model than the one in the config. An empty library accepts any model.
 
 ### After a restart
 
@@ -260,6 +266,7 @@ interface ChunkHit {
 }
 
 interface LibraryStore {
+  whenWritable(): Promise<void>; // throws LIBRARY_UNAVAILABLE if the library stays lost
   createFile(file: FileRecord): Promise<void>;
   updateFile(id: string, changes: Partial<Omit<FileRecord, 'id'>>): Promise<void>; // ignores unknown IDs
   getFile(id: string): Promise<FileRecord | null>;
@@ -286,7 +293,7 @@ Rules every implementation must follow:
 - `commitContent` is all or nothing. A search sees the old version or the new one, never a mix.
 - `commitContent` fails if the file has been deleted, so a late job cannot bring it back.
 - After `deleteFile`, no search returns that file's chunks.
-- Vectors from different embedding models cannot be compared. Changing the model means indexing every file again.
+- Vectors from different embedding models cannot be compared. Changing the model means indexing every file again. A store that keeps its data must refuse to open with another model.
 
 ## 9. Errors
 
@@ -317,6 +324,7 @@ MCP tools return errors as a result with `isError: true`. The API returns `{ "er
 | `PASSWORD_PROTECTED` | 422 | The file has a password |
 | `EXTRACTION_FAILED` | 422 | The file is damaged, in an old Office format or took too long |
 | `EMBEDDING_UNAVAILABLE` | 503 | Ollama or the model is missing. The message says how to fix it |
+| `LIBRARY_UNAVAILABLE` | 503 | The server lost its connection to the PostgreSQL library. It tries again by itself |
 | `INTERNAL_ERROR` | 500 | Anything unexpected. Details go to the log only |
 
 "n/a" means the error only happens in MCP tools. When a tool's input does not fit its schema, the MCP SDK returns its own message without one of these codes. Problems found while indexing an upload appear in the file's `error` field, because the upload call has already returned.

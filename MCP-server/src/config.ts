@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { z } from 'zod';
+import { ConfigError } from './library/errors.ts';
 import { DEFAULT_CODE_EXTENSIONS } from './library/file-types.ts';
 import { STORE_NAMES } from './stores/index.ts';
 
@@ -33,9 +34,6 @@ const configSchema = z.strictObject({
 });
 
 export type Config = z.output<typeof configSchema>;
-
-/** A problem in the setup that the person starting the server must fix. */
-export class ConfigError extends Error {}
 
 export function parseConfig(value: unknown): Config {
   const result = configSchema.safeParse(value);

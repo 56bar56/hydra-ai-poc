@@ -44,9 +44,14 @@ export class AppModule implements OnApplicationShutdown {
           inject: [FILES_DIR],
           useFactory: async (filesDir: string) => {
             const logger = new Logger('Library');
+            const usedEmbedder = embedder ?? new OllamaEmbedder(config.ollamaUrl, config.embeddingModel);
             const library = new Library({
-              store: await STORES[config.store]({ databaseUrl }),
-              embedder: embedder ?? new OllamaEmbedder(config.ollamaUrl, config.embeddingModel),
+              store: await STORES[config.store]({
+                databaseUrl,
+                embeddingModel: usedEmbedder.model,
+                onNotice: (message) => logger.warn(message),
+              }),
+              embedder: usedEmbedder,
               filesDir,
               allowedFolders: config.allowedFolders,
               codeExtensions: config.codeExtensions,

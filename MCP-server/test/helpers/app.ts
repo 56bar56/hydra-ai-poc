@@ -17,9 +17,13 @@ export type HitsView = ReturnType<typeof presentHits>;
 
 /** Texts that share letters get similar vectors. Enough to test everything except real understanding. */
 export class FakeEmbedder implements Embedder {
-  readonly model = 'fake';
+  readonly model: string;
   isDown = false;
   #gate: Promise<void> = Promise.resolve();
+
+  constructor(model = 'fake') {
+    this.model = model;
+  }
 
   /** Makes indexing wait until the returned function is called. */
   pause(): () => void {

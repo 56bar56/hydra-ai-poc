@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { Client, QueryConfig } from 'pg';
 
 /**
  * Numbered schema updates: the first entry makes version 1, the second version 2, and so on.
@@ -80,10 +80,13 @@ export const SCHEMA_UPDATES: readonly string[] = [
   `,
 ];
 
+/** Long, because an update may have to change every row of a large library. */
+const UPDATE_TIMEOUT_MS = 30 * 60_000;
+
 /** Runs the updates this database does not have yet. A failed update changes nothing. */
-export async function updateSchema(pool: Pool, updates: readonly string[]): Promise<void> {
-  await pool.query('CREATE TABLE IF NOT EXISTS schema_version (version integer NOT NULL)');
-  const { rows } = await pool.query<{ version: number }>('SELECT version FROM schema_version');
+export async function updateSchema(client: Client, updates: readonly string[]): Promise<void> {
+  await client.query('CREATE TABLE IF NOT EXISTS schema_version (version integer NOT NULL)');
+  const { rows } = await client.query<{ version: number }>('SELECT version FROM schema_version');
   const current = rows[0]?.version ?? 0;
   if (current > updates.length) {
     throw new Error(
@@ -92,10 +95,14 @@ export async function updateSchema(pool: Pool, updates: readonly string[]): Prom
   }
   for (let version = current + 1; version <= updates.length; version++) {
     // PostgreSQL runs statements sent together as one transaction.
-    await pool.query(`
-      ${updates[version - 1]};
-      DELETE FROM schema_version;
-      INSERT INTO schema_version VALUES (${version});
-    `);
+    const update: QueryConfig & { query_timeout: number } = {
+      text: `
+        ${updates[version - 1]};
+        DELETE FROM schema_version;
+        INSERT INTO schema_version VALUES (${version});
+      `,
+      query_timeout: UPDATE_TIMEOUT_MS,
+    };
+    await client.query(update);
   }
 }

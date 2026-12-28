@@ -2,6 +2,12 @@ import type { ChunkHit, CollectionRecord, FileContent, FileRecord, Section } fro
 
 /** What a database must provide. test/store-contract.ts checks these rules. */
 export interface LibraryStore {
+  /**
+   * Resolves when the library can be changed, and throws LIBRARY_UNAVAILABLE if that takes too long.
+   * Called before the checks that a change depends on. Changes themselves never wait: after a lost
+   * connection they fail, because another server may have made those checks out of date.
+   */
+  whenWritable(): Promise<void>;
   createFile(file: FileRecord): Promise<void>;
   /** Does nothing if the file no longer exists. */
   updateFile(id: string, changes: Partial<Omit<FileRecord, 'id'>>): Promise<void>;
