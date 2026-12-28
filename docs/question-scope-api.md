@@ -1,6 +1,6 @@
 # Question scope: what the agent and the MCP server need to add
 
-For Bar, and for the coding agent that builds this. The UI side is finished. The server side below is not started. [server-work-for-bar.md](server-work-for-bar.md) has an overview of everything the UI needs. Tested code for this is in [server-implementation.md](server-implementation.md).
+For Bar, and for the coding agent that builds this. The UI side is finished. The server side below is built too. [server-work-for-bar.md](server-work-for-bar.md) has an overview of everything the UI needs. Tested code for this is in [server-implementation.md](server-implementation.md).
 
 **Goal (F-12):** a user asks about one collection, or about documents chosen by hand, and the answer uses only those.
 

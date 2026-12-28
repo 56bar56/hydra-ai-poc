@@ -13,6 +13,8 @@ const chatSchema = z.object({
       message: 'must take turns, starting with user',
     })
     .refine((messages) => messages.at(-1)?.role === 'user', { message: 'must end with a question' }),
+  /** Answer only from these documents. Missing means all of them, and an empty list means none. */
+  documentIds: z.array(z.string().max(100)).max(10_000).optional(),
 });
 
 const choiceSchema = z.object({ label: z.string().max(200), apiKey: z.string().trim().max(1000).optional() });
@@ -52,6 +54,7 @@ export function createApp(agent: Agent, models: Models, token: string, tokenLimi
     const input = chatSchema.safeParse(request.body);
     if (!input.success) return sendError(response, 400, 'INVALID_INPUT', z.prettifyError(input.error));
 
+    const { messages, documentIds } = input.data;
     // The UI closes the connection when the user stops the answer.
     const stop = new AbortController();
     response.on('close', () => stop.abort());
@@ -60,7 +63,7 @@ export function createApp(agent: Agent, models: Models, token: string, tokenLimi
     const send = ({ type, ...data }: ChatEvent) =>
       response.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
     try {
-      for await (const event of agent.answer(input.data.messages, stop.signal)) send(event);
+      for await (const event of agent.answer(messages, stop.signal, documentIds)) send(event);
     } catch (error) {
       if (stop.signal.aborted) return;
       console.error('Answering failed:', error);

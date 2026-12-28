@@ -1,4 +1,4 @@
-import type { ChunkHit, FileContent, FileRecord, Section } from './types.ts';
+import type { ChunkHit, CollectionRecord, FileContent, FileRecord, Section } from './types.ts';
 
 /** What a database must provide. test/store-contract.ts checks these rules. */
 export interface LibraryStore {
@@ -11,8 +11,12 @@ export interface LibraryStore {
   findByHash(sha256: string): Promise<FileRecord | null>;
   /** Only files with origin 'saved_text'. Ignores upper and lower case. */
   findSavedTextByName(name: string): Promise<FileRecord | null>;
-  /** Newest first. */
-  listFiles(offset: number, limit: number): Promise<{ files: FileRecord[]; total: number }>;
+  /** Newest first. With `fileIds`, only those files are listed and counted. */
+  listFiles(
+    offset: number,
+    limit: number,
+    fileIds?: string[],
+  ): Promise<{ files: FileRecord[]; total: number }>;
 
   /**
    * Replaces the record and all of the file's content in one step.
@@ -20,13 +24,27 @@ export interface LibraryStore {
    */
   commitContent(file: FileRecord, content: FileContent): Promise<void>;
   getSections(fileId: string): Promise<Section[]>;
-  /** Removes the record, sections and chunks. Returns false if there was no such file. */
+  /** Removes the record, sections and chunks, and takes the file out of its collections. Returns false if there was no such file. */
   deleteFile(id: string): Promise<boolean>;
 
+  /** Oldest first. */
+  listCollections(): Promise<CollectionRecord[]>;
+  createCollection(collection: CollectionRecord): Promise<void>;
+  /** Does nothing if the collection no longer exists. */
+  updateCollection(
+    id: string,
+    changes: Partial<Pick<CollectionRecord, 'name' | 'description'>>,
+  ): Promise<void>;
+  /** Keeps the files. Returns false if there was no such collection. */
+  deleteCollection(id: string): Promise<boolean>;
+  /** Puts the file in exactly these collections, in one step. */
+  setFileCollections(fileId: string, collectionIds: string[]): Promise<void>;
+
+  // With `fileIds`, both searches look only in those files. An empty list finds nothing.
   /** Cosine similarity, best first, from 'ready' files only. */
-  searchByMeaning(embedding: number[], limit: number): Promise<ChunkHit[]>;
+  searchByMeaning(embedding: number[], limit: number, fileIds?: string[]): Promise<ChunkHit[]>;
   /** Cleaned terms, partial matches allowed, best first, from 'ready' files only. */
-  searchByWords(terms: string[], limit: number): Promise<ChunkHit[]>;
+  searchByWords(terms: string[], limit: number, fileIds?: string[]): Promise<ChunkHit[]>;
 
   close(): Promise<void>;
 }

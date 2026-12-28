@@ -31,6 +31,9 @@ Each check needs a new, empty store. The SQLite example uses `:memory:` for that
 - `updateFile` ignores an ID that does not exist.
 - Searches return only files whose status is `ready`.
 - `searchByWords` must find a word inside a longer one (`נוהל` in `והנוהל`), rank exact words first, and work for two-letter words.
+- `fileIds` limits both searches and `listFiles`. Filter **before** ranking, and count word weights only in those files. An empty list finds nothing, and unknown IDs are ignored.
+- `deleteFile` also takes the file out of its collections. `deleteCollection` keeps the files.
+- `setFileCollections` replaces all collections of the file in one step.
 - Search terms are text from users. Characters such as `%`, `_`, `"` and `*` have no special meaning.
 
 The library cleans the text before it calls the store. `searchText` and `terms` are already lower-case, without niqqud, and with the same quote marks and dashes, so the store does not need to know Hebrew.

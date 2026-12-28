@@ -2,7 +2,7 @@
 
 Read this before you start on any part of the project. It covers what we are building, what is decided, what is still open, and what each part has to do.
 
-Last updated: 27 December 2026
+Last updated: 28 December 2026
 
 ## What we are building
 

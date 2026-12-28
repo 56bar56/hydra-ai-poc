@@ -176,6 +176,13 @@ These follow the contract in [barbot/README.md](../../barbot/README.md). The typ
 | `POST /api/documents` | `202` with `accepted` and `rejected`. Send files in the field `files`, up to 50 at a time |
 | `DELETE /api/documents/{id}` | `204` |
 | `POST /api/documents/{id}/retry` | `202` with the document. `409` if it has not failed |
+| `POST /api/documents/{id}/replacement` | `202` with the document. Uploads a new version, one file in the field `file` |
+| `DELETE /api/documents/{id}/replacement` | `204`. Stops a new version that is processing, or forgets one that failed |
+| `PUT /api/documents/{id}/collections` | `204`. Takes `{ "collectionIds": [] }`, all the collections the document should be in |
+| `GET /api/collections` | All collections, oldest first |
+| `POST /api/collections` | `201` with the collection. Takes `{ "name", "description"? }` |
+| `PATCH /api/collections/{id}` | The collection. Changes only the fields you send |
+| `DELETE /api/collections/{id}` | `204`. Its documents stay |
 | `GET /api/documents/{id}/content` | The original file, as a download |
 | `GET /api/documents/{id}/passages` | The text in order, by page, slide, sheet or heading. `409` if it is not ready |
 | `GET /api/search?q=` | [Search](#search) |
@@ -193,11 +200,17 @@ A document:
   "sizeBytes": 53982,
   "status": "ready",
   "error": null,
-  "uploadedAt": "2026-12-27T12:51:08.389Z"
+  "uploadedAt": "2026-12-27T12:51:08.389Z",
+  "version": 1,
+  "versionUploadedAt": "2026-12-27T12:51:08.389Z",
+  "replacement": null
 }
 ```
 
 - **Upload** accepts `pdf`, `docx`, `pptx`, `xlsx` and `md`. A refused file is in `rejected` with the reason `unsupported_type` or `too_large`, and the other files are still added. A file whose content does not match its name is also `unsupported_type`. A file the library already has is returned in `accepted` as the existing document.
+- **A new version** keeps the document's ID and collections. The old version stays in use until the new one is ready. Meanwhile, `replacement` has the `name`, `status` (`processing` or `failed`) and `error` of the new one. If it fails, the old version stays. The full rules are in [document-versions-api.md](../../docs/document-versions-api.md#rules).
+- **`uploadedAt`** is the date of the first version, and `versionUploadedAt` of the one in use.
+- **Collection** names have 1 to 60 characters and are unique, ignoring upper and lower case. The format and rules are in [collections-api.md](../../docs/collections-api.md#format).
 - **`type`** can also be `txt` or `code`, for files the bot added.
 - **`error`** is `password_protected`, `unreadable` (damaged, scanned or an old format) or `internal` (such as Ollama not running).
 
@@ -277,9 +290,9 @@ const result = await client.callTool({ name: 'search_files', arguments: { query:
 
 | Tool | Input | Returns |
 |---|---|---|
-| `search_files` | `query`, `limit` (default 8, at most 20) | `results`: a list with `file_id`, `file_name`, `location` ([form](#locations)), `score` and `text` |
+| `search_files` | `query`, `limit` (default 8, at most 20), `file_ids` ([below](#only-some-files)) | `results`: a list with `file_id`, `file_name`, `location` ([form](#locations)), `score` and `text` |
 | `read_file` | `file_id`, `page` (default 1) | The same as [Read the text](#read-the-text) |
-| `list_files` | `page`, `page_size` (default 50) | The same as [List files](#list-files) |
+| `list_files` | `page`, `page_size` (default 50), `file_ids` ([below](#only-some-files)) | The same as [List files](#list-files) |
 | `add_file` | `path`, the full path of a file on disk | `result` and `file`, as in [Upload](#upload-a-file) |
 | `save_text` | `name` (ending in `.md` or `.txt`), `text` (up to 1 MB), `overwrite` (default `false`) | `result` and `file`, as in [Upload](#upload-a-file) |
 | `delete_file` | `file_id` | The same as [Delete](#delete-a-file) |
@@ -318,6 +331,10 @@ await client.callTool(
 );
 ```
 
+### Only some files
+
+With `file_ids`, `search_files` and `list_files` use only those files, and `total` counts only them. IDs that do not exist are ignored. **An empty list means no files.** Leave `file_ids` out for all files.
+
 ## Error codes
 
 ```json
@@ -332,8 +349,11 @@ await client.callTool(
 | `HOST_NOT_ALLOWED` | 403 | Call the server as `127.0.0.1` or `localhost` |
 | `ORIGIN_NOT_ALLOWED` | 403 | Add the web page's address to `allowedOrigins` |
 | `FILE_NOT_FOUND` | 404 | Refresh the list. The file was deleted, or the library restarted |
+| `COLLECTION_NOT_FOUND` | 404 | Refresh the list. The collection was deleted, or the library restarted |
 | `ROUTE_NOT_FOUND` | 404 | Check the address of the call |
 | `FILE_NOT_READY` | 409 | Wait until the file is `ready`, or show why it failed |
+| `SAME_CONTENT` | 409 | The new version is identical to the one in use. Choose another file |
+| `COLLECTION_EXISTS` | 409 | Ask for another name |
 | `FILE_TOO_LARGE` | 413 | Show the limit from the message |
 | `UNSUPPORTED_TYPE` | 415 | Show the supported types from the message |
 | `NOT_FAILED` | 409 | Only a failed document can be retried |

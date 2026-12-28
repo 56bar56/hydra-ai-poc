@@ -41,6 +41,7 @@ export class Models {
       current: this.#label,
       local: [model, ...localModels].map(({ label }) => label),
       online: onlineModels.map(({ label }) => label),
+      canLimitDocuments: true,
     };
   }
 

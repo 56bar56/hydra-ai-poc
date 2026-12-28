@@ -1,5 +1,7 @@
 # What the UI needs from the server side
 
+**Done on 28 December 2026:** all three features is now in `MCP-server/` and `agent/`. This page only explains how it was planned.
+
 For Bar, and for Bar's coding agent. Start here. This page explains what is missing and why, and links to the three full descriptions and to code that is ready to use.
 
 ## The fastest way
