@@ -33,23 +33,35 @@ const withJson = (method: string, body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 })
 
+/** Uses XMLHttpRequest because fetch cannot report upload progress. */
+function sendFile<T>(path: string, field: string, file: File, onProgress: (fraction: number) => void): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const body = new FormData()
+    body.append(field, file)
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', `/api${path}`)
+    xhr.responseType = 'json'
+    xhr.upload.onprogress = ({ loaded, total }) => onProgress(total ? loaded / total : 0)
+    xhr.onload = () =>
+      xhr.status === 202 && xhr.response ? resolve(xhr.response) : reject(new ApiError(xhr.status))
+    xhr.onerror = () => reject(new ApiError(0))
+    xhr.send(body)
+  })
+}
+
 export const api = {
   listDocuments: (signal?: AbortSignal) => getJson<KnowledgeDocument[]>('/documents', signal),
 
-  /** Uses XMLHttpRequest because fetch cannot report upload progress. */
-  uploadDocument(file: File, onProgress: (fraction: number) => void): Promise<UploadResult> {
-    return new Promise((resolve, reject) => {
-      const body = new FormData()
-      body.append('files', file)
-      const xhr = new XMLHttpRequest()
-      xhr.open('POST', '/api/documents')
-      xhr.responseType = 'json'
-      xhr.upload.onprogress = ({ loaded, total }) => onProgress(total ? loaded / total : 0)
-      xhr.onload = () =>
-        xhr.status === 202 && xhr.response ? resolve(xhr.response) : reject(new ApiError(xhr.status))
-      xhr.onerror = () => reject(new ApiError(0))
-      xhr.send(body)
-    })
+  uploadDocument: (file: File, onProgress: (fraction: number) => void) =>
+    sendFile<UploadResult>('/documents', 'files', file, onProgress),
+
+  /** Uploads a new version of a document. The old one stays in use until the new one is ready. */
+  replaceDocument: (id: string, file: File, onProgress: (fraction: number) => void) =>
+    sendFile<KnowledgeDocument>(`${documentPath(id)}/replacement`, 'file', file, onProgress),
+
+  /** Stops a new version that is processing, or forgets one that failed. */
+  async cancelReplacement(id: string): Promise<void> {
+    await request(`${documentPath(id)}/replacement`, { method: 'DELETE' })
   },
 
   async deleteDocument(id: string): Promise<void> {

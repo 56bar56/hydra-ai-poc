@@ -20,7 +20,7 @@ Fonts and icons are bundled, so the running app needs no internet access.
 
 ## API the UI expects
 
-Types are in [src/api/types.ts](src/api/types.ts). The [MCP server](../MCP-server/docs/api.md#calls-for-the-ui) implements all of it except `/api/chat`, `/api/models` and `/api/usage`, which are in the [agent](../agent/README.md). **It does not have the calls for collections yet.** They are described in [docs/collections-api.md](../docs/collections-api.md). Until then, the UI says that collections cannot be loaded, and everything else works.
+Types are in [src/api/types.ts](src/api/types.ts). The [MCP server](../MCP-server/docs/api.md#calls-for-the-ui) implements all of it except `/api/chat`, `/api/models` and `/api/usage`, which are in the [agent](../agent/README.md). **It does not have the calls for collections yet.** They are described in [docs/collections-api.md](../docs/collections-api.md). Until then, the UI says that collections cannot be loaded, and everything else works. **It cannot replace documents yet either.** See [docs/document-versions-api.md](../docs/document-versions-api.md). The UI hides this feature until documents have a `version`.
 
 | Request | Response |
 |---|---|
@@ -28,6 +28,8 @@ Types are in [src/api/types.ts](src/api/types.ts). The [MCP server](../MCP-serve
 | `POST /api/documents` (multipart, field `files`, repeatable) | `202` `UploadResult` |
 | `DELETE /api/documents/:id` | `204`; also removes its passages from search |
 | `POST /api/documents/:id/retry` | `202` `KnowledgeDocument`; `409` if it has not failed |
+| `POST /api/documents/:id/replacement` (multipart, field `file`) | `202` `KnowledgeDocument`. Uploads a new version. The old one stays in use until the new one is ready |
+| `DELETE /api/documents/:id/replacement` | `204`; stops a new version, or forgets one that failed |
 | `GET /api/documents/:id/content` | The original file, sent as a download |
 | `GET /api/documents/:id/passages` | `Passage[]`, the extracted text in document order; `409` if not ready |
 | `PUT /api/documents/:id/collections` | Takes `{ collectionIds }`, all the collections the document should be in. `204` |
@@ -62,4 +64,4 @@ The UI sends each file in its own upload request, at most three at a time.
 
 When the user stops an answer, the UI closes the connection, and the server should stop the model. A stream that ends without `done` or `error` is shown as a failure. Answers are Markdown, but images and links are not shown, because the model may copy them from an untrusted document.
 
-The folder `mock/` holds an in-memory backend with sample data. **Only the automated tests use it.** Files there take 4 seconds to process. A file with `fail` in its name fails once, then succeeds on retry. A chat question with the word `fail` breaks midway.
+The folder `mock/` holds an in-memory backend with sample data. **Only the automated tests use it.** Files there take 4 seconds to process. A file with `fail` in its name fails once, then succeeds on retry. As a new version of a document, it always fails. A chat question with the word `fail` breaks midway.

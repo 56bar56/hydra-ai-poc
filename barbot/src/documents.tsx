@@ -1,11 +1,11 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
-import { api } from './api/client'
+import { api, ApiError } from './api/client'
 import { documentTypeOf, MAX_FILE_BYTES, type KnowledgeDocument, type RejectReason } from './api/types'
 import { useApi } from './api/useApi'
 
 const MAX_PARALLEL_UPLOADS = 3
 
-export type UploadError = RejectReason | 'upload_failed'
+export type UploadError = RejectReason | 'upload_failed' | 'same_content' | 'document_removed'
 
 /** A file that is not in the knowledge base yet: waiting, uploading or refused. */
 export interface Upload {
@@ -14,6 +14,13 @@ export interface Upload {
   /** 0 to 1 */
   progress: number
   error: UploadError | null
+  /** The document that this file is a new version of, or null for a new document. */
+  replaces: { id: string; name: string } | null
+  /**
+   * What the user must decide before the file is sent. "same_name": the file has the name of an existing
+   * document. "confirm": the user chose this file as a new version.
+   */
+  question: 'same_name' | 'confirm' | null
 }
 
 interface Documents {
@@ -21,6 +28,10 @@ interface Documents {
   failed: boolean
   uploads: Upload[]
   upload: (files: File[]) => void
+  /** Adds a file as a new version. The user confirms it with `answer`. */
+  replace: (document: KnowledgeDocument, file: File) => void
+  answer: (key: number, choice: 'replace' | 'keep_both') => void
+  cancelReplacement: (id: string) => Promise<void>
   retryUpload: (key: number) => void
   dismissUpload: (key: number) => void
   retry: (id: string) => Promise<void>
@@ -31,7 +42,21 @@ const DocumentsContext = createContext<Documents | null>(null)
 
 export const isBusy = ({ status }: KnowledgeDocument) => status === 'uploading' || status === 'processing'
 
-const refreshFasterWhileBusy = (documents: KnowledgeDocument[] | null) => (documents?.some(isBusy) ? 1500 : 5000)
+/** Older servers do not send a version, and cannot replace documents. */
+export const canReplace = ({ version }: KnowledgeDocument) => version !== undefined
+
+const isWorking = (document: KnowledgeDocument) => isBusy(document) || document.replacement?.status === 'processing'
+const refreshFasterWhileBusy = (documents: KnowledgeDocument[] | null) => (documents?.some(isWorking) ? 1500 : 5000)
+
+function replaceError(failure: unknown): UploadError {
+  switch (failure instanceof ApiError && failure.status) {
+    case 404: return 'document_removed'
+    case 409: return 'same_content'
+    case 413: return 'too_large'
+    case 415: return 'unsupported_type'
+    default: return 'upload_failed'
+  }
+}
 
 function validate(file: File): UploadError | null {
   if (!documentTypeOf(file.name)) return 'unsupported_type'
@@ -55,9 +80,17 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const startUploads = useCallback(() => {
-    async function send({ key, file }: Upload) {
+    async function send({ key, file, replaces }: Upload) {
+      const onProgress = (progress: number) => patchUpload(key, { progress })
       try {
-        const result = await api.uploadDocument(file, (progress) => patchUpload(key, { progress }))
+        if (replaces) {
+          const document = await api.replaceDocument(replaces.id, file, onProgress)
+          update((current) => current.map((item) => (item.id === document.id ? document : item)))
+          dismissUpload(key)
+          reload()
+          return
+        }
+        const result = await api.uploadDocument(file, onProgress)
         const rejected = result.rejected[0]
         if (rejected) {
           patchUpload(key, { error: rejected.reason })
@@ -67,8 +100,8 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
         update((current) => [...result.accepted, ...current.filter(({ id }) => !added.has(id))])
         dismissUpload(key)
         reload()
-      } catch {
-        patchUpload(key, { error: 'upload_failed' })
+      } catch (failure) {
+        patchUpload(key, { error: replaces ? replaceError(failure) : 'upload_failed' })
       } finally {
         active.current--
         startUploads()
@@ -81,14 +114,48 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
     }
   }, [dismissUpload, patchUpload, reload, update])
 
-  const upload = useCallback(
-    (files: File[]) => {
-      const added = files.map((file) => ({ key: nextKey.current++, file, progress: 0, error: validate(file) }))
+  const add = useCallback(
+    (items: Pick<Upload, 'file' | 'replaces' | 'question'>[]) => {
+      const added = items.map((item) => ({ ...item, key: nextKey.current++, progress: 0, error: validate(item.file) }))
       setUploads((current) => [...current, ...added])
-      queue.current.push(...added.filter((item) => !item.error))
+      queue.current.push(...added.filter(({ error, question }) => !error && !question))
       startUploads()
     },
     [startUploads],
+  )
+
+  const upload = useCallback(
+    (files: File[]) => {
+      add(
+        files.map((file) => {
+          const name = file.name.toLowerCase()
+          const existing = documents?.find((document) => canReplace(document) && document.name.toLowerCase() === name)
+          return {
+            file,
+            replaces: existing ? { id: existing.id, name: existing.name } : null,
+            question: existing ? 'same_name' : null,
+          }
+        }),
+      )
+    },
+    [add, documents],
+  )
+
+  const replace = useCallback(
+    ({ id, name }: KnowledgeDocument, file: File) => add([{ file, replaces: { id, name }, question: 'confirm' }]),
+    [add],
+  )
+
+  const answer = useCallback(
+    (key: number, choice: 'replace' | 'keep_both') => {
+      const item = uploads.find((candidate) => candidate.key === key)
+      if (!item?.question) return
+      const decided = { ...item, question: null, replaces: choice === 'replace' ? item.replaces : null }
+      patchUpload(key, decided)
+      queue.current.push(decided)
+      startUploads()
+    },
+    [patchUpload, startUploads, uploads],
   )
 
   const retryUpload = useCallback(
@@ -111,6 +178,15 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
     [reload, update],
   )
 
+  const cancelReplacement = useCallback(
+    async (id: string) => {
+      await api.cancelReplacement(id)
+      update((current) => current.map((item) => (item.id === id ? { ...item, replacement: null } : item)))
+      reload()
+    },
+    [reload, update],
+  )
+
   const remove = useCallback(
     async (id: string) => {
       await api.deleteDocument(id)
@@ -121,8 +197,10 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
   )
 
   const value = useMemo(
-    () => ({ documents, failed, uploads, upload, retryUpload, dismissUpload, retry, remove }),
-    [documents, failed, uploads, upload, retryUpload, dismissUpload, retry, remove],
+    () => ({
+      documents, failed, uploads, upload, replace, answer, cancelReplacement, retryUpload, dismissUpload, retry, remove,
+    }),
+    [documents, failed, uploads, upload, replace, answer, cancelReplacement, retryUpload, dismissUpload, retry, remove],
   )
   return <DocumentsContext value={value}>{children}</DocumentsContext>
 }

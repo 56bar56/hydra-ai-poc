@@ -279,7 +279,7 @@ button.button-primary { border: 0; padding: 0 16px; }
 .uploads { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .uploads li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 48px; padding: 6px 12px; }
 .uploads li + li { border-top: 1px solid var(--line); }
-.uploads .file-name { flex: 1; }
+.uploads .file-name { flex: 1 1 160px; }
 .uploads progress { width: 120px; height: 6px; accent-color: var(--accent); }
 .upload-percent { width: 4ch; font-size: 12px; color: var(--fg2); }
 
@@ -569,3 +569,13 @@ mark { border-radius: 3px; background: var(--hl); color: inherit; }
 .field { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; color: var(--fg); font-weight: 500; }
 .field input, .field textarea { padding: 7px 10px; border: 1px solid var(--line2); border-radius: 8px; background: var(--bg); color: var(--fg); font: inherit; font-weight: 400; resize: vertical; }
 .dialog .alert { margin-top: 12px; }
+
+/* Document versions */
+.version-tag { flex-shrink: 0; padding: 1px 7px; border-radius: 5px; background: var(--accent-soft); color: var(--accent-fg); font-size: 11px; font-weight: 500; white-space: nowrap; }
+.documents-table td.wide-only { white-space: nowrap; }
+.replacement { max-width: 320px; display: flex; align-items: center; gap: 4px; color: var(--fg2); font-size: 12px; }
+.replacement.error-text { color: var(--err); }
+.replacement .icon-button { min-width: 24px; height: 24px; color: inherit; }
+.document > .replacement { max-width: none; }
+.document > .replacement, .document > .uploads { margin-bottom: 16px; }
+.upload-question { flex: 1 1 260px; color: var(--fg2); font-size: 13px; }

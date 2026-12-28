@@ -3,6 +3,7 @@ import {
   type Collection,
   type CollectionDetails,
   documentTypeOf,
+  type DocumentType,
   MAX_COLLECTION_DESCRIPTION,
   MAX_COLLECTION_NAME,
   MAX_FILE_BYTES,
@@ -26,6 +27,8 @@ interface Entry {
   content: Blob
   /** When processing finishes, or null when it is not running. */
   doneAt: number | null
+  /** A new version that is processing. */
+  next: { file: File; type: DocumentType; doneAt: number } | null
 }
 
 const empty = (status: number) => new Response(null, { status })
@@ -35,7 +38,12 @@ export function createMockApi(now: () => number = Date.now, chatDelayMs = 40) {
   const entries = new Map<string, Entry>(
     seedDocuments.map((document) => [
       document.id,
-      { document: { ...document }, content: new Blob([`Mock content of ${document.name}`]), doneAt: null },
+      {
+        document: { ...document, version: 1, versionUploadedAt: document.uploadedAt, replacement: null },
+        content: new Blob([`Mock content of ${document.name}`]),
+        doneAt: null,
+        next: null,
+      },
     ]),
   )
   const collections = new Map<string, Collection>(
@@ -49,12 +57,53 @@ export function createMockApi(now: () => number = Date.now, chatDelayMs = 40) {
 
   function settleProcessing() {
     for (const [id, entry] of entries) {
+      if (entry.next && now() >= entry.next.doneAt) finishReplacement(entry, entry.next)
       if (entry.doneAt === null || now() < entry.doneAt) continue
       const fails = failOnce.delete(id)
       entry.document.status = fails ? 'failed' : 'ready'
       entry.document.error = fails ? 'unreadable' : null
       entry.doneAt = null
     }
+  }
+
+  /** A new version with "fail" in its name never works. */
+  function finishReplacement(entry: Entry, { file, type }: NonNullable<Entry['next']>) {
+    const { document } = entry
+    entry.next = null
+    if (file.name.toLowerCase().includes('fail')) {
+      document.replacement = { name: file.name, status: 'failed', error: 'unreadable' }
+      return
+    }
+    entry.content = file
+    Object.assign(document, {
+      name: file.name,
+      type,
+      sizeBytes: file.size,
+      version: document.version! + 1,
+      versionUploadedAt: new Date(now()).toISOString(),
+      replacement: null,
+    })
+  }
+
+  async function replace(request: Request, entry: Entry): Promise<Response> {
+    const file = (await request.formData()).get('file')
+    if (!(file instanceof File)) return refuse(400, 'INVALID_INPUT')
+    const type = documentTypeOf(file.name)
+    if (!type) return refuse(415, 'UNSUPPORTED_TYPE')
+    if (file.size > MAX_FILE_BYTES) return refuse(413, 'FILE_TOO_LARGE')
+    const { document } = entry
+    const doneAt = now() + PROCESSING_MS
+    if (document.status === 'ready') {
+      if ((await file.text()) === (await entry.content.text())) return refuse(409, 'SAME_CONTENT')
+      entry.next = { file, type, doneAt }
+      document.replacement = { name: file.name, status: 'processing', error: null }
+    } else {
+      // There is no working version to keep, so the new file takes its place at once.
+      entry.content = file
+      entry.doneAt = doneAt
+      Object.assign(document, { name: file.name, type, sizeBytes: file.size, status: 'processing', error: null })
+    }
+    return Response.json(document, { status: 202 })
   }
 
   async function upload(request: Request): Promise<Response> {
@@ -78,8 +127,11 @@ export function createMockApi(now: () => number = Date.now, chatDelayMs = 40) {
           status: 'processing',
           error: null,
           uploadedAt: new Date(now()).toISOString(),
+          version: 1,
+          versionUploadedAt: new Date(now()).toISOString(),
+          replacement: null,
         }
-        entries.set(id, { document, content: file, doneAt: now() + PROCESSING_MS })
+        entries.set(id, { document, content: file, doneAt: now() + PROCESSING_MS, next: null })
         if (file.name.toLowerCase().includes('fail')) failOnce.add(id)
         result.accepted.push(document)
       }
@@ -92,7 +144,7 @@ export function createMockApi(now: () => number = Date.now, chatDelayMs = 40) {
     return seedPassages
       .flatMap((passage) => {
         const document = entries.get(passage.documentId)?.document
-        if (document?.status !== 'ready') return []
+        if (document?.status !== 'ready' || document.version !== 1) return [] // the sample text is from version 1
         const text = `${document.name} ${passage.text}`.toLowerCase()
         const matches = words.filter((word) => text.includes(word)).length
         return matches ? [{ ...passage, documentName: document.name, score: matches / words.length }] : []
@@ -120,7 +172,7 @@ export function createMockApi(now: () => number = Date.now, chatDelayMs = 40) {
   }
 
   async function passages({ document, content }: Entry): Promise<Passage[]> {
-    const seeded = seedPassages.filter((passage) => passage.documentId === document.id)
+    const seeded = seedPassages.filter((passage) => passage.documentId === document.id && document.version === 1)
     if (seeded.length) return seeded.map(({ location, text }) => ({ location, text }))
     const text =
       document.type === 'md' ? await content.text() : 'The mock API does not extract text from uploaded files of this type.'
@@ -197,6 +249,12 @@ export function createMockApi(now: () => number = Date.now, chatDelayMs = 40) {
       return empty(204)
     }
     if (method === 'PUT' && action === 'collections') return setCollections(request, id)
+    if (method === 'POST' && action === 'replacement') return replace(request, entry)
+    if (method === 'DELETE' && action === 'replacement') {
+      entry.next = null
+      document.replacement = null
+      return empty(204)
+    }
     if (method === 'POST' && action === 'retry') {
       if (document.status !== 'failed') return empty(409)
       document.status = 'processing'

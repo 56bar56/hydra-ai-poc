@@ -7,16 +7,20 @@ import { useCollections } from '../collections'
 import { CollectionPicker } from '../components/CollectionPicker'
 import { CollectionTags } from '../components/CollectionTags'
 import { LocationLabel } from '../components/LocationLabel'
+import { ReplaceButton } from '../components/ReplaceButton'
+import { ReplacementNote } from '../components/ReplacementNote'
 import { StatusPill } from '../components/StatusPill'
 import { TypeBadge } from '../components/TypeBadge'
+import { UploadList } from '../components/UploadList'
+import { VersionTag } from '../components/VersionTag'
 import { useDocuments } from '../documents'
 import { formatBytes } from '../format'
 import { usePreferences } from '../preferences'
 
 export function DocumentPage() {
-  const { t } = usePreferences()
+  const { t, language } = usePreferences()
   const { id = '' } = useParams()
-  const { documents, failed } = useDocuments()
+  const { documents, failed, uploads } = useDocuments()
   const { collections } = useCollections()
   const [grouping, setGrouping] = useState(false)
   const document = documents?.find((candidate) => candidate.id === id)
@@ -32,25 +36,36 @@ export function DocumentPage() {
           <div className="document-heading">
             <TypeBadge type={document.type} />
             <h2><bdi>{document.name}</bdi></h2>
+            <VersionTag document={document} />
             <StatusPill status={document.status} />
             <bdi dir="ltr">{formatBytes(document.sizeBytes)}</bdi>
+            <span>
+              {new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(
+                new Date(document.versionUploadedAt ?? document.uploadedAt),
+              )}
+            </span>
             <a className="button-secondary" href={api.documentContentUrl(id)} download={document.name}>
               <Download size={16} />
               {t('downloadOriginal')}
             </a>
           </div>
-          {collections && (
-            <div className="document-collections">
-              <CollectionTags documentId={id} />
-              <button className="small-button" onClick={() => setGrouping(true)}>
-                <Layers size={15} />
-                {t('chooseCollections')}
-              </button>
-            </div>
-          )}
+          <div className="document-collections">
+            {collections && (
+              <>
+                <CollectionTags documentId={id} />
+                <button className="small-button" onClick={() => setGrouping(true)}>
+                  <Layers size={15} />
+                  {t('chooseCollections')}
+                </button>
+              </>
+            )}
+            <ReplaceButton document={document} withLabel />
+          </div>
+          <ReplacementNote document={document} />
+          <UploadList uploads={uploads.filter(({ replaces }) => replaces?.id === id)} />
           {grouping && <CollectionPicker document={document} onClose={() => setGrouping(false)} />}
           {document.status === 'ready' ? (
-            <DocumentText key={id} id={id} />
+            <DocumentText key={`${id} ${document.version}`} id={id} />
           ) : (
             <p className="table-message">{t('notReady')}</p>
           )}
