@@ -45,6 +45,7 @@ export async function runBenchmark(options: BenchmarkOptions): Promise<Benchmark
   const watch = watchForPauses();
   const store = await PostgresStore.open({ databaseUrl, embeddingModel: EMBEDDING_MODEL });
   const client = new Client({ connectionString: databaseUrl });
+  client.on('error', () => undefined); // a running query reports a lost connection too
   try {
     await client.connect();
     const measured: BenchmarkResult['sizes'] = [];

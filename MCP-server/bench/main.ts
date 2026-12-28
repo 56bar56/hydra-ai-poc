@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { createDatabase } from '../test/helpers/database.ts';
-import { SIZE_STEP } from './generated-library.ts';
+import { checkSize, SIZE_STEP } from './generated-library.ts';
 import { compareResults, formatResult, type BenchmarkResult } from './report.ts';
 import { runBenchmark } from './run.ts';
 
@@ -18,6 +18,9 @@ const USAGE = `Measures how fast the PostgreSQL store searches, in a database of
 
   --rounds 3    How often each question is asked
   --out FOLDER  Where to save the result`;
+
+/** Set by Ctrl+C and similar. Deleting the database then breaks the running search, which is no error. */
+let isStopped = false;
 
 async function main(): Promise<void> {
   const { values, positionals } = parseArgs({
@@ -40,32 +43,31 @@ async function main(): Promise<void> {
   if (positionals.length > 0) throw new Error(`Unknown argument "${positionals[0]}". See pnpm bench --help.`);
 
   const sizes = values.sizes?.split(',').map(toCount) ?? (values.full ? FULL_SIZES : EVERYDAY_SIZES);
-  for (const size of sizes) {
-    if (size % SIZE_STEP !== 0) throw new Error(`${size} chunks is not a multiple of ${SIZE_STEP}.`);
-  }
+  sizes.forEach(checkSize); // before a database is made
   const rounds = toCount(values.rounds);
 
   const database = await createDatabase('bench');
   console.error(`Using the new database ${database.name}`);
-  const stop = () => void database.drop().finally(() => process.exit(130));
-  process.once('SIGINT', stop).once('SIGTERM', stop);
-  let result: BenchmarkResult;
+  const stop = () => {
+    isStopped = true;
+    void database.drop().finally(() => process.exit(130));
+  };
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, stop);
   try {
-    result = await runBenchmark({
+    const result = await runBenchmark({
       databaseUrl: database.url,
       sizes: [...new Set(sizes)].sort((a, b) => a - b),
       rounds,
       log: (message) => console.error(message),
     });
+    await mkdir(values.out, { recursive: true });
+    const path = join(values.out, `${result.date.replace(/[:.]/g, '-')}.json`);
+    await writeFile(path, `${JSON.stringify(result, null, 2)}\n`);
+    console.log(formatResult(result));
+    console.error(`Saved in ${path}`);
   } finally {
-    await database.drop();
+    if (!isStopped) await database.drop();
   }
-
-  await mkdir(values.out, { recursive: true });
-  const path = join(values.out, `${result.date.replace(/[:.]/g, '-')}.json`);
-  await writeFile(path, `${JSON.stringify(result, null, 2)}\n`);
-  console.log(formatResult(result));
-  console.error(`Saved in ${path}`);
 }
 
 function toCount(text: string): number {
@@ -81,6 +83,7 @@ async function readResult(path: string): Promise<BenchmarkResult> {
 }
 
 await main().catch((error: unknown) => {
+  if (isStopped) return;
   console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;
 });

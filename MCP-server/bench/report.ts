@@ -51,6 +51,8 @@ export function formatResult(result: BenchmarkResult): string {
     }),
   );
   return [
+    `- Date: ${result.date}`,
+    `- Commit: ${result.commit}`,
     ...Object.entries(circumstances(result)).map(([name, value]) => `- ${name}: ${value}`),
     '',
     table(['Chunks', 'Search', 'Median (ms)', '95th percentile (ms)', `Under ${TARGET.ms} ms`], rows),
@@ -75,7 +77,7 @@ export function compareResults(before: BenchmarkResult, after: BenchmarkResult):
 
   const [old, now] = [circumstances(before), circumstances(after)];
   const differences = [...new Set([...Object.keys(old), ...Object.keys(now)])]
-    .filter((name) => !['Date', 'Commit'].includes(name) && old[name] !== now[name])
+    .filter((name) => old[name] !== now[name])
     .map((name) => `- ${name}: ${old[name] ?? 'unknown'} → ${now[name] ?? 'unknown'}`);
   return [
     `Before: ${before.commit}, ${before.date}`,
@@ -86,11 +88,10 @@ export function compareResults(before: BenchmarkResult, after: BenchmarkResult):
   ].join('\n');
 }
 
+/** What can change the times besides the code. */
 function circumstances(result: BenchmarkResult): Record<string, string> {
   const { machine, versions } = result;
   return {
-    Date: result.date,
-    Commit: result.commit,
     Machine: `${machine.cpu}, ${machine.cores} cores, ${machine.memoryGb} GB, ${machine.system}`,
     'Node.js': versions.node,
     PostgreSQL: versions.postgres,

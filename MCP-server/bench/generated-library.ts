@@ -26,6 +26,13 @@ type Language = 'hebrew' | 'english';
 /** Gives a number from 0 up to 1. */
 type Random = () => number;
 
+/** Refuses a number of chunks that whole documents cannot make. */
+export function checkSize(chunkCount: number): void {
+  if (chunkCount % SIZE_STEP !== 0) {
+    throw new Error(`${chunkCount} chunks is not a multiple of ${SIZE_STEP}.`);
+  }
+}
+
 export interface GeneratedDocument {
   file: FileRecord;
   content: FileContent;
@@ -40,9 +47,7 @@ export interface Question {
  * Everything follows from fixed seeds, so it is the same on every run and computer.
  */
 export function* makeDocuments(chunkCount: number, after = 0): Generator<GeneratedDocument> {
-  for (const size of [chunkCount, after]) {
-    if (size % SIZE_STEP !== 0) throw new Error(`${size} chunks is not a multiple of ${SIZE_STEP}.`);
-  }
+  [chunkCount, after].forEach(checkSize);
   const start = (after / SIZE_STEP) * DOCUMENT_SIZES.length;
   const end = (chunkCount / SIZE_STEP) * DOCUMENT_SIZES.length;
   for (let index = start; index < end; index++) yield makeDocument(index);

@@ -94,6 +94,35 @@ describe('the benchmark command', () => {
     expect(await readdir(folder.path)).toEqual([]);
   });
 
+  it.each(['SIGINT', 'SIGTERM', 'SIGHUP'] as const)(
+    'deletes its database when stopped by %s',
+    async (signal) => {
+      const child = spawn(process.execPath, [MAIN, '--sizes', '5000', '--out', folder.path], {
+        env: { ...process.env, TEST_DATABASE_URL: library.url },
+      });
+      let stderr = '';
+      const filling = new Promise<void>((resolve) => {
+        child.stderr.on('data', (data) => {
+          stderr += data;
+          if (String(data).includes('Adding documents')) resolve();
+        });
+      });
+      const exit = new Promise((resolve) => child.on('exit', resolve));
+      await filling;
+      await sleep(500); // in the middle of adding documents
+      child.kill(signal);
+      expect(await exit).toBe(130);
+      expect(stderr).not.toMatch(/error|terminat/i);
+      const client = new Client({ connectionString: library.url });
+      await client.connect();
+      const { rows } = await client.query('SELECT 1 FROM pg_database WHERE datname = $1', [
+        /bench_\w+/.exec(stderr)?.[0],
+      ]);
+      await client.end();
+      expect(rows).toEqual([]);
+    },
+  );
+
   it('says what is wrong with an argument or a file, without a stack trace', async () => {
     await expect(run('--sizes', '1500')).rejects.toMatchObject({ code: 1, stderr: /^1500 .*1000\.\n$/ });
     const broken = join(folder.path, 'broken.json');
