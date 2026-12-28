@@ -1,6 +1,6 @@
 # Collections API: what the MCP server needs to add
 
-For Bar, and for the coding agent that builds this. The UI side is finished and in `main`. The server side below is not started. [server-work-for-bar.md](server-work-for-bar.md) has an overview of everything the UI needs.
+For Bar, and for the coding agent that builds this. The UI side is finished and in `main`. The server side below is not started. [server-work-for-bar.md](server-work-for-bar.md) has an overview of everything the UI needs. Tested code for this is in [server-implementation.md](server-implementation.md).
 
 **Goal (F-04):** users group documents into named collections, such as "נהלי HR" or "צוות Hydra". A document can be in several collections, or in none.
 
@@ -89,9 +89,10 @@ Suggestions, from reading the current code:
 | `src/stores/memory-store.ts` | Implement them |
 | `src/library/library.ts` | The rules above. Run changes inside `#exclusive`, like `deleteFile`, so two requests can't create the same name |
 | `src/library/errors.ts`, `src/api/error.filter.ts` | The two new codes, with status 404 and 409 |
-| `src/api/collections.controller.ts` (new), `src/app.module.ts` | The four `/api/collections` calls. Validate with `zod` and `parse`, as in `documents.controller.ts` |
+| `src/api/collections.controller.ts` (new), `src/app.module.ts` | The four `/api/collections` calls. Validate with `zod`. **The server does not read JSON bodies today** (`bodyParser: false` in `src/http.ts`), so these calls need a parser of their own |
 | `src/api/documents.controller.ts` | `PUT documents/:id/collections` |
 | `src/api/dto.ts` | A `CollectionDto` for the API page |
+| `test/server.test.ts` | It lists every route, so add the new ones |
 | `docs/api.md`, `docs/store-guide.md` | The new calls, error codes and store rules |
 
 For the database later, this matches the original spec: a table `collections (id, name, description, created_at)` with a unique index on the lower-case name, and a table `document_collections (document_id, collection_id)` whose rows are deleted together with either side.
