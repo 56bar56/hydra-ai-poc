@@ -93,13 +93,14 @@ claude mcp add file-library --env LIBRARY_DATABASE_URL=postgres://library:local-
 
 The tests need PostgreSQL. Start it with `docker compose up -d --wait postgres`. They make their own databases and delete them, so they do not touch your library. To use another server, set `TEST_DATABASE_URL` to a user who may create databases.
 
-| Command            | What it does                                    |
-| ------------------ | ----------------------------------------------- |
-| `pnpm test`        | Builds and runs all tests. Does not need Ollama |
-| `pnpm test:ollama` | Checks search by meaning with the real model    |
-| `pnpm lint`        | Checks code and formatting                      |
-| `pnpm typecheck`   | Checks types                                    |
-| `pnpm format`      | Fixes formatting                                |
+| Command            | What it does                                                                             |
+| ------------------ | ---------------------------------------------------------------------------------------- |
+| `pnpm test`        | Builds and runs all tests. Does not need Ollama                                          |
+| `pnpm test:ollama` | Checks search by meaning with the real model                                             |
+| `pnpm bench`       | Measures how fast PostgreSQL searches. See [the first results](docs/search-benchmark.md) |
+| `pnpm lint`        | Checks code and formatting                                                               |
+| `pnpm typecheck`   | Checks types                                                                             |
+| `pnpm format`      | Fixes formatting                                                                         |
 
 ## Documents
 
