@@ -26,7 +26,33 @@ The environment variable `LIBRARY_API_TOKEN` also works, and is used instead of 
 
 The API documentation is at http://127.0.0.1:3717/docs. To use it with the UI, see [Connect the UI](docs/harness-guide.md#connect-the-ui-barbot).
 
-**The library is empty after every restart** until the real database is connected. Original files are never changed or deleted.
+**The library is empty after every restart**, because it is kept in memory by default. Original files are never changed or deleted.
+
+## Use PostgreSQL
+
+1. Start PostgreSQL with pgvector. It needs Docker, but no other part of the project:
+
+   ```sh
+   docker compose up -d --wait postgres
+   ```
+
+2. Set the connection in `.env`. The line is ready in `.env.example`:
+
+   ```
+   LIBRARY_DATABASE_URL=postgres://library:local-dev-only@127.0.0.1:5433/library
+   ```
+
+   This password is only for development on one computer. In stdio mode `.env` is not read, so set the environment variable there.
+
+3. Set `"store": "postgres"` in `library.config.json` and start the server. It creates or updates the tables by itself.
+
+**Not ready for real use yet.** Documents stay in the database after a restart, but our copies of the original files do not, so downloading one or retrying a failed one no longer works. Documents that were still being indexed stay `processing`. Only one server may use a database at a time.
+
+To start again with an empty library, run this. It deletes everything in the development database:
+
+```sh
+docker compose exec postgres psql -U library -c "DROP TABLE schema_version, sections, chunks, files"
+```
 
 ## Settings
 
@@ -41,6 +67,8 @@ claude mcp add file-library -- node C:/path/to/hydra-ai-poc/MCP-server/dist/main
 To use a config file in this mode, set `LIBRARY_CONFIG` to its full path.
 
 ## Develop
+
+The tests need PostgreSQL. Start it with `docker compose up -d --wait postgres`. They make their own databases and delete them, so they do not touch your library. To use another server, set `TEST_DATABASE_URL` to a user who may create databases.
 
 | Command            | What it does                                    |
 | ------------------ | ----------------------------------------------- |

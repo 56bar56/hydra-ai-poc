@@ -2,7 +2,7 @@
 
 Read this before you start on any part of the project. It covers what we are building, what is decided, what is still open, and what each part has to do.
 
-Last updated: 27 December 2026
+Last updated: 28 December 2026
 
 ## What we are building
 
@@ -19,12 +19,12 @@ This is a POC for a local demo.
 | UI: layout, Hebrew/English, themes, Documents screen | Working with the MCP server |
 | UI: Chat screen | Working with the agent loop |
 | UI: Search screen | Placeholder |
-| MCP server | Working; files are kept in memory until the DB is ready |
+| MCP server | Working; documents are kept in memory by default |
 | API for files, search and storage | Implemented in the MCP server |
 | API for chat and token usage | Implemented in the agent loop; needs team review |
 | Agent loop | First version works with a local model. Users can also choose other models |
-| Docker Compose | Works for the UI, agent, MCP server and model; no DB or preloaded files yet. See [docker/README.md](docker/README.md) |
-| DB | Not started |
+| Docker Compose | Works for the UI, agent, MCP server and model; PostgreSQL is included, but the MCP server does not use it yet. No preloaded files. See [docker/README.md](docker/README.md) |
+| DB | The PostgreSQL store works with `"store": "postgres"`. It becomes the default when the original files are also kept after a restart |
 
 Owners are listed in the [README](README.md#parts). Add your name when you take a part.
 

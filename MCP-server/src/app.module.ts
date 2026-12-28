@@ -13,6 +13,8 @@ const FILES_DIR = Symbol('FILES_DIR');
 
 export interface AppOptions {
   config: Config;
+  /** Needed when `config.store` is a database. */
+  databaseUrl?: string;
   /** Tests replace the embedding model. */
   embedder?: Embedder;
 }
@@ -27,7 +29,7 @@ export class AppModule implements OnApplicationShutdown {
     this.#filesDir = filesDir;
   }
 
-  static register({ config, embedder }: AppOptions): DynamicModule {
+  static register({ config, databaseUrl, embedder }: AppOptions): DynamicModule {
     const maxFileBytes = Math.floor(config.maxFileSizeMb * 1024 * 1024);
     return {
       module: AppModule,
@@ -42,7 +44,7 @@ export class AppModule implements OnApplicationShutdown {
           useFactory: async (filesDir: string) => {
             const logger = new Logger('Library');
             const library = new Library({
-              store: await STORES[config.store](),
+              store: await STORES[config.store]({ databaseUrl }),
               embedder: embedder ?? new OllamaEmbedder(config.ollamaUrl, config.embeddingModel),
               filesDir,
               allowedFolders: config.allowedFolders,
@@ -60,7 +62,7 @@ export class AppModule implements OnApplicationShutdown {
 
   async onApplicationShutdown(): Promise<void> {
     await this.#library.close();
-    // The library is empty after a restart, so this run's copies are of no more use.
+    // Copies do not outlive a run yet, also when the store does.
     await rm(this.#filesDir, { recursive: true, force: true, maxRetries: 3 });
   }
 }

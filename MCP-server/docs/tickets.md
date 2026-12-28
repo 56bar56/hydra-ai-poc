@@ -196,7 +196,7 @@ Write a short guide and a small runnable TypeScript example.
 
 Add a PostgreSQL store. See [ADR 1](../../docs/adr/0001-postgres-with-pgvector.md).
 
-- [ ] The store passes the shared tests, and `"store": "postgres"` turns it on.
+- [x] The store passes the shared tests, and `"store": "postgres"` turns it on.
 - [ ] Files, saved text and search still work after a restart. File copies move from the temporary folder to a permanent one, set in the config.
 - [ ] Files that were still being indexed when the server stopped are indexed again automatically. If our copy is missing, the file is marked `failed`.
 - [ ] A second server process on the same library refuses to start and says why.

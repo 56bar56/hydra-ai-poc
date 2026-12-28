@@ -54,8 +54,9 @@ export function toVector(text: string): number[] {
 export async function startApp(
   config: Record<string, unknown> = {},
   embedder: Embedder = new FakeEmbedder(),
+  databaseUrl?: string,
 ) {
-  const app = await createHttpApp({ config: parseConfig(config), token: TOKEN, embedder });
+  const app = await createHttpApp({ config: parseConfig(config), token: TOKEN, embedder, databaseUrl });
   await app.listen(0, '127.0.0.1');
   const { port } = app.getHttpServer().address() as { port: number };
   const url = `http://127.0.0.1:${port}`;

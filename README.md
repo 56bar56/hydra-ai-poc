@@ -23,9 +23,9 @@ Only the MCP server talks to the DB.
 |---|---|---|---|
 | UI | [barbot/](barbot/) | Fadi | Documents and Chat screens work; Search is a placeholder |
 | Agent loop: reads the config, calls the model, uses the MCP tools | [agent/](agent/) | Bar | First version works with a local model. Users can also choose other models |
-| MCP server: upload, indexing, search, reading | [MCP-server/](MCP-server/) | Bar | Works with the UI; files are kept in memory until the DB is ready |
-| DB: schema and preloaded knowledge | `db/` (proposed) | To be decided | Not started |
-| Docker Compose: runs everything with one command | [docker-compose.yml](docker-compose.yml), [docker/](docker/) | Bar | Works; no DB or preloaded files yet |
+| MCP server: upload, indexing, search, reading | [MCP-server/](MCP-server/) | Bar | Works with the UI; documents are kept in memory by default, and PostgreSQL can be turned on |
+| DB: schema and preloaded knowledge | [MCP-server/src/stores/](MCP-server/src/stores/) | To be decided | The PostgreSQL store works, but is not the default yet. No preloaded knowledge |
+| Docker Compose: runs everything with one command | [docker-compose.yml](docker-compose.yml), [docker/](docker/) | Bar | Works; includes PostgreSQL, which the MCP server does not use yet. No preloaded files |
 
 ## Run everything
 

@@ -3,11 +3,11 @@
 name: knowledge-ai
 
 services:
-  # The only part that can be reached from outside. It serves the UI and passes /api to the other parts.
+  # The part that users open. It serves the UI and passes /api to the other parts.
   ui:
     build: ./barbot
     environment:
-      LIBRARY_API_TOKEN: ${LIBRARY_API_TOKEN:?Copy .env.example to .env and set LIBRARY_API_TOKEN}
+      LIBRARY_API_TOKEN: ${LIBRARY_API_TOKEN:-}
     ports:
       - 127.0.0.1:${UI_PORT:-8080}:80
     volumes:
@@ -26,7 +26,7 @@ services:
     build: ./agent
     init: true
     environment:
-      LIBRARY_API_TOKEN: ${LIBRARY_API_TOKEN}
+      LIBRARY_API_TOKEN: ${LIBRARY_API_TOKEN:-}
       AGENT_HOST: 0.0.0.0
       AGENT_MCP_URL: http://mcp-server:3717/mcp
       AGENT_MODEL_URL: http://ollama:11434/v1
@@ -53,7 +53,7 @@ services:
     build: ./MCP-server
     init: true
     environment:
-      LIBRARY_API_TOKEN: ${LIBRARY_API_TOKEN}
+      LIBRARY_API_TOKEN: ${LIBRARY_API_TOKEN:-}
       LIBRARY_CONFIG: /config/library.config.json
     volumes:
       - ./docker/library.config.json:/config/library.config.json:ro
@@ -63,6 +63,26 @@ services:
       test: [CMD, node, -e, "fetch('http://127.0.0.1:3717/docs').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 10s
       start_period: 30s
+      start_interval: 1s
+    restart: unless-stopped
+
+  # The MCP server does not use it yet, see docker/README.md. To start only this: docker compose up -d --wait postgres
+  postgres:
+    image: pgvector/pgvector:1.0.0-pg18-trixie
+    environment:
+      POSTGRES_USER: library
+      POSTGRES_DB: library
+      # Good enough on one computer, because the port below is only open there.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-dev-only}
+    ports:
+      - 127.0.0.1:${POSTGRES_PORT:-5433}:5432
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      # During the first setup the database answers only on its socket, so ask over TCP.
+      test: pg_isready -q -h 127.0.0.1 -U library
+      interval: 10s
+      start_period: 60s
       start_interval: 1s
     restart: unless-stopped
 
@@ -85,6 +105,7 @@ services:
     environment:
       OLLAMA_HOST: ollama:11434
       CHAT_MODEL: ${CHAT_MODEL:-}
+      LIBRARY_API_TOKEN: ${LIBRARY_API_TOKEN:-}
     volumes:
       - ./agent/Modelfile:/Modelfile:ro
     depends_on:
@@ -92,6 +113,11 @@ services:
     entrypoint: [/bin/sh, -ec]
     command:
       - |
+        # Checked here and not by Compose, so that PostgreSQL can be started alone without a token.
+        if [ -z "$$LIBRARY_API_TOKEN" ]; then
+          echo "Copy .env.example to .env and set LIBRARY_API_TOKEN, then run docker compose up -d again."
+          exit 1
+        fi
         tr -d '\r' < /Modelfile > /tmp/Modelfile
         # CHAT_MODEL in .env replaces the model named in the Modelfile.
         if [ -n "$$CHAT_MODEL" ]; then sed -i "s|^FROM .*|FROM $$CHAT_MODEL|" /tmp/Modelfile; fi
@@ -113,3 +139,4 @@ services:
 
 volumes:
   ollama:
+  postgres:
