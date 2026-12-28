@@ -113,7 +113,7 @@ If the user uploads a file the library already has, the answer is `200` with `al
 | Files per upload | One. For several files, send several uploads |
 | Not supported | Scanned PDFs, images, old Office files (`.doc`, `.xls`, `.ppt`) and files with a password |
 
-Files are indexed one at a time, so a file may wait at 0% while others finish.
+Several files can be `processing` at the same time. They take turns, and short files go first, so a long file may stay at the same percentage for a while. It still finishes, also when short files keep arriving.
 
 ## Connect the bot
 

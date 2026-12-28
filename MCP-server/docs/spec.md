@@ -83,6 +83,12 @@ The list of code extensions is in the config. A file whose content does not matc
 - A PDF without text returns `NO_TEXT_FOUND`, with a message that it may be scanned.
 - Text files are read as UTF-8, or UTF-16 when marked as such. If a file is not valid UTF-8, we try the older Hebrew encoding Windows-1255 and add a warning to the result.
 
+### Indexing order
+
+Several files can be indexed at the same time, but the embedding model gets one batch of passages at a time. Files take turns: the one with the least work left goes first, and every fourth turn goes to the oldest one. So a short file does not wait for a long one, and a long file always finishes.
+
+At most two files are read at once. If very much text is already waiting for the model, no new file is read until there is room.
+
 ### Allowed folders
 
 `add_file` only reads inside the folders listed in the config. **The list starts empty**, so `add_file` returns `NO_ALLOWED_FOLDERS` until someone adds one.

@@ -11,6 +11,7 @@ import { checkFirstBytes, fileTypeOf } from './file-types.ts';
 import { getPage, type TextPage } from './paging.ts';
 import { copyAllowedFile, resolveAllowedPath, tooLarge } from './path-guard.ts';
 import type { LibraryStore } from './store.ts';
+import { TurnQueue } from './turn-queue.ts';
 import type {
   Chunk,
   ChunkHit,
@@ -29,6 +30,10 @@ const CANDIDATES = 40;
 const LIST_BATCH = 200;
 const RRF_K = 60;
 const EMBED_BATCH = 16;
+/** Two, so a short file does not wait while a long one is read. */
+const PARALLEL_READS = 2;
+/** Files that were read wait in memory for the embedding model. Above this, no new file is read. */
+const MAX_WAITING_CHARS = 32 * 1024 * 1024;
 /** The score of a result that is first in both lists. */
 export const MAX_SCORE = 2 / (RRF_K + 1);
 
@@ -72,8 +77,11 @@ export class Library {
   readonly #options: LibraryOptions;
   readonly #store: LibraryStore;
   readonly #jobs = new Map<string, Job>();
-  /** Files are indexed one at a time, because the embedding model is the slow part. */
-  #queue: Promise<unknown> = Promise.resolve();
+  #waitingChars = 0;
+  readonly #reading = new TurnQueue(PARALLEL_READS, () => this.#waitingChars < MAX_WAITING_CHARS);
+  /** The embedding model is the slow part. It gets one batch at a time, and files take turns. */
+  readonly #embedding = new TurnQueue(1);
+  #lastOrder = 0;
   /** Changes to the list of files happen one at a time, so two equal files cannot both be added. */
   #lock: Promise<unknown> = Promise.resolve();
 
@@ -467,19 +475,7 @@ export class Library {
     const stop = new AbortController();
     // Listen from the start. A small file can be indexed before the caller gets the job.
     const listeners = new Set<ProgressListener>(onProgress ? [onProgress] : []);
-    let started = false;
-    const run = this.#queue.then(() => {
-      started = true;
-      return this.#index(file, copy, stop.signal, listeners);
-    });
-    this.#queue = run.catch(() => undefined);
-    const done = new Promise<FileRecord>((resolve, reject) => {
-      run.then(resolve, reject);
-      // A job that is still waiting for its turn can stop at once.
-      stop.signal.addEventListener('abort', () => {
-        if (!started) reject(stop.signal.reason);
-      });
-    });
+    const done = this.#index(file, copy, stop.signal, listeners);
     const job: Job = { file, stop, listeners, done };
     this.#jobs.set(file.id, job);
     done
@@ -497,6 +493,8 @@ export class Library {
     listeners: Set<ProgressListener>,
   ): Promise<FileRecord> {
     const { embedder } = this.#options;
+    const order = ++this.#lastOrder;
+    let chars = 0;
     const isReplacement = async () => (await this.#store.getFile(file.id))?.status === 'ready';
     try {
       const report = async (stage: Progress['stage'], percent: number) => {
@@ -506,19 +504,34 @@ export class Library {
         for (const listener of listeners) listener(progress);
       };
 
-      await report('extracting', 1);
-      const { sections: extracted, warnings } = await extractFile(copy, file.type, signal);
+      const { sections: extracted, warnings } = await this.#reading.run(
+        { order, size: file.sizeBytes },
+        signal,
+        async () => {
+          await report('extracting', 1);
+          const extraction = await extractFile(copy, file.type, signal);
+          chars = extraction.sections.reduce((sum, { text }) => sum + text.length, 0);
+          this.#waitingChars += chars;
+          return extraction;
+        },
+      );
       await report('chunking', 20);
       const pieces = splitIntoChunks(extracted);
       const sections: Section[] = extracted.map(({ text, location }) => ({ text, location }));
 
       const chunks: Chunk[] = [];
       for (let start = 0; start < pieces.length; start += EMBED_BATCH) {
-        await report('embedding', 25 + Math.floor((start / pieces.length) * 74));
         const batch = pieces.slice(start, start + EMBED_BATCH);
-        const vectors = await embedder.embed(
-          batch.map((piece) => cleanText([file.name, headingsOf(piece.location), piece.text].join('\n'))),
+        const texts = batch.map((piece) =>
+          cleanText([file.name, headingsOf(piece.location), piece.text].join('\n')),
+        );
+        const vectors = await this.#embedding.run(
+          { order, size: pieces.length - start },
           signal,
+          async () => {
+            await report('embedding', 25 + Math.floor((start / pieces.length) * 74));
+            return embedder.embed(texts, signal);
+          },
         );
         for (const [index, piece] of batch.entries()) {
           chunks.push({
@@ -546,11 +559,9 @@ export class Library {
       return ready;
     } catch (error) {
       // Keep the copy of a failed file, so it can be retried. Other copies are of no use.
-      // A newer job may be using a copy with the same content.
-      const newer = this.#jobs.get(file.id);
-      const isShared = newer && newer.stop.signal !== signal && newer.file.sha256 === file.sha256;
+      // No newer job uses them yet, because it starts only after this one has ended.
       if ((await this.#store.getFile(file.id))?.sha256 === file.sha256) await this.#removeOtherCopies(copy);
-      else if (!isShared) await rm(copy, { force: true });
+      else await rm(copy, { force: true });
       const reason = signal.aborted ? signal.reason : error;
       if (!(reason instanceof LibraryError) || reason.cause) {
         this.#options.logError(`Indexing file ${file.id} failed`, reason);
@@ -568,6 +579,9 @@ export class Library {
         });
       }
       throw reason;
+    } finally {
+      this.#waitingChars -= chars;
+      this.#reading.wake();
     }
   }
 
