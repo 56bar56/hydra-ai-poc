@@ -1,6 +1,7 @@
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
+import { toSource, type SearchResult } from '../../agent/src/source.ts';
 import type * as Ui from '../../barbot/src/api/types.ts';
 import type { toCollection, toDocument, toPassages, toSearchHit } from '../src/api/ui-format.ts';
 import { FakeEmbedder, startApp, tempFolder, TOKEN, type TestApp } from './helpers/app.ts';
@@ -195,10 +196,44 @@ it('returns passages by heading, in order, without repeating text', async () => 
   const { id } = await add('notes.md', text);
   const passages = await get<Ui.Passage[]>(`/documents/${id}/passages`);
   expect(passages.map(({ location }) => location)).toEqual(
-    ['notes.md', 'API', 'Rate limits', 'סיכום'].map((value) => ({ kind: 'section', value })),
+    ['notes.md', 'API', 'API > Rate limits', 'סיכום'].map((value) => ({ kind: 'section', value })),
   );
   expect(passages[2]!.text).toBe(`## Rate limits\n${long}\n\`\`\`sh\n# not a heading\n\`\`\``);
   expect(await app.readAll(id)).toBe(text);
+});
+
+it('names a place the same in passages, both searches and the sources of the agent', async () => {
+  const text =
+    'Start here with maps\n# Leave\n## Overview\nEighteen vacation days\n# Travel\n## Overview\nFlights and hotels\n';
+  const { id } = await add('rules.md', text);
+  const passages = await get<Ui.Passage[]>(`/documents/${id}/passages`);
+  expect(passages.map(({ location }) => location.value)).toEqual([
+    'rules.md',
+    'Leave',
+    'Leave > Overview',
+    'Travel',
+    'Travel > Overview',
+  ]);
+
+  for (const [query, value] of [
+    ['Flights and hotels', 'Travel > Overview'],
+    ['vacation days', 'Leave > Overview'],
+    ['Start here with maps', 'rules.md'],
+  ]) {
+    const [hit] = await get<Ui.SearchHit[]>(`/search?q=${encodeURIComponent(query!)}`);
+    const passage = passages.find((item) => item.text.includes(query!))!;
+    expect(passage.location).toEqual({ kind: 'section', value });
+    expect(hit!.location).toEqual(passage.location);
+
+    const { data } = await app.tool('search_files', { query });
+    expect(data.results[0].place).toEqual(passage.location);
+    expect(toSource(data.results[0] as SearchResult)).toEqual({
+      documentId: id,
+      documentName: 'rules.md',
+      location: passage.location,
+      passage: data.results[0].text.trim(),
+    } satisfies Pick<Ui.Citation, 'documentId' | 'documentName' | 'location' | 'passage'>);
+  }
 });
 
 it('returns passages by page', async () => {

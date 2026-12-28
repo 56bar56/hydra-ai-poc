@@ -245,7 +245,7 @@ const hits = await api(`/api/search?q=${query}&limit=5`);
 ]
 ```
 
-`kind` is `page`, `slide`, `sheet` or `section`. `value` is the page or slide number, the sheet name or the heading. Text without a heading uses the file name.
+`kind` is `page`, `slide`, `sheet` or `section`. `value` is the page or slide number, the sheet name, or all headings above the text, such as `Travel > Overview`. Text without a heading uses the file name. A search result and its passage in `/passages` have the same `location`.
 
 `score` is from 0 to 1 and only orders the results. It is not a confidence. The closest parts are returned even when nothing answers the question. The list is empty when no file is ready.
 
@@ -293,7 +293,7 @@ const result = await client.callTool({ name: 'search_files', arguments: { query:
 
 | Tool | Input | Returns |
 |---|---|---|
-| `search_files` | `query`, `limit` (default 8, at most 20), `file_ids` ([below](#only-some-files)) | `results`: a list with `file_id`, `file_name`, `location` ([form](#locations)), `score` and `text` |
+| `search_files` | `query`, `limit` (default 8, at most 20), `file_ids` ([below](#only-some-files)) | `results`: a list with `file_id`, `file_name`, `location` ([form](#locations)), `place`, `score` and `text`. `place` names the location like `GET /api/search`, so the UI can open it |
 | `read_file` | `file_id`, `page` (default 1) | The same as [Read the text](#read-the-text) |
 | `list_files` | `page`, `page_size` (default 50), `file_ids` ([below](#only-some-files)) | The same as [List files](#list-files) |
 | `add_file` | `path`, the full path of a file on disk | `result` and `file`, as in [Upload](#upload-a-file) |

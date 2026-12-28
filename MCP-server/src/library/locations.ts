@@ -1,5 +1,21 @@
 import type { Location, Section } from './types.ts';
 
+/** Users see this name, and the UI opens a source by it. Two places in a file have the same name only if their headings are all equal. */
+export function namePlace(location: Location, fileName: string) {
+  switch (location.kind) {
+    case 'page':
+      return { kind: 'page' as const, value: String(location.page) };
+    case 'slide':
+      return { kind: 'slide' as const, value: String(location.slide) };
+    case 'sheet':
+      return { kind: 'sheet' as const, value: location.sheet };
+    case 'section':
+    case 'lines':
+      // Text without a heading is named after its file.
+      return { kind: 'section' as const, value: location.headings?.join(' > ') || fileName };
+  }
+}
+
 /** Where a piece of a section is. Only text files need to look inside the section. */
 export function locatePart(section: Section, start: number, end: number): Location {
   if (section.location.kind !== 'lines') return section.location;

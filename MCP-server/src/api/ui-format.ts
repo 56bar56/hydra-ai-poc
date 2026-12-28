@@ -1,4 +1,5 @@
 import { MAX_SCORE, type SearchHit } from '../library/library.ts';
+import { namePlace } from '../library/locations.ts';
 import type { CollectionRecord, FileRecord, FileType, Location, Section } from '../library/types.ts';
 
 // The formats the UI expects. They are defined in barbot/src/api/types.ts, and
@@ -47,12 +48,12 @@ function toDocumentError(code: string): 'password_protected' | 'unreadable' | 'i
 
 /** Joins sections from the same page, slide, sheet or heading. Nothing is repeated. */
 export function toPassages(file: FileRecord, sections: Section[]) {
-  const passages: { location: ReturnType<typeof toLocation>; text: string }[] = [];
+  const passages: { location: ReturnType<typeof namePlace>; text: string }[] = [];
   let lastPlace = '';
   for (const { location, text } of sections) {
     const place = placeOf(location);
     if (passages.length > 0 && place === lastPlace) passages.at(-1)!.text += text;
-    else passages.push({ location: toLocation(location, file.name), text });
+    else passages.push({ location: namePlace(location, file.name), text });
     lastPlace = place;
   }
   return passages
@@ -64,25 +65,10 @@ export function toSearchHit(hit: SearchHit) {
   return {
     documentId: hit.fileId,
     documentName: hit.fileName,
-    location: toLocation(hit.location, hit.fileName),
+    location: namePlace(hit.location, hit.fileName),
     text: hit.text,
     score: Math.min(1, hit.score / MAX_SCORE),
   };
-}
-
-/** Text without a heading is named after its file. */
-function toLocation(location: Location, fileName: string) {
-  switch (location.kind) {
-    case 'page':
-      return { kind: 'page' as const, value: String(location.page) };
-    case 'slide':
-      return { kind: 'slide' as const, value: String(location.slide) };
-    case 'sheet':
-      return { kind: 'sheet' as const, value: location.sheet };
-    case 'section':
-    case 'lines':
-      return { kind: 'section' as const, value: location.headings?.at(-1) ?? fileName };
-  }
 }
 
 function placeOf(location: Location): string {

@@ -33,6 +33,10 @@ const location = z.object({
   to_paragraph: z.number().optional(),
 });
 
+const place = z
+  .object({ kind: z.enum(['page', 'slide', 'sheet', 'section']), value: z.string() })
+  .describe('The name of the location in the UI, which opens the file there');
+
 const file = z.object({
   id: z.string(),
   name: z.string(),
@@ -181,6 +185,7 @@ export function createMcpServer(
             file_id: z.string(),
             file_name: z.string(),
             location,
+            place,
             score: z.number(),
             text: z.string(),
           }),

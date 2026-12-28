@@ -20,10 +20,7 @@ export function answerQuestion(question: string, search: (query: string) => Sear
   const words = keywords(question)
   const hits = words.length ? search(words.join(' ')).slice(0, 2) : []
   if (hits.length === 0) {
-    return [
-      ...deltas(hebrew ? 'לא מצאתי את זה במסמכים.' : 'I could not find this in your documents.'),
-      { type: 'done', found: false, inputTokens: 420, outputTokens: 12 },
-    ]
+    return [{ type: 'done', found: false, inputTokens: 420, outputTokens: 12 }]
   }
 
   const lines = hits.map((hit, index) => `- **${hit.documentName}**: ${hit.text} [${index + 1}]`)

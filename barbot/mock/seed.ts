@@ -19,5 +19,5 @@ export const seedPassages: Omit<SearchHit, 'documentName' | 'score'>[] = [
   { documentId: 'doc-2', location: { kind: 'page', value: '4' }, text: 'כל המידע מוצפן במנוחה באמצעות AES-256 ובתעבורה באמצעות TLS 1.3 לפחות.' },
   { documentId: 'doc-3', location: { kind: 'page', value: '7' }, text: 'If health checks fail, the system performs an automatic rollback in under three minutes.' },
   { documentId: 'doc-4', location: { kind: 'sheet', value: 'סיכום' }, text: 'סך התקציב לרבעון 4: 240,000 ש"ח.' },
-  { documentId: 'doc-5', location: { kind: 'section', value: 'Rate limits' }, text: 'The rate limit is 600 requests per minute for each API key.' },
+  { documentId: 'doc-5', location: { kind: 'section', value: 'API > Rate limits' }, text: 'The rate limit is 600 requests per minute for each API key.' },
 ]
