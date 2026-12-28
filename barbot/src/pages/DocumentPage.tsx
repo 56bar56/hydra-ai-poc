@@ -1,8 +1,11 @@
-import { ArrowLeft, Download } from 'lucide-react'
-import { useCallback, useEffect, useRef } from 'react'
+import { ArrowLeft, Download, Layers } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
+import { useCollections } from '../collections'
+import { CollectionPicker } from '../components/CollectionPicker'
+import { CollectionTags } from '../components/CollectionTags'
 import { LocationLabel } from '../components/LocationLabel'
 import { StatusPill } from '../components/StatusPill'
 import { TypeBadge } from '../components/TypeBadge'
@@ -14,6 +17,8 @@ export function DocumentPage() {
   const { t } = usePreferences()
   const { id = '' } = useParams()
   const { documents, failed } = useDocuments()
+  const { collections } = useCollections()
+  const [grouping, setGrouping] = useState(false)
   const document = documents?.find((candidate) => candidate.id === id)
 
   return (
@@ -34,6 +39,16 @@ export function DocumentPage() {
               {t('downloadOriginal')}
             </a>
           </div>
+          {collections && (
+            <div className="document-collections">
+              <CollectionTags documentId={id} />
+              <button className="small-button" onClick={() => setGrouping(true)}>
+                <Layers size={15} />
+                {t('chooseCollections')}
+              </button>
+            </div>
+          )}
+          {grouping && <CollectionPicker document={document} onClose={() => setGrouping(false)} />}
           {document.status === 'ready' ? (
             <DocumentText key={id} id={id} />
           ) : (

@@ -1,8 +1,11 @@
-import { Download, RotateCw, Trash2, Upload as UploadIcon, X } from 'lucide-react'
+import { Download, Layers, RotateCw, Trash2, Upload as UploadIcon, X } from 'lucide-react'
 import { useRef, useState, type DragEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { DOCUMENT_TYPES, documentTypeOf, type DocumentType, type KnowledgeDocument } from '../api/types'
+import { useCollections } from '../collections'
+import { CollectionPicker } from '../components/CollectionPicker'
+import { CollectionTags } from '../components/CollectionTags'
 import { DeleteDialog } from '../components/DeleteDialog'
 import { StatusPill } from '../components/StatusPill'
 import { TypeBadge } from '../components/TypeBadge'
@@ -17,12 +20,16 @@ const matchesStatus = (document: KnowledgeDocument, filter: StatusFilter) =>
 
 export function DocumentsPage() {
   const { t } = usePreferences()
-  const { documents, failed, uploads, upload, retry } = useDocuments()
+  const { documents, failed, uploads, upload, retry, remove } = useDocuments()
+  const { collections } = useCollections()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const collection = collections?.find(({ id }) => id === searchParams.get('collection'))
   const [name, setName] = useState('')
   const [type, setType] = useState<DocumentType | 'all'>('all')
   const [status, setStatus] = useState<StatusFilter>('all')
   const [dragging, setDragging] = useState(false)
   const [deleting, setDeleting] = useState<KnowledgeDocument | null>(null)
+  const [grouping, setGrouping] = useState<KnowledgeDocument | null>(null)
   const [retryFailed, setRetryFailed] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
 
@@ -30,6 +37,7 @@ export function DocumentsPage() {
     (document) =>
       document.name.toLowerCase().includes(name.trim().toLowerCase()) &&
       (type === 'all' || document.type === type) &&
+      (!collection || collection.documentIds.includes(document.id)) &&
       matchesStatus(document, status),
   )
   const count = (filter: StatusFilter) =>
@@ -127,6 +135,18 @@ export function DocumentsPage() {
               <option value="processing">{t('status_processing')}</option>
               <option value="failed">{t('status_failed')}</option>
             </select>
+            {collections && collections.length > 0 && (
+              <select
+                value={collection?.id ?? ''}
+                onChange={({ target }) => setSearchParams(target.value ? { collection: target.value } : {}, { replace: true })}
+                aria-label={t('collection')}
+              >
+                <option value="">{t('allCollections')}</option>
+                {collections.map(({ id, name }) => (
+                  <option key={id} value={id}>{name}</option>
+                ))}
+              </select>
+            )}
             <span className="summary" role="status">
               {t('documentsSummary', {
                 ready: count('ready'),
@@ -156,6 +176,7 @@ export function DocumentsPage() {
                     document={document}
                     onRetry={() => void onRetry(document.id)}
                     onDelete={() => setDeleting(document)}
+                    onGroup={collections ? () => setGrouping(document) : undefined}
                   />
                 ))}
               </tbody>
@@ -164,7 +185,17 @@ export function DocumentsPage() {
         </>
       )}
 
-      {deleting && <DeleteDialog document={deleting} onClose={() => setDeleting(null)} />}
+      {deleting && (
+        <DeleteDialog
+          title={t('removeTitle')}
+          name={deleting.name}
+          explanation={t('removeExplanation')}
+          confirmLabel={t('remove')}
+          onConfirm={() => remove(deleting.id)}
+          onClose={() => setDeleting(null)}
+        />
+      )}
+      {grouping && <CollectionPicker document={grouping} onClose={() => setGrouping(null)} />}
     </div>
   )
 }
@@ -208,9 +239,11 @@ interface RowProps {
   document: KnowledgeDocument
   onRetry: () => void
   onDelete: () => void
+  /** Missing when collections are not available. */
+  onGroup?: () => void
 }
 
-function DocumentRow({ document, onRetry, onDelete }: RowProps) {
+function DocumentRow({ document, onRetry, onDelete, onGroup }: RowProps) {
   const { t, language } = usePreferences()
   const { id, name, type, status, error, sizeBytes, uploadedAt } = document
 
@@ -225,6 +258,7 @@ function DocumentRow({ document, onRetry, onDelete }: RowProps) {
             <bdi className="file-name">{name}</bdi>
           )}
         </div>
+        <CollectionTags documentId={id} />
       </td>
       <td>
         <StatusPill status={status} />
@@ -239,6 +273,11 @@ function DocumentRow({ document, onRetry, onDelete }: RowProps) {
           {status === 'failed' && (
             <button className="icon-button" onClick={onRetry} aria-label={t('retryFile', { name })} title={t('retry')}>
               <RotateCw size={16} />
+            </button>
+          )}
+          {onGroup && (
+            <button className="icon-button" onClick={onGroup} aria-label={t('chooseCollectionsOf', { name })} title={t('chooseCollections')}>
+              <Layers size={16} />
             </button>
           )}
           <a className="icon-button" href={api.documentContentUrl(id)} download={name} aria-label={t('downloadFile', { name })} title={t('download')}>

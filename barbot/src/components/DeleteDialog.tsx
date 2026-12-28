@@ -1,16 +1,18 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import type { KnowledgeDocument } from '../api/types'
-import { useDocuments } from '../documents'
 import { usePreferences } from '../preferences'
 
 interface Props {
-  document: KnowledgeDocument
+  title: string
+  /** What is deleted. */
+  name: string
+  explanation: string
+  confirmLabel: string
+  onConfirm: () => Promise<void>
   onClose: () => void
 }
 
-export function DeleteDialog({ document, onClose }: Props) {
+export function DeleteDialog({ title, name, explanation, confirmLabel, onConfirm, onClose }: Props) {
   const { t } = usePreferences()
-  const { remove } = useDocuments()
   const dialog = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const [busy, setBusy] = useState(false)
@@ -24,7 +26,7 @@ export function DeleteDialog({ document, onClose }: Props) {
     setBusy(true)
     setFailed(false)
     try {
-      await remove(document.id)
+      await onConfirm()
       onClose()
     } catch {
       setFailed(true)
@@ -34,15 +36,15 @@ export function DeleteDialog({ document, onClose }: Props) {
 
   return (
     <dialog ref={dialog} className="dialog" aria-labelledby={titleId} onClose={onClose}>
-      <h2 id={titleId}>{t('removeTitle')}</h2>
+      <h2 id={titleId}>{title}</h2>
       <p>
-        <bdi className="dialog-file">{document.name}</bdi>
+        <bdi className="dialog-file">{name}</bdi>
       </p>
-      <p>{t('removeExplanation')}</p>
+      <p>{explanation}</p>
       {failed && <p className="alert" role="alert">{t('actionFailed')}</p>}
       <div className="dialog-actions">
         <button className="button-secondary" onClick={onClose}>{t('cancel')}</button>
-        <button className="button-danger" onClick={() => void confirm()} disabled={busy}>{t('remove')}</button>
+        <button className="button-danger" onClick={() => void confirm()} disabled={busy}>{confirmLabel}</button>
       </div>
     </dialog>
   )

@@ -20,7 +20,7 @@ Fonts and icons are bundled, so the running app needs no internet access.
 
 ## API the UI expects
 
-Types are in [src/api/types.ts](src/api/types.ts). The [MCP server](../MCP-server/docs/api.md#calls-for-the-ui) implements all of it except `/api/chat`, `/api/models` and `/api/usage`, which are in the [agent](../agent/README.md).
+Types are in [src/api/types.ts](src/api/types.ts). The [MCP server](../MCP-server/docs/api.md#calls-for-the-ui) implements all of it except `/api/chat`, `/api/models` and `/api/usage`, which are in the [agent](../agent/README.md). **It does not have the calls for collections yet.** They are described in [docs/collections-api.md](../docs/collections-api.md). Until then, the UI says that collections cannot be loaded, and everything else works.
 
 | Request | Response |
 |---|---|
@@ -30,6 +30,11 @@ Types are in [src/api/types.ts](src/api/types.ts). The [MCP server](../MCP-serve
 | `POST /api/documents/:id/retry` | `202` `KnowledgeDocument`; `409` if it has not failed |
 | `GET /api/documents/:id/content` | The original file, sent as a download |
 | `GET /api/documents/:id/passages` | `Passage[]`, the extracted text in document order; `409` if not ready |
+| `PUT /api/documents/:id/collections` | Takes `{ collectionIds }`, all the collections the document should be in. `204` |
+| `GET /api/collections` | `Collection[]`, oldest first |
+| `POST /api/collections` | Takes `{ name, description? }`. `201` `Collection`; `409` if the name is taken |
+| `PATCH /api/collections/:id` | Takes `{ name?, description? }`. `Collection`; `409` if the name is taken |
+| `DELETE /api/collections/:id` | `204`; its documents stay |
 | `GET /api/search?q=` | `SearchHit[]`, best first |
 | `GET /api/usage` | `TokenUsage` |
 | `GET /api/models` | `ModelList` |

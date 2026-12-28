@@ -1,5 +1,5 @@
 import { readServerEvents } from './serverEvents'
-import type { ChatEvent, ChatTurn, KnowledgeDocument, ModelErrorCode, ModelList, Passage, SearchHit, StorageInfo, TokenUsage, UploadResult } from './types'
+import type { ChatEvent, ChatTurn, Collection, CollectionDetails, KnowledgeDocument, ModelErrorCode, ModelList, Passage, SearchHit, StorageInfo, TokenUsage, UploadResult } from './types'
 
 export class ApiError extends Error {
   constructor(public readonly status: number) {
@@ -25,6 +25,13 @@ async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
 }
 
 const documentPath = (id: string) => `/documents/${encodeURIComponent(id)}`
+const collectionPath = (id: string) => `/collections/${encodeURIComponent(id)}`
+
+const withJson = (method: string, body: unknown): RequestInit => ({
+  method,
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify(body),
+})
 
 export const api = {
   listDocuments: (signal?: AbortSignal) => getJson<KnowledgeDocument[]>('/documents', signal),
@@ -56,6 +63,25 @@ export const api = {
   getPassages: (id: string, signal?: AbortSignal) => getJson<Passage[]>(`${documentPath(id)}/passages`, signal),
 
   documentContentUrl: (id: string) => `/api${documentPath(id)}/content`,
+
+  listCollections: (signal?: AbortSignal) => getJson<Collection[]>('/collections', signal),
+
+  async createCollection(details: CollectionDetails): Promise<Collection> {
+    return (await request('/collections', withJson('POST', details))).json()
+  },
+
+  async updateCollection(id: string, details: CollectionDetails): Promise<Collection> {
+    return (await request(collectionPath(id), withJson('PATCH', details))).json()
+  },
+
+  async deleteCollection(id: string): Promise<void> {
+    await request(collectionPath(id), { method: 'DELETE' })
+  },
+
+  /** Puts the document in exactly these collections. */
+  async setDocumentCollections(documentId: string, collectionIds: string[]): Promise<void> {
+    await request(`${documentPath(documentId)}/collections`, withJson('PUT', { collectionIds }))
+  },
 
   /** Resolves when the answer ends or `signal` aborts. Rejects if the stream breaks off early. */
   async chat(messages: ChatTurn[], onEvent: (event: ChatEvent) => void, signal: AbortSignal): Promise<void> {

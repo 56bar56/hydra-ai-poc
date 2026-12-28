@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { KnowledgeDocument, SearchHit, StorageInfo, UploadResult } from '../src/api/types'
+import type { Collection, KnowledgeDocument, SearchHit, StorageInfo, UploadResult } from '../src/api/types'
 import { createMockApi } from './handler'
 
 let time: number
@@ -56,5 +56,33 @@ describe('mock API', () => {
   it('finds Hebrew passages with their location', async () => {
     const hits = await json<SearchHit[]>(`/search?q=${encodeURIComponent('מוצפן')}`)
     expect(hits).toMatchObject([{ documentId: 'doc-2', location: { kind: 'page', value: '4' } }])
+  })
+
+  it('follows the rules for collections', async () => {
+    const send = (method: string, path: string, body?: unknown) => call(path, { method, body: JSON.stringify(body) })
+    const members = async () =>
+      Object.fromEntries((await json<Collection[]>('/collections')).map(({ id, documentIds }) => [id, documentIds]))
+
+    const created = await send('POST', '/collections', { name: ' נהלי HR ' })
+    expect(created.status).toBe(201)
+    const { id } = (await created.json()) as Collection
+    expect((await send('POST', '/collections', { name: 'SECURITY' })).status).toBe(409)
+    expect((await send('POST', '/collections', { name: ' ' })).status).toBe(400)
+    expect(await (await send('PATCH', `/collections/${id}`, { description: 'HR' })).json()).toMatchObject({
+      name: 'נהלי HR',
+      description: 'HR',
+    })
+
+    expect((await send('PUT', '/documents/doc-2/collections', { collectionIds: [id, 'col-1'] })).status).toBe(204)
+    expect(await members()).toMatchObject({ [id]: ['doc-2'], 'col-1': expect.arrayContaining(['doc-2']), 'col-2': ['doc-1'] })
+
+    // One unknown collection changes nothing.
+    expect((await send('PUT', '/documents/doc-2/collections', { collectionIds: ['none'] })).status).toBe(404)
+    expect((await members())[id]).toEqual(['doc-2'])
+
+    await call('/documents/doc-2', { method: 'DELETE' })
+    expect((await members())[id]).toEqual([])
+    expect((await call(`/collections/${id}`, { method: 'DELETE' })).status).toBe(204)
+    expect(Object.keys(await members())).toEqual(['col-1', 'col-2'])
   })
 })
