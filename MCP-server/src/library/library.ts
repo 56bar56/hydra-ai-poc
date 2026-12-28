@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { mkdir, open, readdir, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
+import { access, mkdir, open, readdir, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import { splitIntoChunks } from './chunker.ts';
 import { cleanText, queryTerms, toSearchText } from './clean-text.ts';
@@ -137,7 +137,15 @@ export class Library {
   /** Our copy of the original file, exactly as it was added. */
   async getCopy(id: string): Promise<{ file: FileRecord; path: string }> {
     const file = await this.getFile(id);
-    return { file, path: this.#copyPath(file) };
+    const path = this.#copyPath(file);
+    await access(path).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') throw error;
+      throw new LibraryError(
+        'ORIGINAL_MISSING',
+        `The original of "${file.name}" is no longer available. Delete it from the library and add it again.`,
+      );
+    });
+    return { file, path };
   }
 
   /** Space used by the library, and space still free on its disk. */
@@ -164,8 +172,9 @@ export class Library {
           `"${failed.name}" has not failed, so there is nothing to retry.`,
         );
       }
+      const { path } = await this.getCopy(id);
       const file = newRecord(failed);
-      await this.#start(file, this.#copyPath(failed));
+      await this.#start(file, path);
       return file;
     });
   }

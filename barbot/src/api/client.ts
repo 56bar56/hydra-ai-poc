@@ -55,6 +55,11 @@ export const api = {
 
   getPassages: (id: string, signal?: AbortSignal) => getJson<Passage[]>(`${documentPath(id)}/passages`, signal),
 
+  /** Rejects with status 410 if the document is there but its original file is gone. */
+  async checkOriginal(id: string): Promise<void> {
+    await request(`${documentPath(id)}/content`, { method: 'HEAD' })
+  },
+
   documentContentUrl: (id: string) => `/api${documentPath(id)}/content`,
 
   /** Resolves when the answer ends or `signal` aborts. Rejects if the stream breaks off early. */

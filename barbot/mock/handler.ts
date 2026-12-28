@@ -139,8 +139,8 @@ export function createMockApi(now: () => number = Date.now, chatDelayMs = 40) {
     if (method === 'GET' && action === 'passages') {
       return document.status === 'ready' ? Response.json(await passages(entry)) : empty(409)
     }
-    if (method === 'GET' && action === 'content') {
-      return new Response(entry.content, {
+    if ((method === 'GET' || method === 'HEAD') && action === 'content') {
+      return new Response(method === 'HEAD' ? null : entry.content, {
         headers: {
           'content-type': 'application/octet-stream',
           'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(document.name)}`,

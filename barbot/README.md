@@ -27,8 +27,8 @@ Types are in [src/api/types.ts](src/api/types.ts). The [MCP server](../MCP-serve
 | `GET /api/documents` | `KnowledgeDocument[]` |
 | `POST /api/documents` (multipart, field `files`, repeatable) | `202` `UploadResult` |
 | `DELETE /api/documents/:id` | `204`; also removes its passages from search |
-| `POST /api/documents/:id/retry` | `202` `KnowledgeDocument`; `409` if it has not failed |
-| `GET /api/documents/:id/content` | The original file, sent as a download |
+| `POST /api/documents/:id/retry` | `202` `KnowledgeDocument`; `409` if it has not failed, `410` if the original is gone |
+| `GET /api/documents/:id/content` | The original file, sent as a download; `410` if it is gone. The UI sends `HEAD` first, to explain a failure |
 | `GET /api/documents/:id/passages` | `Passage[]`, the extracted text in document order; `409` if not ready |
 | `GET /api/search?q=` | `SearchHit[]`, best first |
 | `GET /api/usage` | `TokenUsage` |

@@ -299,6 +299,7 @@ MCP tools return errors as a result with `isError: true`. The API returns `{ "er
 | `PAGE_OUT_OF_RANGE` | 400 | The page does not exist. The message gives the valid range |
 | `FILE_NOT_READY` | 409 | The file is still being indexed, or indexing failed |
 | `NOT_FAILED` | 409 | A retry of a file that has not failed |
+| `ORIGINAL_MISSING` | 410 | A download or retry of a file whose copy is gone |
 | `NAME_EXISTS` | n/a | `save_text` was given a name already in use |
 | `FILE_TOO_LARGE` | 413 | Over the size limit. The message gives the limit |
 | `UNSUPPORTED_TYPE` | 415 | The type is not supported. The message lists those that are |

@@ -46,7 +46,7 @@ The API documentation is at http://127.0.0.1:3717/docs. To use it with the UI, s
 
 3. Set `"store": "postgres"` in `library.config.json` and start the server. It creates or updates the tables by itself.
 
-**Not ready for real use yet.** Documents stay in the database after a restart, but our copies of the original files do not, so downloading one or retrying a failed one no longer works. Documents that were still being indexed stay `processing`. Only one server may use a database at a time.
+**Not ready for real use yet.** Documents stay in the database after a restart, but our copies of the original files do not, so downloading one or retrying a failed one returns `ORIGINAL_MISSING`. Documents that were still being indexed stay `processing`. Only one server may use a database at a time.
 
 To start again with an empty library, run this. It deletes everything in the development database:
 

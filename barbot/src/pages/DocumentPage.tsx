@@ -9,11 +9,13 @@ import { TypeBadge } from '../components/TypeBadge'
 import { useDocuments } from '../documents'
 import { formatBytes } from '../format'
 import { usePreferences } from '../preferences'
+import { useDownload } from '../useDownload'
 
 export function DocumentPage() {
   const { t } = usePreferences()
   const { id = '' } = useParams()
   const { documents, failed } = useDocuments()
+  const { download, error: downloadError } = useDownload()
   const document = documents?.find((candidate) => candidate.id === id)
 
   return (
@@ -29,11 +31,20 @@ export function DocumentPage() {
             <h2><bdi>{document.name}</bdi></h2>
             <StatusPill status={document.status} />
             <bdi dir="ltr">{formatBytes(document.sizeBytes)}</bdi>
-            <a className="button-secondary" href={api.documentContentUrl(id)} download={document.name}>
+            <a
+              className="button-secondary"
+              href={api.documentContentUrl(id)}
+              download={document.name}
+              onClick={(event) => {
+                event.preventDefault()
+                void download(document)
+              }}
+            >
               <Download size={16} />
               {t('downloadOriginal')}
             </a>
           </div>
+          {downloadError && <p className="alert" role="alert">{t(downloadError)}</p>}
           {document.status === 'ready' ? (
             <DocumentText key={id} id={id} />
           ) : (
