@@ -33,7 +33,7 @@ The harness UI, user accounts, OCR for scanned files, and generating chat answer
 | 2 | MCP SDK | `@modelcontextprotocol/server` v2 with `registerTool`. Never the old `server.tool()` |
 | 3 | Embeddings | BGE-M3, running locally through Ollama |
 | 4 | Privacy | Embedding never sends file text off the computer. The bot's model will probably be local too. If it is in the cloud, it sees whatever the tools return, and that is accepted |
-| 5 | Database | PostgreSQL with pgvector. See [ADR 1](../../docs/adr/0001-postgres-with-pgvector.md). The in-memory store stays the default until file copies are also kept after a restart |
+| 5 | Database | PostgreSQL with pgvector. See [ADR 1](../../docs/adr/0001-postgres-with-pgvector.md). It is the default. The in-memory store is for tests and quick trials, only when chosen in the config |
 | 6 | Languages | Hebrew and English, including mixed text, from day one |
 | 7 | Users | One user and one shared library per computer. No accounts |
 | 8 | File copies | We keep our own copy of every file. Deleting removes our copy, never the original |
@@ -44,7 +44,7 @@ The harness UI, user accounts, OCR for scanned files, and generating chat answer
 
 ```
 Harness UI  ── HTTP ──>  /api  ─┐
-Bot (via harness) ─────>  /mcp ─┼─>  Library logic  ─┬─>  Store (in memory, or PostgreSQL)
+Bot (via harness) ─────>  /mcp ─┼─>  Library logic  ─┬─>  Store (PostgreSQL, or in memory)
 Local tools ── stdio ──────────┘                     ├─>  Embedder (Ollama, BGE-M3)
                                                      └─>  File copies on disk
 ```
@@ -62,7 +62,19 @@ Local tools ── stdio ──────────┘                     �
 
 ### After a restart
 
-With the PostgreSQL store, document details, text and search data stay, but file copies do not yet. The rest of this section is about the in-memory store.
+With the PostgreSQL store, the library stays: document details, text and search data in the database, and file copies in the folder `filesFolder`. **The database and the folder belong together**, so they must be backed up, moved and deleted together. Making backups is not part of this server.
+
+On start, before it accepts calls, the server looks for what the last run did not finish. It does not matter whether that run was stopped or killed.
+
+| Found | What happens |
+|---|---|
+| A new file that was waiting or being indexed | It is indexed again from our copy, from the beginning. If Ollama is not running yet, it waits up to 5 minutes for it |
+| The same, but our copy is missing or damaged | It is marked `failed` with `ORIGINAL_MISSING`. Adding the file again repairs it, under the same ID |
+| A ready file that was being replaced | The old version stays in use, and the unfinished new one is dropped |
+| A failed file or a failed replacement | Nothing changes |
+| A copy that belongs to no file or to an old version, or an upload that was not added yet | It is removed. Links are not followed, and files that the library did not name itself stay |
+
+If the server cannot connect to PostgreSQL when it starts, it exits and says how to fix it. It never uses the in-memory store instead.
 
 With the in-memory store, the library starts empty on every start. File copies and saved text live in a temporary folder for that run. **Anything saved only in the library is lost on restart.** The folder is removed when the server stops. If the server was killed, the next start removes it. Users' original files are not touched.
 
@@ -316,7 +328,7 @@ MCP tools return errors as a result with `isError: true`. The API returns `{ "er
 | `PAGE_OUT_OF_RANGE` | 400 | The page does not exist. The message gives the valid range |
 | `FILE_NOT_READY` | 409 | The file is still being indexed, or indexing failed |
 | `NOT_FAILED` | 409 | A retry of a file that has not failed |
-| `ORIGINAL_MISSING` | 410 | A download or retry of a file whose copy is gone |
+| `ORIGINAL_MISSING` | 410 | A download or retry of a file whose copy is gone. Also in the `error` field of a file that could not be indexed again after a restart |
 | `NAME_EXISTS` | n/a | `save_text` was given a name already in use |
 | `FILE_TOO_LARGE` | 413 | Over the size limit. The message gives the limit |
 | `UNSUPPORTED_TYPE` | 415 | The type is not supported. The message lists those that are |
@@ -354,7 +366,8 @@ The server reads `library.config.json` from the folder it is started in, or the 
 | `allowedOrigins` | `http://localhost:5173` and `http://localhost:5174`, the UI's dev server |
 | `ollamaUrl` | `http://127.0.0.1:11434`. Only this computer or a Docker service is accepted |
 | `embeddingModel` | `bge-m3` |
-| `store` | `memory`. `postgres` also needs `LIBRARY_DATABASE_URL` |
+| `store` | `postgres`, which needs `LIBRARY_DATABASE_URL`. `memory` loses everything when the server stops |
+| `filesFolder` | `library-files` in the `MCP-server` folder. Where our copies of the files are kept. A relative path starts at the config file. Not used by `memory` |
 
 The token comes from the environment variable `LIBRARY_API_TOKEN`, so it is never saved in the repo. So does the PostgreSQL connection, `LIBRARY_DATABASE_URL`, because it has a password.
 

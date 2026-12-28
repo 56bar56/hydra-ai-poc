@@ -21,11 +21,11 @@ The first run downloads several GB and can take a long time. When the command en
 |---|---|
 | `docker compose up -d` | Starts everything |
 | `docker compose up -d --build` | Starts everything after a code change |
-| `docker compose down` | Stops everything. The models and the database stay |
+| `docker compose down` | Stops everything. The models and the library stay |
 | `docker compose ps` | Shows what is running |
 | `docker compose logs -f agent` | Shows the log of one part: `ui`, `agent`, `mcp-server`, `postgres`, `ollama` or `models` |
 
-**Uploaded files are lost when the MCP server restarts**, because it does not use PostgreSQL yet.
+**The library stays after a restart.** It has two parts that belong together: the database `docker_library` in the `postgres` volume, and the copies of the original files in the `library-files` volume. Back up, move or delete both together, while the MCP server is stopped. See [MCP-server/README.md](../MCP-server/README.md#where-the-library-is-kept).
 
 ## Start only PostgreSQL
 
@@ -35,7 +35,7 @@ For development and tests of the MCP server. It needs no `.env`, and does not st
 docker compose up -d --wait postgres
 ```
 
-It listens on `127.0.0.1:5433`. [MCP-server/README.md](../MCP-server/README.md#use-postgresql) explains how to connect. `docker compose stop postgres` stops it and keeps the data.
+It listens on `127.0.0.1:5433`. [MCP-server/README.md](../MCP-server/README.md#start) explains how to connect. `docker compose stop postgres` stops it and keeps the data.
 
 ## Change the model
 
@@ -67,11 +67,12 @@ Browser ──> ui (nginx, port 8080) ──> agent ──> ollama
 ```
 
 - Only `ui` and `postgres` can be reached from outside Docker, and only from this computer.
-- `postgres` runs, but the MCP server does not use it yet.
+- `mcp-server` keeps the library in `postgres`, and the copies of the original files in the `library-files` volume.
+- `database` makes the MCP server's database when it is missing, and then stops.
 - `ui` adds the token to each request, so it never reaches the browser.
 - `models` downloads the models that are missing, and then stops. This is normal.
 - After a change in `agent/agent.config.json` or `agent/instructions.md`, run `docker compose restart agent`. After a change in `agent/Modelfile`, run `docker compose up -d --force-recreate models`.
-- Development without Docker works as before, and both can run at the same time.
+- Development without Docker works as before, and both can run at the same time. Each has its own library: development uses the database `library` and a folder in `MCP-server`.
 
 ## Move it to a computer without internet
 
@@ -82,7 +83,7 @@ docker save -o images.tar knowledge-ai-ui knowledge-ai-agent knowledge-ai-mcp-se
 docker run --rm -v knowledge-ai_ollama:/models -v "${PWD}:/out" --entrypoint tar ollama/ollama:0.40.19 -cf /out/models.tar -C /models .
 ```
 
-Copy `images.tar`, `models.tar` and the project folder. On the other computer, in the project folder:
+Copy `images.tar`, `models.tar` and the project folder. The library does not move with these steps, because it is in Docker volumes. Leave out `MCP-server/library-files`, if it exists: it has documents from development. On the other computer, in the project folder:
 
 ```
 docker load -i images.tar
@@ -97,6 +98,7 @@ docker compose up -d
 |---|---|
 | `failed to connect to the docker API` | Open Docker Desktop and wait until it has started |
 | `port is already allocated` | Set another `UI_PORT` or `POSTGRES_PORT` in `.env` |
+| `mcp-server` keeps restarting | Run `docker compose logs mcp-server`. It says what to fix, for example that another server is using the library |
 | An error about `nvidia` or `gpu` | Put the `#` back before the two `COMPOSE_` lines in `.env` |
 | `service "models" didn't complete successfully` | Run `docker compose logs models`. Usually `LIBRARY_API_TOKEN` is not set in `.env`, the name in `CHAT_MODEL` is wrong, the model has no tools label, or there is no internet for the download |
 | Answers are very slow | Run `docker compose exec ollama ollama ps`. It shows whether the graphics card is used |

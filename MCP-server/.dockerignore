@@ -4,3 +4,4 @@ dist
 .env.*
 *.log
 library.config.json
+library-files

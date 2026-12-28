@@ -23,9 +23,9 @@ Only the MCP server talks to the DB.
 |---|---|---|---|
 | UI | [barbot/](barbot/) | Fadi | Documents, Chat and Search screens work; other features wait for the server, see [docs/server-work-for-bar.md](docs/server-work-for-bar.md) |
 | Agent loop: reads the config, calls the model, uses the MCP tools | [agent/](agent/) | Bar | First version works with a local model. Users can also choose other models |
-| MCP server: upload, indexing, search, reading | [MCP-server/](MCP-server/) | Bar | Works with the UI; documents are kept in memory by default, and PostgreSQL can be turned on |
-| DB: schema and preloaded knowledge | [MCP-server/src/stores/](MCP-server/src/stores/) | To be decided | The PostgreSQL store works, but is not the default yet. No preloaded knowledge |
-| Docker Compose: runs everything with one command | [docker-compose.yml](docker-compose.yml), [docker/](docker/) | Bar | Works; includes PostgreSQL, which the MCP server does not use yet. No preloaded files |
+| MCP server: upload, indexing, search, reading | [MCP-server/](MCP-server/) | Bar | Works with the UI. The library is kept in PostgreSQL and stays after a restart |
+| DB: schema and preloaded knowledge | [MCP-server/src/stores/](MCP-server/src/stores/) | To be decided | The PostgreSQL store works and is the default. No preloaded knowledge |
+| Docker Compose: runs everything with one command | [docker-compose.yml](docker-compose.yml), [docker/](docker/) | Bar | Works, and keeps the library after a restart. No preloaded files |
 
 ## Run everything
 

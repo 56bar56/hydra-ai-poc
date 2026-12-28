@@ -1,11 +1,8 @@
-import { spawn } from 'node:child_process';
-import { writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { FakeEmbedder, startApp, tempFolder, TOKEN, type TestApp } from './helpers/app.ts';
 import { createDatabase } from './helpers/database.ts';
+import { startProgram } from './helpers/program.ts';
 
-const MAIN = join(import.meta.dirname, '../dist/main.js');
 const LIST_FILES = {
   jsonrpc: '2.0',
   id: 2,
@@ -41,50 +38,38 @@ describe('starting on a PostgreSQL library', () => {
 
   /** Starts the real program, as a user or Claude Code would. */
   const start = async (mode: Mode, settings: Record<string, unknown> = {}) => {
-    const config = join(folder.path, `${stopAll.length}.json`);
-    await writeFile(config, JSON.stringify({ store: 'postgres', port: 0, ...settings }));
-    const child = spawn(process.execPath, [MAIN, ...(mode === 'stdio' ? ['--stdio'] : [])], {
-      cwd: folder.path,
-      env: {
-        ...process.env,
-        LIBRARY_CONFIG: config,
-        LIBRARY_DATABASE_URL: database.url,
-        LIBRARY_API_TOKEN: TOKEN,
-      },
-    });
-    let stdout = '';
-    let stderr = '';
-    child.stdout.on('data', (data) => (stdout += data));
-    child.stderr.on('data', (data) => (stderr += data));
-    const exited = new Promise<number | null>((resolve) => child.on('exit', resolve));
+    const settingsWithFolder = { store: 'postgres', filesFolder: 'files', ...settings };
+    const program = await startProgram(folder.path, settingsWithFolder, database.url, mode);
+    const { exited, kill } = program;
     /** The exit code, or a clear failure when the server keeps running. */
     const exitCode = () =>
       Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 10_000, 'still running'))]);
-    const kill = () => {
-      child.kill('SIGKILL');
-      return exited;
-    };
     stopAll.push(kill);
 
     let initialized = false;
     /** Fails unless the server answers. */
     const listsFiles = async () => {
       if (mode === 'http') {
-        await expect.poll(() => stderr, { timeout: 15_000 }).toContain('Ready.');
-        const url = /MCP: (\S+)\/mcp/.exec(stderr)![1]!;
-        const response = await fetch(`${url}/api/files`, { headers: { authorization: `Bearer ${TOKEN}` } });
+        const response = await fetch(`${await program.url()}/api/files`, {
+          headers: { authorization: `Bearer ${TOKEN}` },
+        });
         expect(response.status).toBe(200);
         return;
       }
-      stdout = '';
+      const seen = program.stdout().length;
       const messages = initialized
         ? [LIST_FILES]
         : [INITIALIZE, { jsonrpc: '2.0', method: 'notifications/initialized' }, LIST_FILES];
       initialized = true;
-      for (const message of messages) child.stdin.write(`${JSON.stringify(message)}\n`);
-      await expect.poll(() => stdout, { timeout: 15_000 }).toContain('"total":0');
+      for (const message of messages) program.send(message);
+      await expect.poll(() => program.stdout().slice(seen), { timeout: 15_000 }).toContain('"total":0');
     };
-    return { exitCode, kill, listsFiles, output: () => ({ stdout, stderr }) };
+    return {
+      exitCode,
+      kill,
+      listsFiles,
+      output: () => ({ stdout: program.stdout(), stderr: program.stderr() }),
+    };
   };
 
   it.each<[Mode, Mode]>([

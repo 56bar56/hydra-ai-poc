@@ -250,7 +250,7 @@ describe('the started program', () => {
   beforeAll(async () => {
     folder = await tempFolder();
     config = join(folder.path, 'config.json');
-    await writeFile(config, JSON.stringify({ store: 'postgres' }));
+    await writeFile(config, JSON.stringify({ store: 'postgres', filesFolder: 'files' }));
   });
   afterAll(() => folder.remove());
 

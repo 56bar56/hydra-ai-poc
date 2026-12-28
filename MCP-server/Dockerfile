@@ -14,5 +14,7 @@ FROM base
 ENV NODE_ENV=production
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile --prod
 COPY --from=build /app/dist ./dist
+# A new volume gets the owner of this folder, so the server may write to it.
+RUN mkdir /library-files && chown node:node /library-files
 USER node
 CMD ["node", "dist/main.js"]

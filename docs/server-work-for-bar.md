@@ -45,7 +45,7 @@ They are separate features, so use one branch and one pull request for each. All
 - **Send `version` and `canLimitDocuments` last.** The UI shows each feature as soon as it sees the field, so the rest must work by then.
 - **There is a small working example** of all the calls in [barbot/mock/handler.ts](../barbot/mock/handler.ts). It is for tests only: it keeps everything in memory and does not index files.
 - **The proxies need no changes.** The Vite and Docker proxies already send every call to the right server. Only question scope changes the agent.
-- **Everything is lost on a restart**, as documents are today, until the database is ready. The first two descriptions suggest columns and tables for it.
+- **Feedback is lost on a restart.** Documents, versions and collections are kept in PostgreSQL.
 
 ## How to check it
 

@@ -351,8 +351,8 @@ With `file_ids`, `search_files` and `list_files` use only those files, and `tota
 | `UNAUTHORIZED` | 401 | Send the correct token |
 | `HOST_NOT_ALLOWED` | 403 | Call the server as `127.0.0.1` or `localhost` |
 | `ORIGIN_NOT_ALLOWED` | 403 | Add the web page's address to `allowedOrigins` |
-| `FILE_NOT_FOUND` | 404 | Refresh the list. The file was deleted, or the library restarted |
-| `COLLECTION_NOT_FOUND` | 404 | Refresh the list. The collection was deleted, or the library restarted |
+| `FILE_NOT_FOUND` | 404 | Refresh the list. The file was deleted, or an in-memory library restarted |
+| `COLLECTION_NOT_FOUND` | 404 | Refresh the list. The collection was deleted, or an in-memory library restarted |
 | `FEEDBACK_NOT_FOUND` | 404 | There is no such feedback, so there is nothing to delete |
 | `ROUTE_NOT_FOUND` | 404 | Check the address of the call |
 | `FILE_NOT_READY` | 409 | Wait until the file is `ready`, or show why it failed |
