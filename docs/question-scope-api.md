@@ -1,6 +1,6 @@
 # Question scope: what the agent and the MCP server need to add
 
-For Bar, and for the coding agent that builds this. The UI side is finished. The server side below is built too. [server-work-for-bar.md](server-work-for-bar.md) has an overview of everything the UI needs. Tested code for this is in [server-implementation.md](server-implementation.md).
+For Bar, and for the coding agent that builds this. The UI side is finished. The server side below is built too. [server-work-for-bar.md](server-work-for-bar.md) has an overview of everything the UI needs.
 
 **Goal (F-12):** a user asks about one collection, or about documents chosen by hand, and the answer uses only those.
 
@@ -79,8 +79,6 @@ Suggestions, from reading the current code:
 | `agent/src/agent.ts` | Pass the scope to the tools |
 | `agent/src/events.ts`, `agent/src/models.ts` | `canLimitDocuments` in `ModelList` and in `list()` |
 | `MCP-server/docs/api.md`, `MCP-server/docs/store-guide.md`, `agent/README.md` | The new input, the store rule and the new fields |
-
-For the database later: the filter belongs in the `WHERE` of both searches. With an approximate vector index such as HNSW, a narrow filter can return too few results, so test it with a small scope in a large library.
 
 ## Checks
 

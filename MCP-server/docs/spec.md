@@ -230,75 +230,7 @@ If Ollama is unavailable, search returns `EMBEDDING_UNAVAILABLE`. It does not qu
 
 ## 8. Contract for the DB worker
 
-The DB worker implements this interface. The current version is in [src/library/store.ts](../src/library/store.ts), and [store-guide.md](store-guide.md) explains how to add a store and run the shared tests.
-
-```ts
-type Location =
-  | { kind: 'lines'; from: number; to: number }
-  | { kind: 'page'; page: number }
-  | { kind: 'slide'; slide: number }
-  | { kind: 'sheet'; sheet: string; fromRow: number; toRow: number }
-  | { kind: 'section'; headings: string[]; fromParagraph: number; toParagraph: number };
-
-interface FileRecord {
-  id: string; // UUID
-  name: string;
-  type: 'text' | 'markdown' | 'code' | 'pdf' | 'docx' | 'xlsx' | 'pptx';
-  origin: 'path' | 'upload' | 'saved_text';
-  sourcePath: string | null; // real path, only for origin 'path'
-  sizeBytes: number;
-  sha256: string; // indexed, NOT unique
-  status: 'processing' | 'ready' | 'failed';
-  progress: { stage: 'extracting' | 'chunking' | 'embedding'; percent: number } | null;
-  error: { code: string; message: string } | null;
-  warnings: string[];
-  createdAt: string; // ISO 8601, UTC
-  updatedAt: string;
-}
-
-interface Chunk {
-  id: string;
-  fileId: string;
-  position: number; // order in the file, from 0
-  text: string; // original text, shown in results
-  searchText: string; // cleaned text, used for word search
-  location: Location;
-  embedding: number[]; // 1024 numbers for BGE-M3
-}
-
-interface FileContent {
-  sections: { text: string; location: Location }[]; // full text, no overlap
-  chunks: Chunk[];
-  embeddingModel: string;
-}
-
-interface ChunkHit {
-  chunk: Omit<Chunk, 'embedding'>;
-  fileName: string;
-}
-
-interface LibraryStore {
-  whenWritable(): Promise<void>; // throws LIBRARY_UNAVAILABLE if the library stays lost
-  createFile(file: FileRecord): Promise<void>;
-  updateFile(id: string, changes: Partial<Omit<FileRecord, 'id'>>): Promise<void>; // ignores unknown IDs
-  getFile(id: string): Promise<FileRecord | null>;
-  findBySourcePath(path: string): Promise<FileRecord | null>;
-  findByHash(sha256: string): Promise<FileRecord | null>; // oldest match, skips origin 'saved_text'
-  findSavedTextByName(name: string): Promise<FileRecord | null>; // ignores case
-  listFiles(offset: number, limit: number): Promise<{ files: FileRecord[]; total: number }>; // newest first
-
-  /** Replaces all content and updates the record in one step. */
-  commitContent(file: FileRecord, content: FileContent): Promise<void>;
-  getSections(fileId: string): Promise<FileContent['sections']>;
-  deleteFile(id: string): Promise<boolean>; // record, sections and chunks
-
-  /** Both return the best match first, from 'ready' files only. */
-  searchByMeaning(embedding: number[], limit: number): Promise<ChunkHit[]>; // cosine similarity
-  searchByWords(terms: string[], limit: number): Promise<ChunkHit[]>; // cleaned terms, partial matches allowed
-
-  close(): Promise<void>;
-}
-```
+A store implements the interface `LibraryStore` in [src/library/store.ts](../src/library/store.ts). Its data types are in [src/library/types.ts](../src/library/types.ts). [store-guide.md](store-guide.md) explains how to add a store and run the shared tests.
 
 Rules every implementation must follow:
 

@@ -1,6 +1,6 @@
 # Collections API: what the MCP server needs to add
 
-For Bar, and for the coding agent that builds this. The UI side is finished and in `main`. The server side below is built too. [server-work-for-bar.md](server-work-for-bar.md) has an overview of everything the UI needs. Tested code for this is in [server-implementation.md](server-implementation.md).
+For Bar, and for the coding agent that builds this. The UI side is finished and in `main`. The server side below is built too. [server-work-for-bar.md](server-work-for-bar.md) has an overview of everything the UI needs.
 
 **Goal (F-04):** users group documents into named collections, such as "נהלי HR" or "צוות Hydra". A document can be in several collections, or in none.
 
@@ -94,8 +94,6 @@ Suggestions, from reading the current code:
 | `src/api/dto.ts` | A `CollectionDto` for the API page |
 | `test/server.test.ts` | It lists every route, so add the new ones |
 | `docs/api.md`, `docs/store-guide.md` | The new calls, error codes and store rules |
-
-For the database later, this matches the original spec: a table `collections (id, name, description, created_at)` with a unique index on the lower-case name, and a table `document_collections (document_id, collection_id)` whose rows are deleted together with either side.
 
 With the memory store, collections disappear when the server restarts, as documents do.
 

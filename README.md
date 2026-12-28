@@ -19,13 +19,15 @@ Only the MCP server talks to the DB.
 
 ## Parts
 
-| Part | Folder | Owner | Status |
-|---|---|---|---|
-| UI | [barbot/](barbot/) | Fadi | Documents, Chat and Search screens work; other features wait for the server, see [docs/server-work-for-bar.md](docs/server-work-for-bar.md) |
-| Agent loop: reads the config, calls the model, uses the MCP tools | [agent/](agent/) | Bar | First version works with a local model. Users can also choose other models |
-| MCP server: upload, indexing, search, reading | [MCP-server/](MCP-server/) | Bar | Works with the UI. The library is kept in PostgreSQL and stays after a restart |
-| DB: schema and preloaded knowledge | [MCP-server/src/stores/](MCP-server/src/stores/) | To be decided | The PostgreSQL store works and is the default. No preloaded knowledge |
-| Docker Compose: runs everything with one command | [docker-compose.yml](docker-compose.yml), [docker/](docker/) | Bar | Works, and keeps the library after a restart. No preloaded files |
+| Part | Folder | Owner |
+|---|---|---|
+| UI | [barbot/](barbot/) | Fadi |
+| Agent loop: reads the config, calls the model, uses the MCP tools | [agent/](agent/) | Bar |
+| MCP server: upload, indexing, search, reading | [MCP-server/](MCP-server/) | Bar |
+| DB: schema and preloaded knowledge | [MCP-server/src/stores/](MCP-server/src/stores/) | To be decided |
+| Docker Compose: runs everything with one command | [docker-compose.yml](docker-compose.yml), [docker/](docker/) | Bar |
+
+What works today is in the [project guide](PROJECT_GUIDE.md#where-things-stand).
 
 ## Run everything
 
