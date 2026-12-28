@@ -53,7 +53,9 @@ The UI sends each file in its own upload request, at most three at a time.
 { "messages": [{ "role": "user", "content": "..." }] }
 ```
 
-`role` is `user` or `assistant`. The response is a `text/event-stream`. Each event has a JSON `data` field:
+`role` is `user` or `assistant`. An optional `documentIds` limits the answer to those documents. The UI sends it only when `GET /api/models` returns `canLimitDocuments: true`, **which the agent does not do yet**. See [docs/question-scope-api.md](../docs/question-scope-api.md).
+
+The response is a `text/event-stream`. Each event has a JSON `data` field:
 
 | Event | Data | Meaning |
 |---|---|---|

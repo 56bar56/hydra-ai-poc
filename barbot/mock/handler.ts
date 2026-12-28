@@ -1,5 +1,5 @@
 import {
-  type ChatTurn,
+  type ChatRequest,
   type Collection,
   type CollectionDetails,
   documentTypeOf,
@@ -53,7 +53,7 @@ export function createMockApi(now: () => number = Date.now, chatDelayMs = 40) {
   const failOnce = new Set<string>()
   let nextId = entries.size + 1
   let usedTokens = 742_000
-  const models: ModelList = { current: 'Qwen3 4B', local: ['Qwen3 4B', 'Offline model'], online: ['Claude'] }
+  const models: ModelList = { current: 'Qwen3 4B', local: ['Qwen3 4B', 'Offline model'], online: ['Claude'], canLimitDocuments: true }
 
   function settleProcessing() {
     for (const [id, entry] of entries) {
@@ -139,9 +139,10 @@ export function createMockApi(now: () => number = Date.now, chatDelayMs = 40) {
     return Response.json(result, { status: 202 })
   }
 
-  function search(query: string): SearchHit[] {
+  function search(query: string, documentIds?: string[]): SearchHit[] {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean)
     return seedPassages
+      .filter(({ documentId }) => !documentIds || documentIds.includes(documentId))
       .flatMap((passage) => {
         const document = entries.get(passage.documentId)?.document
         if (document?.status !== 'ready' || document.version !== 1) return [] // the sample text is from version 1
@@ -153,8 +154,8 @@ export function createMockApi(now: () => number = Date.now, chatDelayMs = 40) {
   }
 
   async function chat(request: Request): Promise<Response> {
-    const { messages } = (await request.json()) as { messages: ChatTurn[] }
-    const events = answerQuestion(messages.at(-1)?.content ?? '', search)
+    const { messages, documentIds } = (await request.json()) as ChatRequest
+    const events = answerQuestion(messages.at(-1)?.content ?? '', (query) => search(query, documentIds))
     return streamEvents(events, chatDelayMs, (event) => {
       if (event.type === 'done') usedTokens += event.inputTokens + event.outputTokens
     })
