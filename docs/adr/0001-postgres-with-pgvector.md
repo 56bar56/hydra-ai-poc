@@ -10,5 +10,5 @@ The library's text, vectors and document details live in one PostgreSQL database
 
 ## Consequences
 
-- Hebrew partial-word search with `pg_trgm` works: `נוהל` finds `והנוהל` through the index. Two-letter words are found too, but by reading every row, because the index needs three letters.
+- Hebrew partial-word search with `pg_trgm` works: `נוהל` finds `והנוהל`. The index is on a list of the library's different words, so two-letter words, which it cannot help with, need only that list read and not every text.
 - One MCP server process owns a library at a time. HTTP and stdio mode do not share a library at the same time.
