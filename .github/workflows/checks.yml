@@ -58,3 +58,11 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
+
+  docker:
+    name: Docker restart
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker/check-restart.sh

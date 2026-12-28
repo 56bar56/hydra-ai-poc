@@ -1,6 +1,6 @@
 # Document versions API: what the MCP server needs to add
 
-For Bar, and for the coding agent that builds this. The UI side is finished and in `main`. The server side below is built too. [server-work-for-bar.md](server-work-for-bar.md) has an overview of everything the UI needs. Tested code for this is in [server-implementation.md](server-implementation.md).
+For Bar, and for the coding agent that builds this. The UI side is finished and in `main`. The server side below is built too. [server-work-for-bar.md](server-work-for-bar.md) has an overview of everything the UI needs.
 
 **Goal (F-05):** a user replaces a document with a new version, and the old version leaves search and answers. The document keeps its ID, so its collections and links still work.
 
@@ -111,8 +111,6 @@ Easy to miss:
 - `retry` and `saveText` build a new record with `newRecord`, so make sure they keep or raise `version`, and don't reset it to 1.
 - When a stopped job ends, it must not write its error over the `replacement` of the job that took its place.
 - If a document added by `add_file` is replaced by an upload, decide what happens to `sourcePath`. If it is cleared, a later `add_file` of the same path adds a separate document. If it is kept, that call replaces the user's upload. Clearing it looks safer.
-
-For the database later: `version`, `version_created_at` and the replacement's name, status and error can be columns of the documents table.
 
 ## Checks
 

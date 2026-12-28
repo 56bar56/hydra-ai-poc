@@ -41,7 +41,7 @@ To see all feedback, open `http://localhost:5173/api/feedback` while the app is 
 
 The MCP server uses the interface `FeedbackStore` in [feedback.ts](../MCP-server/src/feedback/feedback.ts). It has three methods, and is separate from `LibraryStore`, so existing stores don't need to change.
 
-1. Add a table. With the numbered updates of `feature/postgres-store`, this is one new entry at the end of `SCHEMA_UPDATES`:
+1. Add a table. This is one new entry at the end of `SCHEMA_UPDATES` in [postgres-schema.ts](../MCP-server/src/stores/postgres-schema.ts):
 
    ```sql
    CREATE TABLE answer_feedback (

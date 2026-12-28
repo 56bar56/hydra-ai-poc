@@ -105,4 +105,4 @@ The tests need PostgreSQL. Start it with `docker compose up -d --wait postgres`.
 
 - [Spec](docs/spec.md) and [tickets](docs/tickets.md)
 - For the harness team: [guide](docs/harness-guide.md) and [all API calls](docs/api.md)
-- [Database recommendation](docs/database.md) and [guide for adding a store](docs/store-guide.md)
+- [Guide for adding a store](docs/store-guide.md), and [why we use PostgreSQL](../docs/adr/0001-postgres-with-pgvector.md)

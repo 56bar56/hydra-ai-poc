@@ -14,6 +14,7 @@ This repo is public: treat every push, issue and PR as published.
 
 - `MCP-server/`, `agent/` (pnpm): `pnpm lint`, `pnpm typecheck`, `pnpm test`. The `MCP-server/` tests need PostgreSQL: `docker compose up -d --wait postgres`
 - `barbot/` (npm): `npm run build`, which includes the type check, and `npm test`
+- `docker-compose.yml`, `docker/` or a `Dockerfile`: `docker/check-restart.sh`, which needs Docker with buildx
 
 ## Agent skills
 

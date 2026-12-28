@@ -1,14 +1,8 @@
 # What the UI needs from the server side
 
-**Done on 28 December 2026:** all three features is now in `MCP-server/` and `agent/`. This page only explains how it was planned.
+**Done on 28 December 2026:** all three features are now in `MCP-server/` and `agent/`. The rest of this page is the plan from before that.
 
-For Bar, and for Bar's coding agent. Start here. This page explains what is missing and why, and links to the three full descriptions and to code that is ready to use.
-
-## The fastest way
-
-**[server-implementation.md](server-implementation.md) has complete, tested code for all three features**, with a command to apply it. It is a proposal that nobody has added to the server yet. Review it, apply it on your own branch, and change what you like.
-
-If you would rather write it yourself, read its [list of traps](server-implementation.md#traps-this-code-avoids) first. Two of them are not visible from the API: the server does not read JSON bodies today, and cancelling a new version can break the next one.
+For Bar, and for Bar's coding agent. Start here. This page explains what was missing and why, and links to the three full descriptions.
 
 ## In short
 
@@ -55,15 +49,3 @@ They are separate features, so use one branch and one pull request for each. All
    - **Collections:** the warning on the page is gone. Create a collection, add a document to it, and filter the documents by it.
    - **Versions:** upload a file, ask about it, and replace it with a changed file. In a new chat, the same question gets the new answer.
    - **Question scope:** choose one document above the question box, and ask about something that is only in another one. The answer must be "not found".
-
-## Prompts for a coding agent
-
-To use the ready code:
-
-> Read `docs/server-work-for-bar.md` and `docs/server-implementation.md`. Create a new branch from `main` and apply the code with the command in the file. If it does not apply, make the same changes by hand. Don't change the code in `barbot/`. Run lint, type check and tests in `MCP-server/` and `agent/`, then do the steps under "Still to do". Tell me about anything you would do differently.
-
-To write it yourself, one feature at a time:
-
-> Read `docs/server-work-for-bar.md`, `docs/collections-api.md`, and the traps in `docs/server-implementation.md`. Build the server side of collections in `MCP-server/`. Follow the rules and the checklist, and don't change `barbot/`. Run lint, type check and tests at the end.
-
-For the other features, use `docs/document-versions-api.md` or `docs/question-scope-api.md` instead. Question scope also changes `agent/`.
