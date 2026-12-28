@@ -1,4 +1,5 @@
 import {
+  type AnswerFeedback,
   type ChatRequest,
   type Collection,
   type CollectionDetails,
@@ -11,6 +12,7 @@ import {
   type ModelList,
   type KnowledgeDocument,
   type Passage,
+  type SavedFeedback,
   type SearchHit,
   type StorageInfo,
   type TokenUsage,
@@ -50,6 +52,7 @@ export function createMockApi(now: () => number = Date.now, chatDelayMs = 40) {
     seedCollections.map((collection) => [collection.id, structuredClone(collection)]),
   )
   let nextCollectionId = collections.size + 1
+  const feedback = new Map<string, SavedFeedback>()
   const failOnce = new Set<string>()
   let nextId = entries.size + 1
   let usedTokens = 742_000
@@ -295,6 +298,14 @@ export function createMockApi(now: () => number = Date.now, chatDelayMs = 40) {
 
     if (resource === 'collections' && !action) {
       return collectionRoute(request, id && decodeURIComponent(id))
+    }
+    if (resource === 'feedback' && !action) {
+      if (!id) return request.method === 'GET' ? Response.json([...feedback.values()].reverse()) : empty(405)
+      const before = feedback.delete(id)
+      if (request.method === 'DELETE') return empty(before ? 204 : 404)
+      if (request.method !== 'PUT') return empty(405)
+      feedback.set(id, { ...((await request.json()) as AnswerFeedback), id, savedAt: new Date(now()).toISOString() })
+      return empty(204)
     }
     if (resource === 'chat' && request.method === 'POST' && !id) return chat(request)
     if (resource === 'models' && request.method === 'PUT' && !id) return changeModel(request)

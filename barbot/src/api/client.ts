@@ -1,5 +1,5 @@
 import { readServerEvents } from './serverEvents'
-import type { ChatEvent, ChatRequest, Collection, CollectionDetails, KnowledgeDocument, ModelErrorCode, ModelList, Passage, SearchHit, StorageInfo, TokenUsage, UploadResult } from './types'
+import type { AnswerFeedback, ChatEvent, ChatRequest, Collection, CollectionDetails, KnowledgeDocument, ModelErrorCode, ModelList, Passage, SearchHit, StorageInfo, TokenUsage, UploadResult } from './types'
 
 /** The most that the server returns. */
 export const MAX_SEARCH_RESULTS = 20
@@ -123,6 +123,20 @@ export const api = {
     if (response.status === 422) throw new ModelError((await response.json()).error.code)
     if (!response.ok) throw new ApiError(response.status)
     return response.json()
+  },
+
+  /** Saves the rating of an answer, or replaces it. The caller makes the ID, a UUID, once for each answer. */
+  async saveFeedback(id: string, feedback: AnswerFeedback): Promise<void> {
+    await request(`/feedback/${id}`, withJson('PUT', feedback))
+  },
+
+  /** Works also when there is no such feedback, for example after the server lost it in a restart. */
+  async deleteFeedback(id: string): Promise<void> {
+    try {
+      await request(`/feedback/${id}`, { method: 'DELETE' })
+    } catch (failure) {
+      if (!(failure instanceof ApiError && failure.status === 404)) throw failure
+    }
   },
 
   getUsage: (signal?: AbortSignal) => getJson<TokenUsage>('/usage', signal),

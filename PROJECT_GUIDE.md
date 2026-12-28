@@ -22,6 +22,7 @@ This is a POC for a local demo.
 | UI: Replacing a document with a new version | Built; hidden until the MCP server has the calls in [docs/document-versions-api.md](docs/document-versions-api.md) |
 | UI: Choosing which documents a question searches | Built; hidden until the agent and the MCP server support it, see [docs/question-scope-api.md](docs/question-scope-api.md) |
 | UI: Search screen | Working with the MCP server |
+| Feedback on answers | Working with the MCP server, but kept in memory. The table it needs is in [docs/answer-feedback.md](docs/answer-feedback.md) |
 | MCP server | Working; files are kept in memory until the DB is ready |
 | API for files, search and storage | Implemented in the MCP server |
 | API for chat and token usage | Implemented in the agent loop; needs team review |

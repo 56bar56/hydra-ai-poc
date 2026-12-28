@@ -631,3 +631,16 @@ mark { border-radius: 3px; background: var(--hl); color: inherit; }
 .search-results .source-location { font-size: 12px; }
 .search-text { color: var(--fg2); line-height: 1.65; overflow-wrap: anywhere; }
 .search-text mark { color: var(--fg); font-weight: 500; }
+
+/* Answer feedback */
+.small-button[aria-pressed='true'] { background: var(--accent-soft); color: var(--accent-fg); }
+.small-button:disabled { opacity: 0.6; cursor: default; }
+.answer-actions .answer-tokens { order: 1; }
+.feedback-form { order: 2; flex-basis: 100%; display: flex; flex-direction: column; gap: 10px; max-width: 480px; margin-top: 8px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--subtle); }
+.feedback-form strong { color: var(--fg); font-size: 14px; font-weight: 600; }
+.feedback-form textarea { padding: 7px 10px; border: 1px solid var(--line2); border-radius: 8px; background: var(--bg); color: var(--fg); font: inherit; font-size: 14px; resize: vertical; }
+.feedback-form .dialog-actions { margin-top: 0; color: var(--fg); font-size: 14px; }
+.feedback-reasons { display: flex; flex-wrap: wrap; gap: 6px; }
+.feedback-reason { padding: 4px 12px; border: 1px solid var(--line2); border-radius: 14px; background: var(--surface); color: var(--fg); font-size: 13px; }
+.feedback-reason:hover { background: var(--hover); }
+.feedback-reason[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-fg); }

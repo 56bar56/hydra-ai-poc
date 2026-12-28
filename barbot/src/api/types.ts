@@ -123,6 +123,34 @@ export type ChatEvent =
   | { type: 'done'; found: boolean; inputTokens: number; outputTokens: number }
   | { type: 'error'; code: ChatErrorCode }
 
+export const FEEDBACK_REASONS = ['incorrect', 'wrong_source', 'incomplete', 'other'] as const
+export type FeedbackReason = (typeof FEEDBACK_REASONS)[number]
+export const MAX_FEEDBACK_COMMENT = 1000
+
+/** What the user thinks of an answer. */
+export interface Rating {
+  rating: 'up' | 'down'
+  /** Only for "down", and optional there. */
+  reason: FeedbackReason | null
+  /** May be empty. */
+  comment: string
+}
+
+/** A rating with everything needed to look into it later. Chats are not saved, so this is the only copy. */
+export interface AnswerFeedback extends Rating {
+  question: string
+  answer: string
+  sources: Pick<Citation, 'documentId' | 'documentName' | 'location'>[]
+  /** The model's label, or null when it is not known. */
+  model: string | null
+}
+
+export interface SavedFeedback extends AnswerFeedback {
+  id: string
+  /** When it was last saved. ISO 8601 */
+  savedAt: string
+}
+
 export interface TokenUsage {
   usedTokens: number
   /** null when no limit is configured. */

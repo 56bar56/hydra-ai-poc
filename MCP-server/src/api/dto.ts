@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { REASONS } from '../feedback/feedback.ts';
 import { FILE_STATUSES, FILE_TYPES, STAGES } from '../library/types.ts';
 
 // These classes only describe the responses for Swagger. present.ts builds the values.
@@ -139,4 +140,25 @@ export class StorageDto {
   @ApiProperty({ type: Number }) usedBytes!: number;
   @ApiProperty({ type: Number, description: 'Used by the library, plus free space on its disk' })
   totalBytes!: number;
+}
+
+export class FeedbackSourceDto {
+  @ApiProperty({ type: String }) documentId!: string;
+  @ApiProperty({ type: String }) documentName!: string;
+  @ApiProperty({ type: SourceLocationDto }) location!: SourceLocationDto;
+}
+
+export class FeedbackDto {
+  @ApiProperty({ enum: ['up', 'down'] }) rating!: string;
+  @ApiProperty({ enum: REASONS, nullable: true, description: 'Only for "down"' }) reason!: string | null;
+  @ApiProperty({ type: String, description: 'May be empty' }) comment!: string;
+  @ApiProperty({ type: String }) question!: string;
+  @ApiProperty({ type: String }) answer!: string;
+  @ApiProperty({ type: [FeedbackSourceDto] }) sources!: FeedbackSourceDto[];
+  @ApiProperty({ type: String, nullable: true }) model!: string | null;
+}
+
+export class SavedFeedbackDto extends FeedbackDto {
+  @ApiProperty({ type: String, format: 'uuid' }) id!: string;
+  @ApiProperty({ type: String, format: 'date-time' }) savedAt!: string;
 }

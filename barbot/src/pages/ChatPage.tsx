@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { isAnswering, useChats } from '../chats'
+import type { Rating } from '../api/types'
 import { ChatMessage } from '../components/ChatMessage'
 import { Composer } from '../components/Composer'
 import { Logo } from '../components/Logo'
@@ -28,7 +29,7 @@ interface ChatViewProps {
 function ChatView({ id, collectionId, draft }: ChatViewProps) {
   const { t } = usePreferences()
   const navigate = useNavigate()
-  const { chats, ask, answerAgain, setScope, canChooseScope, stop } = useChats()
+  const { chats, ask, answerAgain, setScope, rate, canChooseScope, stop } = useChats()
   const chat = chats.find((item) => item.id === id)
   const messages = chat?.messages
   const answering = isAnswering(chat)
@@ -50,6 +51,12 @@ function ChatView({ id, collectionId, draft }: ChatViewProps) {
   }, [messages])
 
   const onCite = useCallback((messageIndex: number, number: number) => setSource({ messageIndex, number }), [])
+  const onRate = useCallback(
+    async (messageIndex: number, rating: Rating | null) => {
+      if (id) await rate(id, messageIndex, rating)
+    },
+    [id, rate],
+  )
   const closeSource = useCallback(() => setSource(null), [])
   const latestScope = useRef(scope)
   useLayoutEffect(() => {
@@ -91,6 +98,7 @@ function ChatView({ id, collectionId, draft }: ChatViewProps) {
                   canAnswerAgain={index === messages.length - 1 && !isBlocked(scope)}
                   activeNumber={source?.messageIndex === index ? source.number : null}
                   onCite={onCite}
+                  onRate={onRate}
                   onAnswerAgain={onAnswerAgain}
                 />
               ))}

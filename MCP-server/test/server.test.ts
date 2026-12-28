@@ -115,6 +115,8 @@ describe('HTTP mode', () => {
       '/api/documents/{id}/passages',
       '/api/documents/{id}/replacement',
       '/api/documents/{id}/retry',
+      '/api/feedback',
+      '/api/feedback/{id}',
       '/api/files',
       '/api/files/{id}',
       '/api/files/{id}/content',

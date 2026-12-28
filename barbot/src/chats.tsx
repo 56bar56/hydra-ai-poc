@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api } from './api/client'
-import type { ChatErrorCode, ChatTurn, Citation, ModelList } from './api/types'
+import type { ChatErrorCode, ChatTurn, Citation, ModelList, Rating } from './api/types'
 import { useApi } from './api/useApi'
 import { ALL_DOCUMENTS, isSameScope, type ResolvedScope, type Scope } from './scope'
 
@@ -15,6 +15,11 @@ export interface UserMessage {
 
 export interface AssistantMessage {
   role: 'assistant'
+  /** A UUID. The rating is saved under it. */
+  id: string
+  /** The model that was chosen when the question was asked. */
+  model: string | null
+  rating: Rating | null
   content: string
   citations: Citation[]
   status: 'streaming' | 'done' | 'stopped' | 'failed'
@@ -41,6 +46,11 @@ interface Chats {
   /** Replaces the last answer with a new one, from the given scope. */
   answerAgain: (chatId: string, scope: ResolvedScope) => void
   setScope: (chatId: string, scope: Scope) => void
+  /** Saves what the user thinks of an answer. null takes the rating back. */
+  rate: (chatId: string, messageIndex: number, rating: Rating | null) => Promise<void>
+  /** null until they are loaded. */
+  models: ModelList | null
+  setModels: (models: ModelList) => void
   /** False when the server would ignore the scope and search all documents. */
   canChooseScope: boolean
   stop: (chatId: string) => void
@@ -48,8 +58,20 @@ interface Chats {
 
 const ChatsContext = createContext<Chats | null>(null)
 
-const newAnswer = (): AssistantMessage => ({
+/** crypto.randomUUID does not exist on plain HTTP pages, except on localhost. */
+function newId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+  return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5')
+}
+
+const newAnswer = (model: string | null): AssistantMessage => ({
   role: 'assistant',
+  id: newId(),
+  model,
+  rating: null,
   content: '',
   citations: [],
   status: 'streaming',
@@ -88,12 +110,15 @@ export function toTurns(messages: Message[]): ChatTurn[] {
   return turns
 }
 
-const untilLoaded = (models: ModelList | null) => (models ? null : 5000)
-
 /** Holds the chats, so an answer keeps arriving when the user changes screens. Chats are not saved. */
 export function ChatsProvider({ children }: { children: ReactNode }) {
   const [chats, setChats] = useState<Chat[]>([])
-  const canChooseScope = useApi(api.listModels, untilLoaded).data?.canLimitDocuments ?? false
+  const { data: models, update: updateModels } = useApi(api.listModels)
+  const canChooseScope = models?.canLimitDocuments ?? false
+  const currentModel = useRef<string | null>(null)
+  useEffect(() => {
+    currentModel.current = models?.current ?? null
+  }, [models])
   const latest = useRef(chats)
   const running = useRef(new Map<string, AbortController>())
   const nextId = useRef(1)
@@ -146,7 +171,7 @@ export function ChatsProvider({ children }: { children: ReactNode }) {
       const chat = existing ?? { id: String(nextId.current++), title: question, scope, messages: [] }
       const messages: Message[] = [...chat.messages, { role: 'user', content: question, scope, scopeName: name }]
       change([
-        { ...chat, scope, messages: [...messages, newAnswer()] },
+        { ...chat, scope, messages: [...messages, newAnswer(currentModel.current)] },
         ...latest.current.filter(({ id }) => id !== chat.id),
       ])
       void answer(chat.id, messages, documentIds)
@@ -161,7 +186,7 @@ export function ChatsProvider({ children }: { children: ReactNode }) {
       const question = chat?.messages.at(-2)
       if (!chat || question?.role !== 'user' || running.current.has(chatId)) return
       const messages: Message[] = [...chat.messages.slice(0, -2), { ...question, scope, scopeName: name }]
-      change(latest.current.map((item) => (item === chat ? { ...chat, messages: [...messages, newAnswer()] } : item)))
+      change(latest.current.map((item) => (item === chat ? { ...chat, messages: [...messages, newAnswer(currentModel.current)] } : item)))
       void answer(chatId, messages, documentIds)
     },
     [answer, change],
@@ -173,6 +198,38 @@ export function ChatsProvider({ children }: { children: ReactNode }) {
     [change],
   )
 
+  const rate = useCallback(
+    async (chatId: string, messageIndex: number, rating: Rating | null) => {
+      const messages = latest.current.find(({ id }) => id === chatId)?.messages
+      const [question, rated] = [messages?.[messageIndex - 1], messages?.[messageIndex]]
+      if (question?.role !== 'user' || rated?.role !== 'assistant') return
+
+      if (rating) {
+        await api.saveFeedback(rated.id, {
+          ...rating,
+          question: question.content,
+          answer: rated.content,
+          sources: rated.citations.map(({ documentId, documentName, location }) => ({ documentId, documentName, location })),
+          model: rated.model,
+        })
+      } else {
+        await api.deleteFeedback(rated.id)
+      }
+      // The chat may have changed while this was saved, so find the answer by its ID.
+      change(
+        latest.current.map((chat) => ({
+          ...chat,
+          messages: chat.messages.map((message) =>
+            message.role === 'assistant' && message.id === rated.id ? { ...message, rating } : message,
+          ),
+        })),
+      )
+    },
+    [change],
+  )
+
+  const setModels = useCallback((next: ModelList) => updateModels(() => next), [updateModels])
+
   const stop = useCallback((chatId: string) => running.current.get(chatId)?.abort(), [])
 
   useEffect(() => {
@@ -181,8 +238,8 @@ export function ChatsProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo(
-    () => ({ chats, ask, answerAgain, setScope, canChooseScope, stop }),
-    [chats, ask, answerAgain, setScope, canChooseScope, stop],
+    () => ({ chats, ask, answerAgain, setScope, rate, models, setModels, canChooseScope, stop }),
+    [chats, ask, answerAgain, setScope, rate, models, setModels, canChooseScope, stop],
   )
   return <ChatsContext value={value}>{children}</ChatsContext>
 }
