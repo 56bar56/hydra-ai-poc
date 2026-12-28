@@ -59,7 +59,8 @@ it('uses the old version until the new one is ready', async () => {
     replacement: null,
   });
   expect(await found('apples')).toEqual(['bananas are yellow']);
-  expect(await readdir(join(app.filesDir, id))).toHaveLength(1);
+  // The old copy is deleted just after the new version comes into use.
+  await expect.poll(() => readdir(join(app.filesDir, id))).toHaveLength(1);
 });
 
 it('keeps the old version when the new one fails', async () => {
