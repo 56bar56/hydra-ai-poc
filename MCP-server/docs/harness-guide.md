@@ -113,7 +113,7 @@ If the user uploads a file the library already has, the answer is `200` with `al
 | Files per upload | One. For several files, send several uploads |
 | Not supported | Scanned PDFs, images, old Office files (`.doc`, `.xls`, `.ppt`) and files with a password |
 
-Files are indexed one at a time, so a file may wait at 0% while others finish.
+Several files can be `processing` at the same time. They take turns, and short files go first, so a long file may stay at the same percentage for a while. It still finishes, also when short files keep arriving.
 
 ## Connect the bot
 
@@ -151,7 +151,7 @@ All codes are in [api.md](api.md#error-codes).
 
 ## Good to know
 
-- **The library is empty after every restart** until the real database is connected. File IDs from before the restart no longer work. The API will stay the same when the database arrives.
+- **The library is empty after every restart**, because it is kept in memory by default. File IDs from before the restart no longer work. The API is the same with PostgreSQL.
 - **The first search after a long break can take several seconds**, while the model loads.
 - Deleting removes the file from the library for good. It never touches the user's original file.
 - `add_file` reads files from disk and only works in folders listed in `allowedFolders` in `library.config.json`. The list starts empty. Uploads do not need it.

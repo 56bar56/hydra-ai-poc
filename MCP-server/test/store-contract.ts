@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { toSearchText } from '../src/library/clean-text.ts';
 import type { LibraryStore } from '../src/library/store.ts';
-import type { FileContent, FileRecord } from '../src/library/types.ts';
+import type { FileContent, FileRecord, Location } from '../src/library/types.ts';
 
 /** The rules every store must follow. Each check gets a new, empty store. */
 export const STORE_CHECKS: Record<string, (store: LibraryStore) => Promise<void>> = {
@@ -11,6 +11,49 @@ export const STORE_CHECKS: Record<string, (store: LibraryStore) => Promise<void>
     await store.createFile(file);
     assert.deepEqual(await store.getFile(file.id), file);
     assert.equal(await store.getFile(randomUUID()), null);
+    const replacement = { name: 'חדש.pdf', status: 'failed' as const, error: { code: 'X', message: 'why' } };
+    const changes = { version: 3, versionCreatedAt: '2026-03-03T00:00:00.000Z', replacement };
+    await store.updateFile(file.id, changes);
+    assert.deepEqual(await store.getFile(file.id), { ...file, ...changes });
+    await store.updateFile(file.id, { replacement: null });
+    assert.equal((await store.getFile(file.id))?.replacement, null);
+  },
+
+  'finds nothing for an ID that is not a UUID': async (store) => {
+    assert.equal(await store.getFile('abc'), null);
+    assert.equal(await store.getFile('a\0b'), null);
+    assert.equal(await store.deleteFile('abc'), false);
+    assert.deepEqual(await store.getSections('abc'), []);
+  },
+
+  'keeps where every passage is': async (store) => {
+    const locations: Location[] = [
+      { kind: 'lines', from: 3, to: 9, headings: ['Leave', 'חופשה'] },
+      { kind: 'page', page: 12 },
+      { kind: 'slide', slide: 4 },
+      { kind: 'sheet', sheet: 'תקציב "2026"', fromRow: 2, toRow: 40 },
+      { kind: 'section', headings: ['A \\ B', 'פרק ב'], fromParagraph: 1, toParagraph: 5 },
+    ];
+    const file = record();
+    await store.createFile(file);
+    const data = content(
+      file.id,
+      locations.map((_, i) => `passage ${i}`),
+    );
+    for (const [i, location] of locations.entries()) {
+      data.sections[i]!.location = location;
+      data.chunks[i]!.location = location;
+    }
+    await store.commitContent(file, data);
+    assert.deepEqual(await store.getSections(file.id), data.sections);
+    for (const [i, location] of locations.entries()) {
+      assert.deepEqual((await store.searchByWords([`${i}`], 1))[0]?.chunk.location, location);
+    }
+    const byMeaning = await store.searchByMeaning(vector(1), 10);
+    assert.deepEqual(
+      byMeaning.map((hit) => hit.chunk.location),
+      locations,
+    );
   },
 
   'changes only the given fields': async (store) => {
@@ -21,6 +64,7 @@ export const STORE_CHECKS: Record<string, (store: LibraryStore) => Promise<void>
       ...file,
       progress: { stage: 'embedding', percent: 40 },
     });
+    await store.updateFile(file.id, {});
     await store.updateFile(randomUUID(), { status: 'failed' }); // an unknown file is ignored
     assert.equal((await store.listFiles(0, 10)).total, 1);
   },
@@ -79,9 +123,9 @@ export const STORE_CHECKS: Record<string, (store: LibraryStore) => Promise<void>
       name: 'נהלי HR',
       description: '',
       fileIds: [],
-      createdAt: '2026-01-01',
+      createdAt: '2026-01-01T00:00:00.000Z',
     };
-    const second = { ...first, id: randomUUID(), name: 'Second', createdAt: '2026-01-02' };
+    const second = { ...first, id: randomUUID(), name: 'Second', createdAt: '2026-01-02T00:00:00.000Z' };
     for (const collection of [first, second]) await store.createCollection(collection);
     const files = async () => (await store.listCollections()).map(({ fileIds }) => fileIds);
 
@@ -101,7 +145,7 @@ export const STORE_CHECKS: Record<string, (store: LibraryStore) => Promise<void>
   'searches and lists only the given files': async (store) => {
     const wanted = await add(store, ['one match']);
     for (let i = 0; i < 5; i++) await add(store, ['match match match']);
-    const only = [wanted.id, randomUUID()]; // an unknown ID is ignored
+    const only = [wanted.id, randomUUID(), 'a\0b']; // unknown IDs are ignored
     for (const hits of [
       await store.searchByWords(['match'], 1, only),
       await store.searchByMeaning(vector(1), 1, only),
@@ -213,6 +257,16 @@ export const STORE_CHECKS: Record<string, (store: LibraryStore) => Promise<void>
       assert.deepEqual(await wordHits(store, term), [], term);
     }
     assert.deepEqual(await store.searchByWords([], 5), []);
+  },
+
+  'finds special characters that are in the text': async (store) => {
+    const texts = ['grew 100% fast', 'grew 100 percent', 'snake_case', 'snakeXcase', 'c:\\temp', 'c:temp'];
+    await add(store, [...texts, 'he said "yes"', "it's fine", 'its fine']);
+    assert.deepEqual(await wordHits(store, '100%'), ['grew 100% fast']);
+    assert.deepEqual(await wordHits(store, 'snake_case'), ['snake_case']);
+    assert.deepEqual(await wordHits(store, 'c:\\temp'), ['c:\\temp']);
+    assert.deepEqual(await wordHits(store, '"yes"'), ['he said "yes"']);
+    assert.deepEqual(await wordHits(store, "it's"), ["it's fine"]);
   },
 
   'keeps the best results within the limit': async (store) => {

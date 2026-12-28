@@ -1,5 +1,7 @@
 # Database recommendation
 
+> **Replaced on 2026-12-28.** We use PostgreSQL with pgvector, not SQLite. See [ADR 1](../../docs/adr/0001-postgres-with-pgvector.md). The SQLite advice below is kept as background only.
+
 For the DB worker. Written on 2026-12-27.
 
 ## Recommendation

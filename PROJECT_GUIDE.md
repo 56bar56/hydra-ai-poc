@@ -18,17 +18,17 @@ This is a POC for a local demo.
 |---|---|
 | UI: layout, Hebrew/English, themes, Documents screen | Working with the MCP server |
 | UI: Chat screen | Working with the agent loop |
-| UI: Collections screen | Built; needs the calls in [docs/collections-api.md](docs/collections-api.md) from the MCP server |
-| UI: Replacing a document with a new version | Built; hidden until the MCP server has the calls in [docs/document-versions-api.md](docs/document-versions-api.md) |
-| UI: Choosing which documents a question searches | Built; hidden until the agent and the MCP server support it, see [docs/question-scope-api.md](docs/question-scope-api.md) |
+| UI: Collections screen | Working with the MCP server. See [docs/collections-api.md](docs/collections-api.md) |
+| UI: Replacing a document with a new version | Working with the MCP server. See [docs/document-versions-api.md](docs/document-versions-api.md) |
+| UI: Choosing which documents a question searches | Working with the agent and the MCP server. See [docs/question-scope-api.md](docs/question-scope-api.md) |
 | UI: Search screen | Working with the MCP server |
-| Feedback on answers | Working with the MCP server, but kept in memory. The table it needs is in [docs/answer-feedback.md](docs/answer-feedback.md) |
-| MCP server | Working; files are kept in memory until the DB is ready |
+| Feedback on answers | Working with the MCP server, but always kept in memory. The table it needs is in [docs/answer-feedback.md](docs/answer-feedback.md) |
+| MCP server | Working; documents are kept in memory by default |
 | API for files, search and storage | Implemented in the MCP server |
 | API for chat and token usage | Implemented in the agent loop; needs team review |
 | Agent loop | First version works with a local model. Users can also choose other models |
-| Docker Compose | Works for the UI, agent, MCP server and model; no DB or preloaded files yet. See [docker/README.md](docker/README.md) |
-| DB | Not started |
+| Docker Compose | Works for the UI, agent, MCP server and model; PostgreSQL is included, but the MCP server does not use it yet. No preloaded files. See [docker/README.md](docker/README.md) |
+| DB | The PostgreSQL store works with `"store": "postgres"`. It becomes the default when the original files are also kept after a restart |
 
 Owners are listed in the [README](README.md#parts). Add your name when you take a part.
 
@@ -37,6 +37,7 @@ Owners are listed in the [README](README.md#parts). Add your name when you take 
 - It runs on a **closed network**, with no internet access at runtime. Models, packages, fonts and Docker images must all be available locally. Online models are optional: the user connects them with an API key, and `onlineModels` in `agent/agent.config.json` must be empty on a closed network.
 - The MCP server uses **NestJS** and the UI uses **React**.
 - Only the MCP server talks to the DB.
+- The DB is **PostgreSQL with pgvector**, so document details, text and vectors live in one place. Search combines vectors with keywords, because names, numbers and abbreviations need exact matches. See [ADR 1](docs/adr/0001-postgres-with-pgvector.md).
 - The chat model is chosen in a **config file**. Any server with an OpenAI-compatible completions API should work.
 - Supported files: `.docx`, `.xlsx`, `.pdf`, `.md`, `.pptx`.
 - Hebrew and English are both supported, in the interface and in the documents.
@@ -45,7 +46,6 @@ Owners are listed in the [README](README.md#parts). Add your name when you take 
 
 ## Proposed, not agreed yet
 
-- **DB:** PostgreSQL with pgvector, so file details, text and vectors live in one place. Search combines vectors with keywords, because names, numbers and abbreviations need exact matches.
 - **Embedding model:** a local multilingual one, such as BGE-M3. Changing it later means re-indexing every file.
 - **Text extraction:** a small internal Python service, because Python has the stronger document libraries.
 - **Model server:** Ollama in Docker Compose.

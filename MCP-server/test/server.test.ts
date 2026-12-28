@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
-import { networkInterfaces } from 'node:os';
+import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
@@ -133,9 +133,12 @@ describe('HTTP mode', () => {
 });
 
 describe('the started program', () => {
+  // Away from this folder, where a developer may have a library.config.json.
+  const cwd = tmpdir();
+
   it('refuses HTTP mode without a token', async () => {
     const { LIBRARY_API_TOKEN: _, ...env } = process.env;
-    const child = spawn(process.execPath, [MAIN], { env });
+    const child = spawn(process.execPath, [MAIN], { cwd, env });
     let stderr = '';
     child.stderr.on('data', (data) => (stderr += data));
     expect(await new Promise((resolve) => child.on('exit', resolve))).toBe(1);
@@ -162,6 +165,7 @@ describe('the started program', () => {
 
   it('writes only MCP messages to stdout in stdio mode', async () => {
     const child = spawn(process.execPath, [MAIN, '--stdio'], {
+      cwd,
       env: { ...process.env, NEST_LOG_LEVEL: 'log' },
     });
     let stdout = '';

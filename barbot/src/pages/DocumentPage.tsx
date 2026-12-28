@@ -16,6 +16,7 @@ import { VersionTag } from '../components/VersionTag'
 import { useDocuments } from '../documents'
 import { formatBytes } from '../format'
 import { usePreferences } from '../preferences'
+import { useDownload } from '../useDownload'
 
 export function DocumentPage() {
   const { t, language } = usePreferences()
@@ -23,6 +24,7 @@ export function DocumentPage() {
   const { documents, failed, uploads } = useDocuments()
   const { collections } = useCollections()
   const [grouping, setGrouping] = useState(false)
+  const { download, error: downloadError } = useDownload()
   const document = documents?.find((candidate) => candidate.id === id)
 
   return (
@@ -44,11 +46,20 @@ export function DocumentPage() {
                 new Date(document.versionUploadedAt ?? document.uploadedAt),
               )}
             </span>
-            <a className="button-secondary" href={api.documentContentUrl(id)} download={document.name}>
+            <a
+              className="button-secondary"
+              href={api.documentContentUrl(id)}
+              download={document.name}
+              onClick={(event) => {
+                event.preventDefault()
+                void download(document)
+              }}
+            >
               <Download size={16} />
               {t('downloadOriginal')}
             </a>
           </div>
+          {downloadError && <p className="alert" role="alert">{t(downloadError)}</p>}
           <div className="document-collections">
             {collections && (
               <>

@@ -4,25 +4,31 @@ A store saves the library's data and runs its two searches. The interface is in 
 
 ## Steps
 
-1. Add a class that implements `LibraryStore`, for example `src/stores/sqlite-store.ts`.
+[src/stores/postgres-store.ts](../src/stores/postgres-store.ts) is the PostgreSQL store.
+
+1. Add a class that implements `LibraryStore`.
 2. Add it to `STORES` in [src/stores/index.ts](../src/stores/index.ts):
 
    ```ts
    export const STORES = {
      memory: () => new MemoryStore(),
-     sqlite: () => SqliteStore.open(':memory:'),
+     postgres: ({ databaseUrl }) => PostgresStore.open(requireUrl(databaseUrl)),
    };
    ```
 
-3. Run the shared tests. They run for every entry in `STORES`:
+3. Run the shared tests. They run for every entry in `STORES`. A store other than `memory` gets the address of a new, empty PostgreSQL database for each check:
 
    ```sh
    pnpm vitest run test/stores.test.ts
    ```
 
-4. Turn it on with `"store": "sqlite"` in `library.config.json`.
+4. Turn it on with `"store": "postgres"` in `library.config.json`.
 
-Each check needs a new, empty store. The SQLite example uses `:memory:` for that reason. Using a real file, a permanent folder for file copies, and restarts are part of ticket 16, which we do together.
+A permanent folder for file copies, and restarts are part of ticket 16, which we do together.
+
+## Change the PostgreSQL schema
+
+Add an entry to the end of `SCHEMA_UPDATES` in [src/stores/postgres-schema.ts](../src/stores/postgres-schema.ts). The server runs the missing entries when it starts, each in its own transaction. Never change an entry that has been merged, because databases that already ran it will not run it again.
 
 ## Rules that are easy to miss
 
