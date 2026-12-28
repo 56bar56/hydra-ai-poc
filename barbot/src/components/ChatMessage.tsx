@@ -9,6 +9,7 @@ import { AnswerText } from './AnswerText'
 import { LocationLabel } from './LocationLabel'
 import { Logo } from './Logo'
 import { TypeBadge } from './TypeBadge'
+import { Working } from './Working'
 
 interface Props {
   message: Message
@@ -56,12 +57,13 @@ function Answer({ answer, canAnswerAgain, activeNumber, onCite, onAnswerAgain, o
 
   return (
     <div className="answer">
-      <Logo />
+      {/* Until the first words arrive, Working shows its own moving stars. */}
+      {(content || finished) && <Logo working={!finished} />}
       <div className="answer-body">
         {content ? (
           <AnswerText text={content} citations={citations} activeNumber={activeNumber} onCite={onCite} />
         ) : (
-          status === 'streaming' && <p className="thinking">{t('searchingDocuments')}</p>
+          status === 'streaming' && <Working />
         )}
 
         {status === 'done' && !found && (

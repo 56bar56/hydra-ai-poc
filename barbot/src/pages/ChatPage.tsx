@@ -4,7 +4,7 @@ import { isAnswering, useChats } from '../chats'
 import type { Rating } from '../api/types'
 import { ChatMessage } from '../components/ChatMessage'
 import { Composer } from '../components/Composer'
-import { Logo } from '../components/Logo'
+import { Hero } from '../components/Hero'
 import { SourcePanel } from '../components/SourcePanel'
 import { usePreferences } from '../preferences'
 import { ALL_DOCUMENTS, isBlocked, useResolveScope, type Scope } from '../scope'
@@ -104,11 +104,7 @@ function ChatView({ id, collectionId, draft }: ChatViewProps) {
               ))}
             </div>
           ) : (
-            <div className="centered">
-              <Logo large />
-              <h2>{t('chatTitle')}</h2>
-              <p>{t('chatSubtitle')}</p>
-            </div>
+            <Hero />
           )}
         </div>
         <p className="visually-hidden" role="status">
