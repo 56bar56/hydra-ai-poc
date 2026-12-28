@@ -50,7 +50,7 @@ export const isBusy = ({ status }: KnowledgeDocument) => status === 'uploading' 
 /** Older servers do not send a version, and cannot replace documents. */
 export const canReplace = ({ version }: KnowledgeDocument) => version !== undefined
 
-const isWorking = (document: KnowledgeDocument) => isBusy(document) || document.replacement?.status === 'processing'
+export const isWorking = (document: KnowledgeDocument) => isBusy(document) || document.replacement?.status === 'processing'
 const refreshFasterWhileBusy = (documents: KnowledgeDocument[] | null) => (documents?.some(isWorking) ? 1500 : 5000)
 
 function replaceError(failure: unknown): UploadError {

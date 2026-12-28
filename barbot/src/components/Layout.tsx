@@ -5,6 +5,7 @@ import { CollectionsProvider } from '../collections'
 import { DocumentsProvider } from '../documents'
 import { Header } from './Header'
 import { Sidebar } from './Sidebar'
+import { Whip } from './Whip'
 
 const NARROW = '(max-width: 899px)'
 const isNarrow = () => window.matchMedia?.(NARROW).matches ?? false
@@ -47,6 +48,7 @@ export function Layout() {
               </main>
             </div>
           </div>
+          <Whip />
         </ChatsProvider>
       </DocumentsProvider>
     </CollectionsProvider>

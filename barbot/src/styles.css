@@ -569,6 +569,13 @@ mark { border-radius: 3px; background: var(--hl); color: inherit; }
 .document > .replacement, .document > .uploads { margin-bottom: 16px; }
 .upload-question { flex: 1 1 260px; color: var(--fg2); font-size: 13px; }
 
+/* The whip, see Whip.tsx */
+.status, .upload-percent { user-select: none; }
+.whip { position: fixed; top: 0; left: 0; z-index: 100; overflow: visible; pointer-events: none; }
+.whip path { fill: none; stroke-linecap: round; }
+.whip-lash { stroke: #a8683a; stroke-width: 3; }
+.whip-handle { stroke: #6b3d1e; stroke-width: 9; }
+
 /* Question scope */
 .scope-button { display: flex; align-items: center; gap: 6px; max-width: 240px; height: 28px; padding: 0 10px; border: 1px solid var(--line2); border-radius: 7px; background: var(--surface); color: var(--fg); font-weight: 500; }
 .scope-button:hover { background: var(--hover); }
