@@ -2,7 +2,7 @@ import OpenAI from 'openai';
 import { AnswerWriter, NOT_FOUND } from './answer-writer.ts';
 import type { Config } from './config.ts';
 import type { ChatEvent, ChatTurn, Source } from './events.ts';
-import type { ToolResult, Tools } from './tools.ts';
+import type { FileList, ToolResult, Tools } from './tools.ts';
 
 /** Model calls for one question. The last one gets no tools, so it has to answer. */
 const MAX_STEPS = 4;
@@ -55,13 +55,13 @@ export class Agent {
       return;
     }
 
-    const { fileNames = [] } = await tools.call('list_files', { page_size: MAX_FILE_NAMES }, signal);
-    const files = `The user's newest files:\n${fileNames.map((name) => `- ${name}`).join('\n')}`;
+    const { library } = await tools.call('list_files', { page_size: MAX_FILE_NAMES }, signal);
+    const files = library ? `${describeLibrary(library)}\n\n` : '';
 
     const messages: Message[] = [
       { role: 'system', content: this.#config.instructions },
       ...recentTurns(turns.slice(0, -1)),
-      { role: 'user', content: `${files}\n\n${describe(sources, sources)}\n\nQuestion: ${question}` },
+      { role: 'user', content: `${files}${describe(sources, sources)}\n\nQuestion: ${question}` },
     ];
     const writer = new AnswerWriter(sources);
 
@@ -175,12 +175,19 @@ function addSources(sources: Source[], found: Source[]): Source[] {
   return added;
 }
 
+/** Says how many files there are, or else the model counts the sources. */
+function describeLibrary({ files, total }: FileList): string {
+  const names = files.map(({ name, status }) => `- ${name}${status === 'ready' ? '' : ` (${status})`}`);
+  const more = total > files.length ? `\n- and ${total - files.length} older files` : '';
+  return `Number of files the user has: ${total}\n${names.join('\n')}${more}`;
+}
+
 function describe(shown: Source[], sources: Source[]): string {
   return shown
     .map((source) => {
       const { documentName, location, passage } = source;
       const place = `${location.kind} ${location.value}`;
-      return `Source [${sources.indexOf(source) + 1}] (file: ${documentName}, ${place}):\n${passage}`;
+      return `Source [${sources.indexOf(source) + 1}] (a part of the file ${documentName}, ${place}):\n${passage}`;
     })
     .join('\n\n---\n\n');
 }

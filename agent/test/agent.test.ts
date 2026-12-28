@@ -35,6 +35,14 @@ interface ModelRequest {
   messages: { role: string; content: string }[];
 }
 
+const library = {
+  files: [
+    { name: 'rules.pdf', status: 'ready' },
+    { name: 'new.pdf', status: 'processing' },
+  ],
+  total: 32,
+};
+
 let replies: Reply[];
 let requests: ModelRequest[];
 let modelStopped: boolean;
@@ -85,7 +93,7 @@ beforeEach(async () => {
     list: [{ name: 'search_files', description: 'Search', parameters: { type: 'object' } }],
     call: async (name, input) => {
       called.push(`${name} ${JSON.stringify(input)}`);
-      if (name === 'list_files') return { text: '', isError: false, fileNames: ['rules.pdf'] };
+      if (name === 'list_files') return { text: '', isError: false, library };
       if (name !== 'search_files') return { text: `There is no tool named ${name}.`, isError: true };
       return { text: '', isError: false, sources: search(String(input.query)) };
     },
@@ -144,8 +152,10 @@ it('answers from the files, with a citation and the token count', async () => {
   const { model, temperature, messages } = requests[0]!;
   expect([model, temperature]).toEqual(['test-model', 0.2]);
   expect(messages[0]).toEqual({ role: 'system', content: 'The rules.' });
-  expect(messages[1]!.content).toContain("The user's newest files:\n- rules.pdf\n\n");
-  expect(messages[1]!.content).toContain('Source [1] (file: rules.pdf, page 2):\nWelcome.');
+  expect(messages[1]!.content).toContain(
+    'Number of files the user has: 32\n- rules.pdf\n- new.pdf (processing)\n- and 30 older files\n\n',
+  );
+  expect(messages[1]!.content).toContain('Source [1] (a part of the file rules.pdf, page 2):\nWelcome.');
   expect(close).toHaveBeenCalledOnce();
 
   const usage = await fetch(`${url}/api/usage`, { headers });
@@ -161,7 +171,7 @@ it('lets the model search again, and numbers the new sources', async () => {
   const { events, last } = await ask('Where do I leave my car?');
   expect(requests[1]!.messages.at(-1)).toMatchObject({
     role: 'tool',
-    content: 'Source [2] (file: rules.pdf, page 2):\nParking is free.',
+    content: 'Source [2] (a part of the file rules.pdf, page 2):\nParking is free.',
   });
   expect(events.find(({ type }) => type === 'citation')).toMatchObject({ number: 1, documentId: 'd2' });
   expect(last).toMatchObject({ found: true, inputTokens: 200 });

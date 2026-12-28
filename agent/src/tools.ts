@@ -13,8 +13,8 @@ export interface ToolResult {
   isError: boolean;
   /** Set for search results. */
   sources?: Source[];
-  /** Set for list_files: the names of the files that can be searched. */
-  fileNames?: string[];
+  /** Set for list_files. `total` also counts files that are not in `files`. */
+  library?: FileList;
 }
 
 export interface Tools {
@@ -32,8 +32,9 @@ interface SearchResults {
   }[];
 }
 
-interface FileList {
+export interface FileList {
   files: { name: string; status: string }[];
+  total: number;
 }
 
 /** Connects to the MCP server. Tools that are not allowed are hidden, and calling them fails. */
@@ -52,9 +53,7 @@ export async function connectTools(url: string, token: string, allowed: string[]
       const text = result.content.map((part) => (part.type === 'text' ? part.text : '')).join('\n');
       if (result.isError) return { text, isError: true };
       if (name === 'list_files') {
-        const { files } = result.structuredContent as unknown as FileList;
-        const ready = files.filter(({ status }) => status === 'ready');
-        return { text, isError: false, fileNames: ready.map((file) => file.name) };
+        return { text, isError: false, library: result.structuredContent as unknown as FileList };
       }
       if (name !== 'search_files') return { text, isError: false };
       return {
