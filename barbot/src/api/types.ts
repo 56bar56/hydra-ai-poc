@@ -12,6 +12,15 @@ export function documentTypeOf(fileName: string): DocumentType | undefined {
 export type DocumentStatus = 'uploading' | 'processing' | 'ready' | 'failed'
 export type DocumentError = 'password_protected' | 'unreadable' | 'internal'
 
+/** A new version of a document that is not in use yet. Until it is ready, the old version stays in use. */
+export interface Replacement {
+  /** The name of the new file. */
+  name: string
+  status: 'processing' | 'failed'
+  /** Set only when status is "failed". */
+  error: DocumentError | null
+}
+
 export interface KnowledgeDocument {
   id: string
   name: string
@@ -21,8 +30,34 @@ export interface KnowledgeDocument {
   status: DocumentStatus
   /** Set only when status is "failed". */
   error: DocumentError | null
-  /** ISO 8601 */
+  /** When the first version was uploaded. ISO 8601 */
   uploadedAt: string
+  /** The version in use, from 1. Missing when the server cannot replace documents. */
+  version?: number
+  /** When the version in use was uploaded. ISO 8601 */
+  versionUploadedAt?: string
+  /** null or missing when no new version is waiting. */
+  replacement?: Replacement | null
+}
+
+export const MAX_COLLECTION_NAME = 60
+export const MAX_COLLECTION_DESCRIPTION = 200
+
+/** What a user can write about a collection. */
+export interface CollectionDetails {
+  /** Unique, ignoring upper and lower case. 1 to MAX_COLLECTION_NAME characters. */
+  name: string
+  /** May be empty. Up to MAX_COLLECTION_DESCRIPTION characters. */
+  description: string
+}
+
+/** A named group of documents. A document can be in several collections, or in none. */
+export interface Collection extends CollectionDetails {
+  id: string
+  /** Each document at most once, with any status. Deleted documents are not listed. */
+  documentIds: string[]
+  /** ISO 8601 */
+  createdAt: string
 }
 
 export type RejectReason = 'unsupported_type' | 'too_large'
@@ -55,6 +90,16 @@ export interface SearchHit extends Passage {
 export interface ChatTurn {
   role: 'user' | 'assistant'
   content: string
+}
+
+export interface ChatRequest {
+  /** Earlier turns, then the question. */
+  messages: ChatTurn[]
+  /**
+   * Answer only from these documents. Missing means all documents, and unknown IDs are ignored.
+   * The UI sends it only when ModelList.canLimitDocuments is true.
+   */
+  documentIds?: string[]
 }
 
 export interface Citation {
@@ -96,6 +141,8 @@ export interface ModelList {
   local: string[]
   /** They need an API key. Questions and file text are sent to their provider. */
   online: string[]
+  /** True when the server obeys ChatRequest.documentIds. Without it, the UI does not offer the choice. */
+  canLimitDocuments?: boolean
 }
 
 export type ModelErrorCode = 'invalid_key' | 'unreachable' | 'model_not_found'

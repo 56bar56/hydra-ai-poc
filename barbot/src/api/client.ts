@@ -1,5 +1,5 @@
 import { readServerEvents } from './serverEvents'
-import type { ChatEvent, ChatTurn, KnowledgeDocument, ModelErrorCode, ModelList, Passage, SearchHit, StorageInfo, TokenUsage, UploadResult } from './types'
+import type { ChatEvent, ChatRequest, Collection, CollectionDetails, KnowledgeDocument, ModelErrorCode, ModelList, Passage, SearchHit, StorageInfo, TokenUsage, UploadResult } from './types'
 
 export class ApiError extends Error {
   constructor(public readonly status: number) {
@@ -25,24 +25,43 @@ async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
 }
 
 const documentPath = (id: string) => `/documents/${encodeURIComponent(id)}`
+const collectionPath = (id: string) => `/collections/${encodeURIComponent(id)}`
+
+const withJson = (method: string, body: unknown): RequestInit => ({
+  method,
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify(body),
+})
+
+/** Uses XMLHttpRequest because fetch cannot report upload progress. */
+function sendFile<T>(path: string, field: string, file: File, onProgress: (fraction: number) => void): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const body = new FormData()
+    body.append(field, file)
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', `/api${path}`)
+    xhr.responseType = 'json'
+    xhr.upload.onprogress = ({ loaded, total }) => onProgress(total ? loaded / total : 0)
+    xhr.onload = () =>
+      xhr.status === 202 && xhr.response ? resolve(xhr.response) : reject(new ApiError(xhr.status))
+    xhr.onerror = () => reject(new ApiError(0))
+    xhr.send(body)
+  })
+}
 
 export const api = {
   listDocuments: (signal?: AbortSignal) => getJson<KnowledgeDocument[]>('/documents', signal),
 
-  /** Uses XMLHttpRequest because fetch cannot report upload progress. */
-  uploadDocument(file: File, onProgress: (fraction: number) => void): Promise<UploadResult> {
-    return new Promise((resolve, reject) => {
-      const body = new FormData()
-      body.append('files', file)
-      const xhr = new XMLHttpRequest()
-      xhr.open('POST', '/api/documents')
-      xhr.responseType = 'json'
-      xhr.upload.onprogress = ({ loaded, total }) => onProgress(total ? loaded / total : 0)
-      xhr.onload = () =>
-        xhr.status === 202 && xhr.response ? resolve(xhr.response) : reject(new ApiError(xhr.status))
-      xhr.onerror = () => reject(new ApiError(0))
-      xhr.send(body)
-    })
+  uploadDocument: (file: File, onProgress: (fraction: number) => void) =>
+    sendFile<UploadResult>('/documents', 'files', file, onProgress),
+
+  /** Uploads a new version of a document. The old one stays in use until the new one is ready. */
+  replaceDocument: (id: string, file: File, onProgress: (fraction: number) => void) =>
+    sendFile<KnowledgeDocument>(`${documentPath(id)}/replacement`, 'file', file, onProgress),
+
+  /** Stops a new version that is processing, or forgets one that failed. */
+  async cancelReplacement(id: string): Promise<void> {
+    await request(`${documentPath(id)}/replacement`, { method: 'DELETE' })
   },
 
   async deleteDocument(id: string): Promise<void> {
@@ -62,14 +81,28 @@ export const api = {
 
   documentContentUrl: (id: string) => `/api${documentPath(id)}/content`,
 
+  listCollections: (signal?: AbortSignal) => getJson<Collection[]>('/collections', signal),
+
+  async createCollection(details: CollectionDetails): Promise<Collection> {
+    return (await request('/collections', withJson('POST', details))).json()
+  },
+
+  async updateCollection(id: string, details: CollectionDetails): Promise<Collection> {
+    return (await request(collectionPath(id), withJson('PATCH', details))).json()
+  },
+
+  async deleteCollection(id: string): Promise<void> {
+    await request(collectionPath(id), { method: 'DELETE' })
+  },
+
+  /** Puts the document in exactly these collections. */
+  async setDocumentCollections(documentId: string, collectionIds: string[]): Promise<void> {
+    await request(`${documentPath(documentId)}/collections`, withJson('PUT', { collectionIds }))
+  },
+
   /** Resolves when the answer ends or `signal` aborts. Rejects if the stream breaks off early. */
-  async chat(messages: ChatTurn[], onEvent: (event: ChatEvent) => void, signal: AbortSignal): Promise<void> {
-    const response = await request('/chat', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ messages }),
-      signal,
-    })
+  async chat(question: ChatRequest, onEvent: (event: ChatEvent) => void, signal: AbortSignal): Promise<void> {
+    const response = await request('/chat', { ...withJson('POST', question), signal })
     for await (const { event, data } of readServerEvents(response.body!, signal)) {
       if (event !== 'delta' && event !== 'citation' && event !== 'done' && event !== 'error') continue
       onEvent({ ...JSON.parse(data), type: event })

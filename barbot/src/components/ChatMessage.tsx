@@ -12,32 +12,40 @@ import { TypeBadge } from './TypeBadge'
 interface Props {
   message: Message
   index: number
-  isLast: boolean
+  canAnswerAgain: boolean
   activeNumber: number | null
   onCite: (messageIndex: number, number: number) => void
   onAnswerAgain: () => void
 }
 
 export const ChatMessage = memo(function ChatMessage({ message, index, ...rest }: Props) {
+  const { t } = usePreferences()
   const { onCite } = rest
   const cite = useCallback((number: number) => onCite(index, number), [index, onCite])
 
   if (message.role === 'user') {
     return (
-      <div className="question" dir="auto">
-        {message.content}
+      <div className="question-area">
+        <div className="question" dir="auto">
+          {message.content}
+        </div>
+        {message.scope.kind !== 'all' && (
+          <small>
+            {t('searchedIn')} <bdi>{message.scopeName}</bdi>
+          </small>
+        )}
       </div>
     )
   }
   return <Answer {...rest} answer={message} onCite={cite} />
 })
 
-interface AnswerProps extends Pick<Props, 'isLast' | 'activeNumber' | 'onAnswerAgain'> {
+interface AnswerProps extends Pick<Props, 'canAnswerAgain' | 'activeNumber' | 'onAnswerAgain'> {
   answer: AssistantMessage
   onCite: (number: number) => void
 }
 
-function Answer({ answer, isLast, activeNumber, onCite, onAnswerAgain }: AnswerProps) {
+function Answer({ answer, canAnswerAgain, activeNumber, onCite, onAnswerAgain }: AnswerProps) {
   const { t, language } = usePreferences()
   const { content, citations, status, error, found, tokens } = answer
   const finished = status !== 'streaming'
@@ -89,7 +97,7 @@ function Answer({ answer, isLast, activeNumber, onCite, onAnswerAgain }: AnswerP
         {finished && (
           <div className="answer-actions">
             {content && <CopyButton text={content} />}
-            {isLast && (
+            {canAnswerAgain && (
               <button className="small-button" onClick={onAnswerAgain}>
                 <RotateCw size={14} />
                 {t(status === 'failed' ? 'retry' : 'answerAgain')}

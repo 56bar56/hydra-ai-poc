@@ -1,4 +1,4 @@
-import type { KnowledgeDocument, SearchHit } from '../src/api/types'
+import type { Collection, KnowledgeDocument, SearchHit } from '../src/api/types'
 
 export const seedDocuments: KnowledgeDocument[] = [
   { id: 'doc-1', name: 'סקירת ארכיטקטורה.pptx', type: 'pptx', sizeBytes: 4_404_019, status: 'ready', error: null, uploadedAt: '2026-12-20T09:12:00Z' },
@@ -7,6 +7,11 @@ export const seedDocuments: KnowledgeDocument[] = [
   { id: 'doc-4', name: 'תקציב רבעון 4.xlsx', type: 'xlsx', sizeBytes: 419_430, status: 'ready', error: null, uploadedAt: '2026-12-23T14:30:00Z' },
   { id: 'doc-5', name: 'API Notes.md', type: 'md', sizeBytes: 18_432, status: 'ready', error: null, uploadedAt: '2026-12-24T07:55:00Z' },
   { id: 'doc-6', name: 'מדיניות סיסמאות.pdf', type: 'pdf', sizeBytes: 314_572, status: 'failed', error: 'password_protected', uploadedAt: '2026-12-24T10:20:00Z' },
+]
+
+export const seedCollections: Collection[] = [
+  { id: 'col-1', name: 'צוות Hydra', description: 'ארכיטקטורה, פריסה ו-API', documentIds: ['doc-1', 'doc-3', 'doc-5'], createdAt: '2026-12-22T12:00:00Z' },
+  { id: 'col-2', name: 'Security', description: '', documentIds: ['doc-1', 'doc-2'], createdAt: '2026-12-23T12:00:00Z' },
 ]
 
 export const seedPassages: Omit<SearchHit, 'documentName' | 'score'>[] = [
