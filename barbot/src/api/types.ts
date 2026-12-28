@@ -92,6 +92,16 @@ export interface ChatTurn {
   content: string
 }
 
+export interface ChatRequest {
+  /** Earlier turns, then the question. */
+  messages: ChatTurn[]
+  /**
+   * Answer only from these documents. Missing means all documents, and unknown IDs are ignored.
+   * The UI sends it only when ModelList.canLimitDocuments is true.
+   */
+  documentIds?: string[]
+}
+
 export interface Citation {
   /** Matches a marker such as [1] in the answer. */
   number: number
@@ -131,6 +141,8 @@ export interface ModelList {
   local: string[]
   /** They need an API key. Questions and file text are sent to their provider. */
   online: string[]
+  /** True when the server obeys ChatRequest.documentIds. Without it, the UI does not offer the choice. */
+  canLimitDocuments?: boolean
 }
 
 export type ModelErrorCode = 'invalid_key' | 'unreachable' | 'model_not_found'

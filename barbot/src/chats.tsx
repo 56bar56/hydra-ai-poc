@@ -1,10 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api } from './api/client'
-import type { ChatErrorCode, ChatTurn, Citation } from './api/types'
+import type { ChatErrorCode, ChatTurn, Citation, ModelList } from './api/types'
+import { useApi } from './api/useApi'
+import { ALL_DOCUMENTS, isSameScope, type ResolvedScope, type Scope } from './scope'
 
 export interface UserMessage {
   role: 'user'
   content: string
+  /** What the question searched. */
+  scope: Scope
+  /** The scope's name at that time. */
+  scopeName: string
 }
 
 export interface AssistantMessage {
@@ -23,15 +29,20 @@ export type Message = UserMessage | AssistantMessage
 export interface Chat {
   id: string
   title: string
+  /** What the next question searches. */
+  scope: Scope
   messages: Message[]
 }
 
 interface Chats {
   chats: Chat[]
   /** Asks a question, in a new chat when `chatId` is null. Returns the chat's id. */
-  ask: (chatId: string | null, question: string) => string
-  /** Replaces the last answer with a new one. */
-  answerAgain: (chatId: string) => void
+  ask: (chatId: string | null, question: string, scope: ResolvedScope) => string
+  /** Replaces the last answer with a new one, from the given scope. */
+  answerAgain: (chatId: string, scope: ResolvedScope) => void
+  setScope: (chatId: string, scope: Scope) => void
+  /** False when the server would ignore the scope and search all documents. */
+  canChooseScope: boolean
   stop: (chatId: string) => void
 }
 
@@ -55,25 +66,34 @@ export const isAnswering = (chat: Chat | undefined) => {
 /**
  * What the model sees: earlier questions that got an answer, then the current question.
  * Unanswered ones are left out because many models need user and assistant turns to alternate.
+ * Answers from another scope are left out too, or else the model could repeat what is outside this one.
  */
 export function toTurns(messages: Message[]): ChatTurn[] {
   const turns: ChatTurn[] = []
+  const scope = messages.findLast((message) => message.role === 'user')?.scope ?? ALL_DOCUMENTS
   messages.forEach((message, index) => {
     if (message.role !== 'user') return
     const answer = messages[index + 1]
     const isCurrent = !messages.slice(index + 1).some(({ role }) => role === 'user')
     if (isCurrent) {
       turns.push({ role: 'user', content: message.content })
-    } else if (answer?.role === 'assistant' && answer.content) {
+    } else if (
+      answer?.role === 'assistant' &&
+      answer.content &&
+      (scope.kind === 'all' || isSameScope(message.scope, scope))
+    ) {
       turns.push({ role: 'user', content: message.content }, { role: 'assistant', content: answer.content })
     }
   })
   return turns
 }
 
+const untilLoaded = (models: ModelList | null) => (models ? null : 5000)
+
 /** Holds the chats, so an answer keeps arriving when the user changes screens. Chats are not saved. */
 export function ChatsProvider({ children }: { children: ReactNode }) {
   const [chats, setChats] = useState<Chat[]>([])
+  const canChooseScope = useApi(api.listModels, untilLoaded).data?.canLimitDocuments ?? false
   const latest = useRef(chats)
   const running = useRef(new Map<string, AbortController>())
   const nextId = useRef(1)
@@ -84,7 +104,7 @@ export function ChatsProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const answer = useCallback(
-    async (chatId: string, messages: Message[]) => {
+    async (chatId: string, messages: Message[], documentIds: string[] | null) => {
       const controller = new AbortController()
       running.current.set(chatId, controller)
 
@@ -99,7 +119,7 @@ export function ChatsProvider({ children }: { children: ReactNode }) {
 
       try {
         await api.chat(
-          toTurns(messages),
+          { messages: toTurns(messages), ...(documentIds && { documentIds }) },
           (event) => {
             if (event.type === 'delta') patch(({ content }) => ({ content: content + event.text }))
             else if (event.type === 'citation') patch(({ citations }) => ({ citations: [...citations, event] }))
@@ -119,31 +139,38 @@ export function ChatsProvider({ children }: { children: ReactNode }) {
   )
 
   const ask = useCallback(
-    (chatId: string | null, question: string) => {
+    (chatId: string | null, question: string, { scope, name, documentIds }: ResolvedScope) => {
       const existing = latest.current.find(({ id }) => id === chatId)
       if (existing && running.current.has(existing.id)) return existing.id
 
-      const chat = existing ?? { id: String(nextId.current++), title: question, messages: [] }
-      const messages: Message[] = [...chat.messages, { role: 'user', content: question }]
+      const chat = existing ?? { id: String(nextId.current++), title: question, scope, messages: [] }
+      const messages: Message[] = [...chat.messages, { role: 'user', content: question, scope, scopeName: name }]
       change([
-        { ...chat, messages: [...messages, newAnswer()] },
+        { ...chat, scope, messages: [...messages, newAnswer()] },
         ...latest.current.filter(({ id }) => id !== chat.id),
       ])
-      void answer(chat.id, messages)
+      void answer(chat.id, messages, documentIds)
       return chat.id
     },
     [answer, change],
   )
 
   const answerAgain = useCallback(
-    (chatId: string) => {
+    (chatId: string, { scope, name, documentIds }: ResolvedScope) => {
       const chat = latest.current.find(({ id }) => id === chatId)
-      if (!chat || running.current.has(chatId) || chat.messages.at(-1)?.role !== 'assistant') return
-      const messages = chat.messages.slice(0, -1)
+      const question = chat?.messages.at(-2)
+      if (!chat || question?.role !== 'user' || running.current.has(chatId)) return
+      const messages: Message[] = [...chat.messages.slice(0, -2), { ...question, scope, scopeName: name }]
       change(latest.current.map((item) => (item === chat ? { ...chat, messages: [...messages, newAnswer()] } : item)))
-      void answer(chatId, messages)
+      void answer(chatId, messages, documentIds)
     },
     [answer, change],
+  )
+
+  const setScope = useCallback(
+    (chatId: string, scope: Scope) =>
+      change(latest.current.map((chat) => (chat.id === chatId ? { ...chat, scope } : chat))),
+    [change],
   )
 
   const stop = useCallback((chatId: string) => running.current.get(chatId)?.abort(), [])
@@ -153,7 +180,10 @@ export function ChatsProvider({ children }: { children: ReactNode }) {
     return () => controllers.forEach((controller) => controller.abort())
   }, [])
 
-  const value = useMemo(() => ({ chats, ask, answerAgain, stop }), [chats, ask, answerAgain, stop])
+  const value = useMemo(
+    () => ({ chats, ask, answerAgain, setScope, canChooseScope, stop }),
+    [chats, ask, answerAgain, setScope, canChooseScope, stop],
+  )
   return <ChatsContext value={value}>{children}</ChatsContext>
 }
 

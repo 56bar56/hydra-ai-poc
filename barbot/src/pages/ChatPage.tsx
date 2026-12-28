@@ -1,25 +1,39 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { isAnswering, useChats } from '../chats'
 import { ChatMessage } from '../components/ChatMessage'
 import { Composer } from '../components/Composer'
 import { Logo } from '../components/Logo'
 import { SourcePanel } from '../components/SourcePanel'
 import { usePreferences } from '../preferences'
+import { ALL_DOCUMENTS, isBlocked, useResolveScope, type Scope } from '../scope'
 
 export function ChatPage() {
   const { id } = useParams()
-  // The key resets the draft, scroll position and open source when the chat changes.
-  return <ChatView key={id ?? 'new'} id={id ?? null} />
+  const collectionId = useSearchParams()[0].get('collection')
+  // The key resets the draft, scope, scroll position and open source when the chat changes.
+  return <ChatView key={id ?? `new ${collectionId}`} id={id ?? null} collectionId={collectionId} />
 }
 
-function ChatView({ id }: { id: string | null }) {
+interface ChatViewProps {
+  id: string | null
+  /** A new chat starts with this collection as its scope. */
+  collectionId: string | null
+}
+
+function ChatView({ id, collectionId }: ChatViewProps) {
   const { t } = usePreferences()
   const navigate = useNavigate()
-  const { chats, ask, answerAgain, stop } = useChats()
+  const { chats, ask, answerAgain, setScope, canChooseScope, stop } = useChats()
   const chat = chats.find((item) => item.id === id)
   const messages = chat?.messages
   const answering = isAnswering(chat)
+
+  const [newScope, setNewScope] = useState<Scope>(
+    collectionId ? { kind: 'collection', id: collectionId } : ALL_DOCUMENTS,
+  )
+  const resolve = useResolveScope()
+  const scope = resolve(canChooseScope ? (chat?.scope ?? newScope) : ALL_DOCUMENTS)
 
   const [source, setSource] = useState<{ messageIndex: number; number: number } | null>(null)
   const sourceMessage = source && messages?.[source.messageIndex]
@@ -33,16 +47,20 @@ function ChatView({ id }: { id: string | null }) {
 
   const onCite = useCallback((messageIndex: number, number: number) => setSource({ messageIndex, number }), [])
   const closeSource = useCallback(() => setSource(null), [])
+  const latestScope = useRef(scope)
+  useLayoutEffect(() => {
+    latestScope.current = scope
+  })
   const onAnswerAgain = useCallback(() => {
     if (!id) return
     setSource(null)
     followAnswer.current = true
-    answerAgain(id)
+    answerAgain(id, latestScope.current)
   }, [answerAgain, id])
 
   function onSend(question: string) {
     followAnswer.current = true
-    const chatId = ask(id, question)
+    const chatId = ask(id, question, scope)
     if (chatId !== id) navigate(`/chat/${chatId}`)
   }
 
@@ -66,7 +84,7 @@ function ChatView({ id }: { id: string | null }) {
                   key={index}
                   message={message}
                   index={index}
-                  isLast={index === messages.length - 1}
+                  canAnswerAgain={index === messages.length - 1 && !isBlocked(scope)}
                   activeNumber={source?.messageIndex === index ? source.number : null}
                   onCite={onCite}
                   onAnswerAgain={onAnswerAgain}
@@ -84,7 +102,13 @@ function ChatView({ id }: { id: string | null }) {
         <p className="visually-hidden" role="status">
           {messages && t(answering ? 'answering' : 'answerFinished')}
         </p>
-        <Composer answering={answering} onSend={onSend} onStop={() => id && stop(id)} />
+        <Composer
+          answering={answering}
+          scope={scope}
+          onScopeChange={canChooseScope ? (next) => (id ? setScope(id, next) : setNewScope(next)) : undefined}
+          onSend={onSend}
+          onStop={() => id && stop(id)}
+        />
       </div>
       {source && citations.length > 0 && (
         <SourcePanel

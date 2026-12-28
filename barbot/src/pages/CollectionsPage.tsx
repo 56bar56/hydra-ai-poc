@@ -1,7 +1,8 @@
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { MessageSquare, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { Collection } from '../api/types'
+import { useChats } from '../chats'
 import { useCollections } from '../collections'
 import { CollectionDialog } from '../components/CollectionDialog'
 import { CollectionDot } from '../components/CollectionDot'
@@ -68,6 +69,7 @@ interface CardProps {
 
 function CollectionCard({ collection, onEdit, onDelete }: CardProps) {
   const { t } = usePreferences()
+  const { canChooseScope } = useChats()
   const { id, name, description, documentIds } = collection
   const count = documentIds.length
 
@@ -87,6 +89,16 @@ function CollectionCard({ collection, onEdit, onDelete }: CardProps) {
         >
           {t('showDocuments')}
         </Link>
+        {canChooseScope && (
+          <Link
+            className="icon-button"
+            to={`/?collection=${encodeURIComponent(id)}`}
+            aria-label={t('chatWith', { name })}
+            title={t('chatWithCollection')}
+          >
+            <MessageSquare size={16} />
+          </Link>
+        )}
         <button className="icon-button" onClick={onEdit} aria-label={t('editCollectionNamed', { name })} title={t('editCollection')}>
           <Pencil size={16} />
         </button>

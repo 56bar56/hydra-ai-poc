@@ -1,5 +1,5 @@
 import { readServerEvents } from './serverEvents'
-import type { ChatEvent, ChatTurn, Collection, CollectionDetails, KnowledgeDocument, ModelErrorCode, ModelList, Passage, SearchHit, StorageInfo, TokenUsage, UploadResult } from './types'
+import type { ChatEvent, ChatRequest, Collection, CollectionDetails, KnowledgeDocument, ModelErrorCode, ModelList, Passage, SearchHit, StorageInfo, TokenUsage, UploadResult } from './types'
 
 export class ApiError extends Error {
   constructor(public readonly status: number) {
@@ -96,13 +96,8 @@ export const api = {
   },
 
   /** Resolves when the answer ends or `signal` aborts. Rejects if the stream breaks off early. */
-  async chat(messages: ChatTurn[], onEvent: (event: ChatEvent) => void, signal: AbortSignal): Promise<void> {
-    const response = await request('/chat', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ messages }),
-      signal,
-    })
+  async chat(question: ChatRequest, onEvent: (event: ChatEvent) => void, signal: AbortSignal): Promise<void> {
+    const response = await request('/chat', { ...withJson('POST', question), signal })
     for await (const { event, data } of readServerEvents(response.body!, signal)) {
       if (event !== 'delta' && event !== 'citation' && event !== 'done' && event !== 'error') continue
       onEvent({ ...JSON.parse(data), type: event })
