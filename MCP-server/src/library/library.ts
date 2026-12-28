@@ -28,7 +28,8 @@ import type {
 export const MAX_SAVED_TEXT_BYTES = 1024 * 1024;
 export const MAX_SEARCH_RESULTS = 20;
 const MAX_NAME_LENGTH = 200;
-const CANDIDATES = 40;
+/** How many results each of the two searches gives. */
+export const CANDIDATES = 40;
 const LIST_BATCH = 200;
 const RRF_K = 60;
 const EMBED_BATCH = 16;

@@ -4,3 +4,4 @@ coverage/
 library.config.json
 .env
 *.log
+bench/results/
