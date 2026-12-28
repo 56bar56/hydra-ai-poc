@@ -1,3 +1,9 @@
+import type { SourceLocation } from './api/types'
+
+/** The address of a document, opened at a passage. */
+export const passagePath = (documentId: string, { kind, value }: SourceLocation) =>
+  `/documents/${encodeURIComponent(documentId)}?location=${encodeURIComponent(`${kind}:${value}`)}`
+
 export function formatBytes(bytes: number): string {
   const units = ['B', 'KB', 'MB', 'GB', 'TB']
   let value = bytes

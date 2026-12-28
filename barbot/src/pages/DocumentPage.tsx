@@ -99,7 +99,10 @@ function DocumentText({ id }: { id: string }) {
   const targetIndex = passages?.findIndex(({ location }) => `${location.kind}:${location.value}` === target)
   const targetElement = useRef<HTMLElement>(null)
 
-  useEffect(() => targetElement.current?.scrollIntoView?.({ block: 'center' }), [targetIndex])
+  useEffect(() => {
+    // Newer browsers return a promise here, and an effect must not return one.
+    void targetElement.current?.scrollIntoView?.({ block: 'center' })
+  }, [targetIndex])
 
   if (failed) {
     return (

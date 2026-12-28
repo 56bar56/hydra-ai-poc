@@ -21,7 +21,7 @@ This is a POC for a local demo.
 | UI: Collections screen | Working with the MCP server. See [docs/collections-api.md](docs/collections-api.md) |
 | UI: Replacing a document with a new version | Working with the MCP server. See [docs/document-versions-api.md](docs/document-versions-api.md) |
 | UI: Choosing which documents a question searches | Working with the agent and the MCP server. See [docs/question-scope-api.md](docs/question-scope-api.md) |
-| UI: Search screen | Placeholder |
+| UI: Search screen | Working with the MCP server |
 | MCP server | Working; documents are kept in memory by default |
 | API for files, search and storage | Implemented in the MCP server |
 | API for chat and token usage | Implemented in the agent loop; needs team review |
@@ -98,7 +98,7 @@ The exact requests and responses are in [barbot/README.md](barbot/README.md), an
 
 ### UI
 
-Next: the Search screen. Chats are kept in memory and disappear when the page reloads.
+Chats are kept in memory and disappear when the page reloads.
 
 ## Working on the UI
 

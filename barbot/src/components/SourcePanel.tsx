@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { documentTypeOf, type Citation } from '../api/types'
+import { passagePath } from '../format'
 import { usePreferences } from '../preferences'
 import { LocationLabel } from './LocationLabel'
 import { TypeBadge } from './TypeBadge'
@@ -62,10 +63,7 @@ export function SourcePanel({ citations, number, onSelect, onClose }: Props) {
       <blockquote dir="auto">
         <Passage {...citation} />
       </blockquote>
-      <Link
-        className="button-secondary"
-        to={`/documents/${encodeURIComponent(documentId)}?location=${encodeURIComponent(`${location.kind}:${location.value}`)}`}
-      >
+      <Link className="button-secondary" to={passagePath(documentId, location)}>
         {t('openDocument')}
       </Link>
     </aside>

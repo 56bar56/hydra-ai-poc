@@ -37,7 +37,7 @@ Types are in [src/api/types.ts](src/api/types.ts). The [MCP server](../MCP-serve
 | `POST /api/collections` | Takes `{ name, description? }`. `201` `Collection`; `409` if the name is taken |
 | `PATCH /api/collections/:id` | Takes `{ name?, description? }`. `Collection`; `409` if the name is taken |
 | `DELETE /api/collections/:id` | `204`; its documents stay |
-| `GET /api/search?q=` | `SearchHit[]`, best first |
+| `GET /api/search?q=&limit=` | `SearchHit[]`, best first. The Search screen asks for 20, the most that the server returns |
 | `GET /api/usage` | `TokenUsage` |
 | `GET /api/models` | `ModelList` |
 | `PUT /api/models` | Takes `{ label, apiKey? }`. Online models need `apiKey`. Returns the new `ModelList`, or 422 with `{ error: { code: ModelErrorCode } }`, and then the old model stays |

@@ -21,7 +21,7 @@ Only the MCP server talks to the DB.
 
 | Part | Folder | Owner | Status |
 |---|---|---|---|
-| UI | [barbot/](barbot/) | Fadi | Documents and Chat screens work; Search is a placeholder |
+| UI | [barbot/](barbot/) | Fadi | Documents, Chat and Search screens work; other features wait for the server, see [docs/server-work-for-bar.md](docs/server-work-for-bar.md) |
 | Agent loop: reads the config, calls the model, uses the MCP tools | [agent/](agent/) | Bar | First version works with a local model. Users can also choose other models |
 | MCP server: upload, indexing, search, reading | [MCP-server/](MCP-server/) | Bar | Works with the UI; documents are kept in memory by default, and PostgreSQL can be turned on |
 | DB: schema and preloaded knowledge | [MCP-server/src/stores/](MCP-server/src/stores/) | To be decided | The PostgreSQL store works, but is not the default yet. No preloaded knowledge |
