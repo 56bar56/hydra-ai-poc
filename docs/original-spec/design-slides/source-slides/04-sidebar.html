@@ -1,0 +1,45 @@
+<section id="sidebar" data-transition="fade" style="background:#F4F4F1;color:#12141C;font-family:'Inter', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:32px">
+<div style="display:flex;flex-direction:column;gap:12px">
+<p style="font-size:24px;font-weight:600;letter-spacing:2px;color:#4B4AD6">02 · APP SHELL</p>
+<h2 style="font-size:56px;font-weight:600;line-height:1.1;letter-spacing:-1px;color:#12141C">Conversation menus and the token usage popover</h2>
+</div>
+<div style="flex:1;display:flex;flex-direction:row;gap:48px">
+<div style="width:560px;display:flex;flex-direction:column;gap:20px">
+<p style="font-size:24px;font-weight:600;letter-spacing:1px;color:#6B7080">RECENT · HOVER STATE</p>
+<div style="display:flex;flex-direction:column;gap:4px;background:#F7F7F4;border:1px solid #E4E4DF;border-radius:16px;padding:20px">
+<p style="font-size:24px;color:#4A4F5E;padding:8px 14px">System Architecture</p>
+<div style="display:flex;flex-direction:row;align-items:center;justify-content:space-between;background:#ECECEA;border-radius:8px;padding:8px 14px"><p style="font-size:24px;font-weight:500;color:#12141C">Security Requirements</p><p style="font-size:24px;font-weight:600;color:#12141C">⋯</p></div>
+<div style="display:flex;flex-direction:column;gap:2px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:10px;padding:8px;box-shadow:0 12px 32px rgba(18,20,28,0.12)">
+<p style="font-size:24px;color:#12141C;padding:8px 12px">Rename</p>
+<p style="font-size:24px;color:#12141C;padding:8px 12px">Archive</p>
+<p style="font-size:24px;color:#C8372D;padding:8px 12px;border-top:1px solid #E4E4DF">Delete</p>
+</div>
+<p style="font-size:24px;color:#4A4F5E;padding:8px 14px">Deployment Process</p>
+<p style="font-size:24px;color:#4A4F5E;padding:8px 14px">Product Roadmap</p>
+</div>
+<p style="font-size:24px;line-height:1.4;color:#4A4F5E">Delete asks for confirmation in a small dialog; Archive moves the chat out of Recent with an Undo toast.</p>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:20px">
+<p style="font-size:24px;font-weight:600;letter-spacing:1px;color:#6B7080">HEADER · TOKEN METER → POPOVER</p>
+<div style="display:flex;flex-direction:row;justify-content:end;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:16px;padding:16px 24px">
+<div style="display:flex;flex-direction:row;align-items:center;gap:12px;border:1px solid #4B4AD6;border-radius:8px;padding:4px 12px;box-shadow:0 0 0 3px #DCDCF8">
+<p style="font-size:24px;font-family:'JetBrains Mono', 'Courier New', monospace;color:#12141C">742K / 1M</p>
+<div style="width:96px;height:6px;border-radius:3px;background:#E4E4DF;display:flex"><div style="width:71px;border-radius:3px;background:#4B4AD6"></div></div>
+</div>
+</div>
+<div style="display:flex;flex-direction:row;justify-content:end">
+<div style="width:560px;display:flex;flex-direction:column;gap:18px;background:#FCFCFA;border:1px solid #E4E4DF;border-radius:12px;padding:28px;box-shadow:0 16px 48px rgba(18,20,28,0.14)">
+<p style="font-size:24px;font-weight:600;color:#6B7080">Token usage</p>
+<p style="font-size:32px;font-weight:600;font-family:'JetBrains Mono', 'Courier New', monospace;color:#12141C">742,000 / 1,000,000</p>
+<div style="height:8px;border-radius:4px;background:#E4E4DF;display:flex"><div style="width:74%;border-radius:4px;background:#4B4AD6"></div></div>
+<div style="display:flex;flex-direction:row;justify-content:space-between"><p style="font-size:24px;color:#4A4F5E">Remaining</p><p style="font-size:24px;font-weight:500;color:#12141C">258,000</p></div>
+<div style="display:flex;flex-direction:row;justify-content:space-between"><p style="font-size:24px;color:#4A4F5E">Current billing period</p><p style="font-size:24px;font-weight:500;color:#12141C">Oct 1 – Oct 31</p></div>
+<div style="display:flex;flex-direction:row;justify-content:space-between"><p style="font-size:24px;color:#4A4F5E">Estimated usage cost</p><p style="font-size:24px;font-weight:500;color:#12141C">$3.42</p></div>
+<p style="font-size:24px;font-weight:600;color:#4B4AD6;border-top:1px solid #E4E4DF;padding:14px 0 0">View usage →</p>
+</div>
+</div>
+</div>
+</div>
+<p style="position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#6B7080">Knowledge AI · Design specification · 04</p>
+<aside>The meter is grey-on-neutral by default, never dominant. It shifts to amber at 90% and to the quota state at 100%. Click opens the popover; Esc or an outside click closes it.</aside>
+</section>

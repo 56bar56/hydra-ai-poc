@@ -130,7 +130,7 @@ The UI has no fake data. Chat and token usage need the [agent](agent/README.md).
 
 ## The demo should show
 
-These targets are adapted from the original spec:
+These targets are adapted from the [original spec](docs/original-spec/spec.md):
 
 - A 50-page PDF is ready within 2 minutes.
 - An answer starts within 3 seconds. This target assumed a cloud model, so check it against the local one.
@@ -140,7 +140,7 @@ These targets are adapted from the original spec:
 - A file that fails shows the reason.
 - At least 16 of 20 test questions are answered correctly, with the right page.
 
-The full spec (in Hebrew) and the design files aren't in this repo; ask Fadi for them. Where they differ from this guide, follow the guide.
+The full spec (in Hebrew) and the design files are in [docs/original-spec/](docs/original-spec/README.md). Where they differ from this guide, follow the guide.
 
 ## How we work
 

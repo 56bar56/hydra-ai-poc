@@ -4,7 +4,7 @@ Hydra POC by Aron, Fadi, Bar and Ethan.
 
 Knowledge AI answers questions in Hebrew and English from uploaded files (`.docx`, `.xlsx`, `.pdf`, `.md`, `.pptx`) and links each answer to its source. It must run on a closed network, with no internet access at runtime.
 
-**New to the project? Start with the [project guide](PROJECT_GUIDE.md).** It covers the decisions, open questions and what each part has to do.
+**New to the project? Start with the [project guide](PROJECT_GUIDE.md).** It covers the decisions, open questions and what each part has to do. The [original spec and design](docs/original-spec/README.md) are kept for reference.
 
 ## Architecture
 
