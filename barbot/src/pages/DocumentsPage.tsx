@@ -1,15 +1,19 @@
-import { Download, Layers, RotateCw, Trash2, Upload as UploadIcon, X } from 'lucide-react'
+import { Download, Layers, RotateCw, Trash2, Upload as UploadIcon } from 'lucide-react'
 import { useRef, useState, type DragEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
-import { DOCUMENT_TYPES, documentTypeOf, type DocumentType, type KnowledgeDocument } from '../api/types'
+import { DOCUMENT_TYPES, type DocumentType, type KnowledgeDocument } from '../api/types'
 import { useCollections } from '../collections'
 import { CollectionPicker } from '../components/CollectionPicker'
 import { CollectionTags } from '../components/CollectionTags'
 import { DeleteDialog } from '../components/DeleteDialog'
+import { ReplaceButton } from '../components/ReplaceButton'
+import { ReplacementNote } from '../components/ReplacementNote'
 import { StatusPill } from '../components/StatusPill'
 import { TypeBadge } from '../components/TypeBadge'
-import { isBusy, useDocuments, type Upload } from '../documents'
+import { UploadList } from '../components/UploadList'
+import { VersionTag } from '../components/VersionTag'
+import { isBusy, useDocuments } from '../documents'
 import { formatBytes } from '../format'
 import { usePreferences } from '../preferences'
 
@@ -96,13 +100,7 @@ export function DocumentsPage() {
         <small>{t('uploadLimits')}</small>
       </div>
 
-      {uploads.length > 0 && (
-        <ul className="uploads" aria-label={t('uploads')}>
-          {uploads.map((item) => (
-            <UploadRow key={item.key} item={item} />
-          ))}
-        </ul>
-      )}
+      <UploadList uploads={uploads} />
 
       {failed && <p className="alert" role="alert">{t('loadFailed')}</p>}
       {retryFailed && <p className="alert" role="alert">{t('actionFailed')}</p>}
@@ -200,41 +198,6 @@ export function DocumentsPage() {
   )
 }
 
-function UploadRow({ item }: { item: Upload }) {
-  const { t } = usePreferences()
-  const { retryUpload, dismissUpload } = useDocuments()
-  const type = documentTypeOf(item.file.name)
-  const percent = `${Math.round(item.progress * 100)}%`
-
-  return (
-    <li>
-      {type && <TypeBadge type={type} />}
-      <bdi className="file-name">{item.file.name}</bdi>
-      {item.error ? (
-        <>
-          <span className="error-text" role="alert">{t(`error_${item.error}`)}</span>
-          {item.error === 'upload_failed' && (
-            <button className="text-button" onClick={() => retryUpload(item.key)}>{t('retry')}</button>
-          )}
-          <button
-            className="icon-button"
-            onClick={() => dismissUpload(item.key)}
-            aria-label={t('dismissFile', { name: item.file.name })}
-            title={t('dismiss')}
-          >
-            <X size={16} />
-          </button>
-        </>
-      ) : (
-        <>
-          <progress value={item.progress} max={1} aria-label={item.file.name} />
-          <span className="mono upload-percent">{percent}</span>
-        </>
-      )}
-    </li>
-  )
-}
-
 interface RowProps {
   document: KnowledgeDocument
   onRetry: () => void
@@ -245,7 +208,7 @@ interface RowProps {
 
 function DocumentRow({ document, onRetry, onDelete, onGroup }: RowProps) {
   const { t, language } = usePreferences()
-  const { id, name, type, status, error, sizeBytes, uploadedAt } = document
+  const { id, name, type, status, error, sizeBytes, uploadedAt, versionUploadedAt } = document
 
   return (
     <tr>
@@ -257,16 +220,18 @@ function DocumentRow({ document, onRetry, onDelete, onGroup }: RowProps) {
           ) : (
             <bdi className="file-name">{name}</bdi>
           )}
+          <VersionTag document={document} />
         </div>
         <CollectionTags documentId={id} />
       </td>
       <td>
         <StatusPill status={status} />
         {status === 'failed' && <div className="error-text">{t(`error_${error ?? 'internal'}`)}</div>}
+        <ReplacementNote document={document} />
       </td>
       <td className="wide-only"><bdi dir="ltr">{formatBytes(sizeBytes)}</bdi></td>
       <td className="wide-only">
-        {new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(new Date(uploadedAt))}
+        {new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(new Date(versionUploadedAt ?? uploadedAt))}
       </td>
       <td>
         <div className="row-actions">
@@ -280,6 +245,7 @@ function DocumentRow({ document, onRetry, onDelete, onGroup }: RowProps) {
               <Layers size={16} />
             </button>
           )}
+          <ReplaceButton document={document} />
           <a className="icon-button" href={api.documentContentUrl(id)} download={name} aria-label={t('downloadFile', { name })} title={t('download')}>
             <Download size={16} />
           </a>

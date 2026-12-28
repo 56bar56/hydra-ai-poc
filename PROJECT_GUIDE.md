@@ -19,6 +19,7 @@ This is a POC for a local demo.
 | UI: layout, Hebrew/English, themes, Documents screen | Working with the MCP server |
 | UI: Chat screen | Working with the agent loop |
 | UI: Collections screen | Built; needs the calls in [docs/collections-api.md](docs/collections-api.md) from the MCP server |
+| UI: Replacing a document with a new version | Built; hidden until the MCP server has the calls in [docs/document-versions-api.md](docs/document-versions-api.md) |
 | UI: Search screen | Placeholder |
 | MCP server | Working; files are kept in memory until the DB is ready |
 | API for files, search and storage | Implemented in the MCP server |

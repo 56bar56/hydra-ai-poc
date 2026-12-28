@@ -1,6 +1,6 @@
 # Collections API: what the MCP server needs to add
 
-For Bar, and for the coding agent that builds this. The UI side is finished on the branch `feat/collections`. The server side below is not started.
+For Bar, and for the coding agent that builds this. The UI side is finished and in `main`. The server side below is not started. [server-work-for-bar.md](server-work-for-bar.md) has an overview of everything the UI needs.
 
 **Goal (F-04):** users group documents into named collections, such as "נהלי HR" or "צוות Hydra". A document can be in several collections, or in none.
 

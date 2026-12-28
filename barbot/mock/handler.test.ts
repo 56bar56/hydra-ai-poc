@@ -85,4 +85,32 @@ describe('mock API', () => {
     expect((await call(`/collections/${id}`, { method: 'DELETE' })).status).toBe(204)
     expect(Object.keys(await members())).toEqual(['col-1', 'col-2'])
   })
+
+  it('replaces a document and takes the old text out of search', async () => {
+    const replace = async (id: string, file: File) => {
+      const body = new FormData()
+      body.append('file', file)
+      return call(`/documents/${id}/replacement`, { method: 'POST', body })
+    }
+    expect((await replace('doc-3', new File(['x'], 'a.exe'))).status).toBe(415)
+    expect((await replace('doc-3', new File(['new'], 'new.md'))).status).toBe(202)
+    expect(await find('doc-3')).toMatchObject({ name: 'Deployment Guide.docx', version: 1, replacement: { status: 'processing' } })
+    expect(await json<SearchHit[]>('/search?q=rollback')).toHaveLength(1)
+
+    time += 4000
+    expect(await find('doc-3')).toMatchObject({ name: 'new.md', type: 'md', version: 2, status: 'ready', replacement: null })
+    expect(await json<SearchHit[]>('/search?q=rollback')).toHaveLength(0)
+    expect(await (await call('/documents/doc-3/content')).text()).toBe('new')
+    expect((await replace('doc-3', new File(['new'], 'again.md'))).status).toBe(409)
+
+    // A cancelled version is never used.
+    await replace('doc-3', new File(['newer'], 'newer.md'))
+    expect((await call('/documents/doc-3/replacement', { method: 'DELETE' })).status).toBe(204)
+    time += 4000
+    expect(await find('doc-3')).toMatchObject({ name: 'new.md', version: 2, replacement: null })
+
+    // A failed document has no version to keep.
+    await replace('doc-6', new File(['open'], 'open.pdf'))
+    expect(await find('doc-6')).toMatchObject({ name: 'open.pdf', status: 'processing', version: 1, replacement: null })
+  })
 })
