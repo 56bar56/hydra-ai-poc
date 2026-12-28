@@ -4,6 +4,7 @@ Every call to the file library. For how it all fits together, read the [harness 
 
 - **Address:** `http://127.0.0.1:3717`
 - **Header on every call:** `Authorization: Bearer <token>`
+- **`<token>`** is the shared token on a developer's computer, or the login of a person. See [With a login](../README.md#with-a-login)
 - **Answers:** JSON
 - **Try it in a browser:** http://127.0.0.1:3717/docs
 - **Machine-readable (OpenAPI):** http://127.0.0.1:3717/docs-json
@@ -186,6 +187,8 @@ These follow the contract in [barbot/README.md](../../barbot/README.md). The typ
 | `PUT /api/feedback/{id}` | `204`. Saves the rating of an answer, or replaces it. The format is in [answer-feedback.md](../../docs/answer-feedback.md) |
 | `GET /api/feedback` | All feedback, last saved first |
 | `DELETE /api/feedback/{id}` | `204`. `404` if there is none |
+| `GET /api/me` | The person who is logged in: `id`, `name`, `email` and `canLogOut` |
+| `POST /api/logout` | `204`. Ends the login in the login system. The login proxy must still forget it, at `/oauth2/sign_out` |
 | `GET /api/documents/{id}/content` | The original file, as a download |
 | `GET /api/documents/{id}/passages` | The text in order, by page, slide, sheet or heading. `409` if it is not ready |
 | `GET /api/search?q=` | [Search](#search) |
@@ -341,14 +344,15 @@ With `file_ids`, `search_files` and `list_files` use only those files, and `tota
 ## Error codes
 
 ```json
-{ "error": { "code": "UNAUTHORIZED", "message": "Send the header \"Authorization: Bearer <token>\" with the correct token." } }
+{ "error": { "code": "UNAUTHORIZED", "message": "The login has expired. Log in and try again." } }
 ```
 
 | Code | Status | What to do |
 |---|---|---|
 | `INVALID_INPUT` | 400 | Fix the value named in the message |
 | `PAGE_OUT_OF_RANGE` | 400 | Use a page in the range given in the message |
-| `UNAUTHORIZED` | 401 | Send the correct token |
+| `UNAUTHORIZED` | 401 | Log in again, or send the correct token |
+| `LOGIN_UNAVAILABLE` | 503 | The login system does not answer. Try again soon |
 | `HOST_NOT_ALLOWED` | 403 | Call the server as `127.0.0.1` or `localhost` |
 | `ORIGIN_NOT_ALLOWED` | 403 | Add the web page's address to `allowedOrigins` |
 | `FILE_NOT_FOUND` | 404 | Refresh the list. The file was deleted, or an in-memory library restarted |

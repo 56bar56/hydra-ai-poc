@@ -5,6 +5,7 @@ import { Agent } from '../src/agent.ts';
 import { createApp } from '../src/app.ts';
 import type { Config, ModelConfig } from '../src/config.ts';
 import type { Source } from '../src/events.ts';
+import { createLoginCheck } from '../src/login.ts';
 import { Models } from '../src/models.ts';
 import type { Tools } from '../src/tools.ts';
 
@@ -109,7 +110,7 @@ beforeEach(async () => {
   };
   const models = new Models(config);
   const agent = new Agent(config, models, async () => tools);
-  url = await listen(createServer(createApp(agent, models, TOKEN, null)));
+  url = await listen(createServer(createApp(agent, models, createLoginCheck({ token: TOKEN }), null)));
 });
 
 afterEach(async () => {

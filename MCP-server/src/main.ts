@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { loadConfig, loadDatabaseUrl, loadToken } from './config.ts';
+import { loadAccess, loadConfig, loadDatabaseUrl } from './config.ts';
 import { ConfigError } from './library/errors.ts';
 
 try {
@@ -9,9 +9,9 @@ try {
     const { startStdio } = await import('./stdio.ts');
     await startStdio({ config, databaseUrl });
   } else {
-    const token = loadToken();
+    const access = loadAccess(config);
     const { createHttpApp } = await import('./http.ts');
-    const app = await createHttpApp({ config, databaseUrl, token });
+    const app = await createHttpApp({ config, databaseUrl, access });
     await app.listen(config.port, config.host).catch(async (error: NodeJS.ErrnoException) => {
       await app.close();
       if (error.code !== 'EADDRINUSE') throw error;

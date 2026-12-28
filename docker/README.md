@@ -1,11 +1,11 @@
 # Run everything with Docker
 
-One command starts the UI, the agent, the MCP server, PostgreSQL and Ollama with its models. You need only [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+One command starts the UI, the login, the agent, the MCP server, PostgreSQL and Ollama with its models. You need only [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 
 ## First time
 
 1. In the main folder, copy `.env.example` to `.env`.
-2. Set `LIBRARY_API_TOKEN` to any secret of at least 16 letters and digits.
+2. Make up the two secrets and the password at the top of the file. `LOGIN_COOKIE_SECRET` must have exactly 32 letters and digits.
 3. If the computer has an NVIDIA graphics card, remove the `#` from the two `COMPOSE_` lines. Without it, answers are much slower.
 4. Open Docker Desktop and run:
 
@@ -13,7 +13,46 @@ One command starts the UI, the agent, the MCP server, PostgreSQL and Ollama with
    docker compose up -d
    ```
 
-The first run downloads several GB and can take a long time. When the command ends, open **http://localhost:8080**.
+The first run downloads several GB and can take a long time. When the command ends, open **http://localhost:8080**. Use `localhost` and not `127.0.0.1`, because the login only knows that name.
+
+## Log in
+
+A login server with two made-up people is included: `dana` and `omer`. Both have the password `DEMO_PASSWORD` from `.env`. The login page is in the language of the browser, Hebrew or English, and has a list to change it.
+
+After changing `DEMO_PASSWORD`, `LOGIN_CLIENT_SECRET`, a port or [realm.json](login-server/realm.json), run `docker compose up -d --force-recreate login-server login`.
+
+### Use the login system of the organisation
+
+It must support OpenID Connect. Register the app there as a confidential web client:
+
+| Setting there | Value |
+|---|---|
+| Redirect address | `http://localhost:8080/oauth2/callback` |
+| Scopes | `openid profile email` |
+| Sign the login (ID token) with | RS256, PS256, ES256 or EdDSA |
+
+Then add these to `.env`, with the addresses from the login system's `/.well-known/openid-configuration`:
+
+| In `.env` | Name in that page |
+|---|---|
+| `LOGIN_ISSUER` | `issuer`, exactly as written there |
+| `LOGIN_PAGE_URL` | `authorization_endpoint` |
+| `LOGIN_TOKEN_URL` | `token_endpoint` |
+| `LOGIN_KEYS_URL` | `jwks_uri` |
+| `LOGIN_LOGOUT_URL` | `end_session_endpoint`. Leave it empty if there is none |
+| `LOGIN_CLIENT_ID` and `LOGIN_CLIENT_SECRET` | They are given when you register the app |
+
+Everyone who can log in there can use the app. The test login server still runs, but is not used.
+
+This setup is for one computer. To open the app to other computers it needs HTTPS, and then `OAUTH2_PROXY_COOKIE_SECURE` must be `"true"`.
+
+### Check that nothing is open without a login
+
+```
+node --env-file=.env docker/test/login.mjs
+```
+
+It logs in like a browser and tries to get around the login. It needs Node 24 and the running project. GitHub runs it on every pull request, with small stand-ins for the models.
 
 ## Every day
 
@@ -23,7 +62,7 @@ The first run downloads several GB and can take a long time. When the command en
 | `docker compose up -d --build` | Starts everything after a code change |
 | `docker compose down` | Stops everything. The models and the library stay |
 | `docker compose ps` | Shows what is running |
-| `docker compose logs -f agent` | Shows the log of one part: `ui`, `agent`, `mcp-server`, `postgres`, `ollama` or `models` |
+| `docker compose logs -f agent` | Shows the log of one part: `login`, `login-server`, `ui`, `agent`, `mcp-server`, `postgres`, `ollama` or `models` |
 
 **The library stays after a restart.** It has two parts that belong together: the database `docker_library` in the `postgres` volume, and the copies of the original files in the `library-files` volume. Back up, move or delete both together, while the MCP server is stopped. See [MCP-server/README.md](../MCP-server/README.md#where-the-library-is-kept).
 
@@ -60,16 +99,16 @@ Uploaded files stay. To see which model is used, run `docker compose logs models
 ## How it fits together
 
 ```
-Browser ──> ui (nginx, port 8080) ──> agent ──> ollama
-                     │                  │          ▲
-                     └──> mcp-server <──┘          │
-                              └────────────────────┘
+Browser ──> login (port 8080) ──> ui (nginx) ──> agent ──> ollama
+   │                                  │            │          ▲
+   └──> login-server (port 8081)      └──> mcp-server <──┘    │
+                                              └───────────────┘
 ```
 
-- Only `ui` and `postgres` can be reached from outside Docker, and only from this computer.
+- Only `login`, `login-server` and `postgres` can be reached from outside Docker, and only from this computer.
+- `login` lets only people who are logged in through, and adds proof of who they are to each call. It never reaches the page. `mcp-server` and `agent` check it again. See [the decision](../docs/adr/0002-organisation-login.md).
 - `mcp-server` keeps the library in `postgres`, and the copies of the original files in the `library-files` volume.
 - `database` makes the MCP server's database when it is missing, and then stops.
-- `ui` adds the token to each request, so it never reaches the browser.
 - `models` downloads the models that are missing, and then stops. This is normal.
 - After a change in `agent/agent.config.json` or `agent/instructions.md`, run `docker compose restart agent`. After a change in `agent/Modelfile`, run `docker compose up -d --force-recreate models`.
 - Development without Docker works as before, and both can run at the same time. Each has its own library: development uses the database `library` and a folder in `MCP-server`.
@@ -79,7 +118,7 @@ Browser ──> ui (nginx, port 8080) ──> agent ──> ollama
 On the computer with internet, after everything has run once:
 
 ```
-docker save -o images.tar knowledge-ai-ui knowledge-ai-agent knowledge-ai-mcp-server pgvector/pgvector:1.0.0-pg18-trixie ollama/ollama:0.40.19
+docker save -o images.tar knowledge-ai-ui knowledge-ai-agent knowledge-ai-mcp-server pgvector/pgvector:1.0.0-pg18-trixie ollama/ollama:0.40.19 quay.io/oauth2-proxy/oauth2-proxy:v7.15.6 quay.io/keycloak/keycloak:26.8.4
 docker run --rm -v knowledge-ai_ollama:/models -v "${PWD}:/out" --entrypoint tar ollama/ollama:0.40.19 -cf /out/models.tar -C /models .
 ```
 
@@ -105,8 +144,10 @@ docker compose -p knowledge-ai-check down -v
 | Problem | What to do |
 |---|---|
 | `failed to connect to the docker API` | Open Docker Desktop and wait until it has started |
-| `port is already allocated` | Set another `UI_PORT` or `POSTGRES_PORT` in `.env` |
+| `port is already allocated` | Set another `UI_PORT`, `LOGIN_PORT` or `POSTGRES_PORT` in `.env` |
+| The login page does not open, or comes back again and again | Open the app at `localhost`, not `127.0.0.1`. Then run `docker compose logs login login-server` |
+| Every call is refused after the login | `LOGIN_ISSUER` must be exactly the `issuer` of the login system. Run `docker compose logs mcp-server` |
 | `mcp-server` keeps restarting | Run `docker compose logs mcp-server`. It says what to fix, for example that another server is using the library |
 | An error about `nvidia` or `gpu` | Put the `#` back before the two `COMPOSE_` lines in `.env` |
-| `service "models" didn't complete successfully` | Run `docker compose logs models`. Usually `LIBRARY_API_TOKEN` is not set in `.env`, the name in `CHAT_MODEL` is wrong, the model has no tools label, or there is no internet for the download |
+| `service "models" didn't complete successfully` | Run `docker compose logs models`. Usually a secret is missing in `.env`, the name in `CHAT_MODEL` is wrong, the model has no tools label, or there is no internet for the download |
 | Answers are very slow | Run `docker compose exec ollama ollama ps`. It shows whether the graphics card is used |

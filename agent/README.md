@@ -26,7 +26,7 @@ ollama create knowledge-ai -f Modelfile
 pnpm install
 ```
 
-Copy `.env.example` to `.env` and set `LIBRARY_API_TOKEN` to the same secret as in `MCP-server/.env`. Then:
+Copy `.env.example` to `.env` and set `LIBRARY_API_TOKEN` to the same secret as in `MCP-server/.env`. To let people log in instead, use the same `LOGIN_` settings as [the MCP server](../MCP-server/README.md#with-a-login). The agent then calls the MCP server as the person who asked. Then:
 
 ```sh
 pnpm start

@@ -120,6 +120,8 @@ describe('HTTP mode', () => {
       '/api/files',
       '/api/files/{id}',
       '/api/files/{id}/content',
+      '/api/logout',
+      '/api/me',
       '/api/search',
       '/api/storage',
     ]);

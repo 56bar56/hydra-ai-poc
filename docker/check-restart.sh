@@ -1,13 +1,15 @@
 #!/bin/sh
 # Checks that a document and its original survive when the MCP server is killed and its container is
-# replaced. Uses docker-compose.yml as it is, but as a separate project, so it does not touch your library.
+# replaced. Uses docker-compose.yml with one change, see docker/test/restart.yml. It is a separate project,
+# so it does not touch your library.
 # Needs no models: without them the document is not indexed, but it is still saved.
 set -eu
 cd "$(dirname "$0")/.."
 
 export COMPOSE_PROJECT_NAME=knowledge-ai-check
+export COMPOSE_PATH_SEPARATOR=:
+export COMPOSE_FILE=docker-compose.yml:docker/test/restart.yml
 export POSTGRES_PORT="${CHECK_POSTGRES_PORT:-5999}"
-export LIBRARY_API_TOKEN=only-for-this-check
 export POSTGRES_PASSWORD=only-for-this-check
 
 start_server() {

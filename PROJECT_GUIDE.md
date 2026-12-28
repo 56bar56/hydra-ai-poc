@@ -22,6 +22,7 @@ This is a POC for a local demo.
 | UI: Replacing a document with a new version | Working with the MCP server. See [docs/document-versions-api.md](docs/document-versions-api.md) |
 | UI: Choosing which documents a question searches | Working with the agent and the MCP server. See [docs/question-scope-api.md](docs/question-scope-api.md) |
 | UI: Search screen | Working with the MCP server |
+| Login | Works with Docker, see [docker/README.md](docker/README.md#log-in). Everyone who logs in can still do everything |
 | Feedback on answers | Working with the MCP server, but always kept in memory. The table it needs is in [docs/answer-feedback.md](docs/answer-feedback.md) |
 | MCP server | Working; the library stays after a restart |
 | API for files, search and storage | Implemented in the MCP server |
@@ -42,7 +43,7 @@ Owners are listed in the [README](README.md#parts). Add your name when you take 
 - The chat model is chosen in a **config file**. Any server with an OpenAI-compatible completions API should work.
 - Supported files: `.docx`, `.xlsx`, `.pdf`, `.md`, `.pptx`.
 - Hebrew and English are both supported, in the interface and in the documents.
-- There is no login in the POC.
+- With Docker, people **log in with the organisation's login system**, through OpenID Connect. A test login server with made-up people is included. The login only says who someone is; roles and workspaces are planned in [issue #17](https://github.com/56bar56/hydra-ai-poc/issues/17). Development on one computer needs no login. See [the decision](docs/adr/0002-organisation-login.md).
 - Everything starts with one `docker compose` command, including a model and preloaded knowledge.
 
 ## Proposed, not agreed yet

@@ -15,7 +15,7 @@ Browser ── UI (React) ──> agent loop ──> model (local, or online wit
               └──────> MCP server (NestJS) ──> DB
 ```
 
-Only the MCP server talks to the DB.
+Only the MCP server talks to the DB. With Docker, people log in before they reach any of this, see [docker/README.md](docker/README.md#log-in).
 
 ## Parts
 

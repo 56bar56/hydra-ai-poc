@@ -250,7 +250,8 @@ MCP tools return errors as a result with `isError: true`. The API returns `{ "er
 | Code | HTTP | When |
 |---|---|---|
 | `INVALID_INPUT` | 400 | A value is missing or wrong |
-| `UNAUTHORIZED` | 401 | The token is missing or wrong |
+| `UNAUTHORIZED` | 401 | The login or the token is missing, wrong or expired |
+| `LOGIN_UNAVAILABLE` | 503 | The login system does not answer |
 | `HOST_NOT_ALLOWED`, `ORIGIN_NOT_ALLOWED` | 403 | The call used an unknown address, or came from an unknown website |
 | `ROUTE_NOT_FOUND` | 404 | The API has no such route |
 | `PATH_NOT_ALLOWED` | n/a | The path is outside the allowed folders |
@@ -278,7 +279,7 @@ MCP tools return errors as a result with `isError: true`. The API returns `{ "er
 ## 10. Security and logging
 
 - The server listens on `127.0.0.1` only. In Docker it listens on all addresses of its container, but its port is not published, so only the other containers can reach it.
-- `/api` and `/mcp` need the token. The server refuses to start in HTTP mode without one of at least 16 characters. The Swagger page needs no token, but calls made from it do. Stdio mode does not use a token.
+- `/api` and `/mcp` need the login of a person, or on a developer's computer the shared token of at least 16 characters. The server refuses to start in HTTP mode without one of them. The Swagger page needs no token, but calls made from it do. Stdio mode does not use a token.
 - Both check the `Host` and `Origin` headers. Browser origins used by the harness are listed in the config.
 - All logs go to stderr. Nest writes most log levels to stdout by default, so we need our own logger.
 - Logs never contain file text, search queries or the token.

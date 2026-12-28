@@ -1,0 +1,116 @@
+{
+  "realm": "mazal",
+  "displayName": "MAZAL AI",
+  "enabled": true,
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 300,
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "he",
+    "en"
+  ],
+  "defaultLocale": "he",
+  "localizationTexts": {
+    "he": {
+      "loginAccountTitle": "התחברות ל-MAZAL AI",
+      "loginTitle": "התחברות ל-{0}",
+      "loginTitleHtml": "{0}",
+      "usernameOrEmail": "שם משתמש או מייל",
+      "username": "שם משתמש",
+      "email": "מייל",
+      "password": "סיסמה",
+      "showPassword": "הצגת הסיסמה",
+      "hidePassword": "הסתרת הסיסמה",
+      "doLogIn": "התחברות",
+      "doCancel": "ביטול",
+      "doContinue": "המשך",
+      "doClickHere": "לחצו כאן",
+      "doTryAgain": "ניסיון חוזר",
+      "doTryAnotherWay": "דרך אחרת",
+      "rememberMe": "זכירת ההתחברות",
+      "requiredFields": "שדות חובה",
+      "languages": "שפות",
+      "locale_he": "עברית",
+      "locale_en": "English",
+      "restartLoginTooltip": "התחלה מחדש",
+      "invalidUserMessage": "שם המשתמש או הסיסמה לא נכונים.",
+      "invalidUsernameOrEmailMessage": "שם המשתמש או המייל לא נכונים.",
+      "invalidPasswordMessage": "הסיסמה לא נכונה.",
+      "accountTemporarilyDisabledMessage": "שם המשתמש או הסיסמה לא נכונים.",
+      "accountDisabledMessage": "החשבון לא פעיל. פנו למנהל המערכת.",
+      "loginTimeout": "עבר זמן רב מדי. ההתחברות מתחילה מחדש.",
+      "expiredCodeMessage": "עבר זמן רב מדי. התחברו שוב.",
+      "cookieNotFoundMessage": "ההתחברות לא נמצאה. ודאו שהדפדפן מאפשר עוגיות, והתחברו שוב.",
+      "alreadyLoggedIn": "אתם כבר מחוברים.",
+      "pageExpiredTitle": "פג תוקף הדף",
+      "pageExpiredMsg1": "להתחלה מחדש",
+      "pageExpiredMsg2": "להמשך ההתחברות",
+      "errorTitle": "משהו השתבש",
+      "errorTitleHtml": "משהו השתבש",
+      "backToApplication": "חזרה ל-MAZAL AI",
+      "unexpectedErrorHandlingRequestMessage": "ההתחברות נכשלה בגלל שגיאה. נסו שוב.",
+      "logoutConfirmTitle": "התנתקות",
+      "logoutConfirmHeader": "להתנתק?",
+      "doLogout": "התנתקות"
+    },
+    "en": {
+      "loginAccountTitle": "Log in to MAZAL AI",
+      "doLogIn": "Log in"
+    }
+  },
+  "clients": [
+    {
+      "clientId": "mazal",
+      "name": "MAZAL AI",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${LOGIN_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:${UI_PORT}/oauth2/callback"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "dana",
+      "firstName": "דנה",
+      "lastName": "לוי",
+      "email": "dana@example.org",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "omer",
+      "firstName": "Omer",
+      "lastName": "Katz",
+      "email": "omer@example.org",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

@@ -151,6 +151,16 @@ export interface SavedFeedback extends AnswerFeedback {
   savedAt: string
 }
 
+/** The person who is logged in. */
+export interface Me {
+  /** Never changes. */
+  id: string
+  name: string
+  email: string | null
+  /** False on a developer's computer, where there is no login. */
+  canLogOut: boolean
+}
+
 export interface TokenUsage {
   usedTokens: number
   /** null when no limit is configured. */

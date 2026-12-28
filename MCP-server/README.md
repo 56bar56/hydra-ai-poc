@@ -30,6 +30,19 @@ pnpm start
 
 Environment variables with these names also work, and are used instead of the file when both are set.
 
+### With a login
+
+The shared token is only for development on one computer. To let people log in, set these **instead of** `LIBRARY_API_TOKEN`:
+
+| Variable           | Meaning                                                 |
+| ------------------ | ------------------------------------------------------- |
+| `LOGIN_ISSUER`     | The login system, exactly as in the `iss` of its logins |
+| `LOGIN_CLIENT_ID`  | Our app there. Logins for other apps are refused        |
+| `LOGIN_KEYS_URL`   | The address of its public keys (`jwks_uri`)             |
+| `LOGIN_LOGOUT_URL` | Optional. Where to end a login (`end_session_endpoint`) |
+
+Every call to `/api` and `/mcp` then needs the ID token of a person as `Authorization: Bearer <token>`. If the login system does not answer, nobody is let in. The server refuses to start with both ways set, or with the shared token when `host` lets other computers in. [Docker Compose](../docker/README.md#log-in) sets all of this. The reasons are in [the decision](../docs/adr/0002-organisation-login.md).
+
 The API documentation is at http://127.0.0.1:3717/docs. To use it with the UI, see [Connect the UI](docs/harness-guide.md#connect-the-ui-barbot).
 
 ## Where the library is kept

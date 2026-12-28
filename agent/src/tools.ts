@@ -38,9 +38,9 @@ export interface FileList {
 }
 
 /** Connects to the MCP server. Tools that are not allowed are hidden, and calling them fails. */
-export async function connectTools(url: string, token: string, allowed: string[]): Promise<Tools> {
+export async function connectTools(url: string, authorization: string, allowed: string[]): Promise<Tools> {
   const client = new Client({ name: 'hydra-agent', version: '0.1.0' });
-  const requestInit = { headers: { authorization: `Bearer ${token}` } };
+  const requestInit = { headers: { authorization } };
   await client.connect(new StreamableHTTPClientTransport(new URL(url), { requestInit }));
   const { tools } = await client.listTools();
   return {

@@ -162,3 +162,10 @@ export class SavedFeedbackDto extends FeedbackDto {
   @ApiProperty({ type: String, format: 'uuid' }) id!: string;
   @ApiProperty({ type: String, format: 'date-time' }) savedAt!: string;
 }
+
+export class MeDto {
+  @ApiProperty({ type: String }) id!: string;
+  @ApiProperty({ type: String }) name!: string;
+  @ApiProperty({ type: String, nullable: true }) email!: string | null;
+  @ApiProperty({ type: Boolean, description: 'False when there is no login system' }) canLogOut!: boolean;
+}

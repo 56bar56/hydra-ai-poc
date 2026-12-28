@@ -1,4 +1,4 @@
-# The web server of the UI. The token is filled in when the container starts.
+# The web server of the UI. Only the login proxy can reach it, so everyone who comes here is logged in.
 
 # Requests from another website are refused: Origin must be missing, or have the same address as Host.
 map "$http_origin|$http_host" $is_foreign {
@@ -28,8 +28,7 @@ server {
   set $agent http://agent:3718;
   set $mcp_server http://mcp-server:3717;
 
-  # The token is added here, so it never reaches the browser.
-  proxy_set_header Authorization "Bearer ${LIBRARY_API_TOKEN}";
+  # The login proxy sets Authorization to the person's login. It passes through, and both servers check it.
   proxy_set_header Origin "";
   proxy_http_version 1.1;
   proxy_set_header Connection "";
