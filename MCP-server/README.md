@@ -58,7 +58,7 @@ The server only deletes files that the library made in this folder. It never cha
 
 When the server starts, it also finishes what was interrupted:
 
-- A new document that was waiting or being indexed is indexed again from the beginning. It waits up to 5 minutes for Ollama to start. If our copy of it is missing or damaged, it is marked `failed`.
+- A new document that was waiting or being indexed continues from its last saved progress. It waits up to 5 minutes for Ollama to start. If our copy of it is missing or damaged, it is marked `failed`.
 - A document that was being replaced keeps its old version. Upload the new version again.
 
 ### Try it without a database

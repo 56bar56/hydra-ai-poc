@@ -166,7 +166,36 @@ export class PostgresStore implements LibraryStore {
       await deleteChunks(client, file.id);
       await insertSections(client, file.id, content.sections);
       await insertChunks(client, file.id, content.chunks);
+      await client.query('DELETE FROM saved_progress WHERE file_id = $1', [file.id]);
     });
+  }
+
+  async saveProgress(fileId: string, key: string, start: number, embeddings: number[][]): Promise<void> {
+    await this.#transaction(async (client) => {
+      await client.query('DELETE FROM saved_progress WHERE file_id = $1 AND key <> $2', [fileId, key]);
+      await client.query(
+        `INSERT INTO saved_progress (file_id, position, key, embedding)
+         SELECT f.id, saved.position, $2, saved.embedding
+         FROM files f, unnest($3::integer[], $4::vector[]) AS saved (position, embedding)
+         WHERE f.id = $1
+         ON CONFLICT (file_id, position) DO UPDATE SET embedding = excluded.embedding`,
+        [fileId, key, embeddings.map((_, i) => start + i), embeddings.map(toVector)],
+      );
+    });
+  }
+
+  async getProgress(fileId: string, key: string): Promise<number[][]> {
+    const { rows } = await this.#read<{ embedding: string }>(
+      'SELECT embedding::text FROM saved_progress WHERE file_id = $1 AND key = $2 ORDER BY position',
+      [fileId, key],
+    );
+    return rows.map(({ embedding }) => JSON.parse(embedding) as number[]);
+  }
+
+  async deleteProgress(fileId: string): Promise<void> {
+    await this.#hold.write((client) =>
+      client.query('DELETE FROM saved_progress WHERE file_id = $1', [fileId]),
+    );
   }
 
   async getSections(fileId: string): Promise<Section[]> {

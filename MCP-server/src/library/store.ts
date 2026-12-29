@@ -29,6 +29,18 @@ export interface LibraryStore {
    * Must throw if the file has been deleted.
    */
   commitContent(file: FileRecord, content: FileContent): Promise<void>;
+
+  // Indexing saves its vectors as they are made, so it can continue after a restart. Until commitContent
+  // they are not content: no search or read finds them. commitContent and deleteFile remove them.
+  /**
+   * Saves the vectors of the chunks from position `start`. `key` stands for exactly what is being indexed,
+   * so this removes progress that was saved with another key. Does nothing if the file no longer exists.
+   */
+  saveProgress(fileId: string, key: string, start: number, embeddings: number[][]): Promise<void>;
+  /** The vectors saved with this key, from position 0. */
+  getProgress(fileId: string, key: string): Promise<number[][]>;
+  deleteProgress(fileId: string): Promise<void>;
+
   getSections(fileId: string): Promise<Section[]>;
   /** Removes the record, sections and chunks, and takes the file out of its collections. Returns false if there was no such file. */
   deleteFile(id: string): Promise<boolean>;

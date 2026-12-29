@@ -186,6 +186,51 @@ export const STORE_CHECKS: Record<string, (store: LibraryStore) => Promise<void>
     assert.deepEqual(await wordHits(store, 'late'), []);
   },
 
+  'keeps saved progress until the content is complete': async (store) => {
+    const file = record({ status: 'processing' });
+    const other = record({ status: 'processing' });
+    for (const each of [file, other]) await store.createFile(each);
+    assert.deepEqual(await store.getProgress(file.id, 'a'), []);
+    await store.saveProgress(file.id, 'a', 0, [vector(1), vector(2)]);
+    await store.saveProgress(other.id, 'a', 0, [vector(9)]);
+    await store.saveProgress(file.id, 'a', 2, [vector(3)]);
+    await store.saveProgress(file.id, 'a', 2, [vector(4)]); // the same step again
+    assert.deepEqual(await store.getProgress(file.id, 'a'), [vector(1), vector(2), vector(4)]);
+
+    // It is not content yet.
+    assert.deepEqual(await store.searchByMeaning(vector(1), 10), []);
+    assert.deepEqual(await store.getSections(file.id), []);
+
+    await store.commitContent({ ...file, status: 'ready' }, content(file.id, ['done']));
+    assert.deepEqual(await store.getProgress(file.id, 'a'), []);
+    assert.deepEqual(await store.getProgress(other.id, 'a'), [vector(9)]);
+  },
+
+  'never mixes saved progress of different content': async (store) => {
+    const file = record({ status: 'processing' });
+    await store.createFile(file);
+    await store.saveProgress(file.id, 'a', 0, [vector(1), vector(2)]);
+    assert.deepEqual(await store.getProgress(file.id, 'b'), []);
+    await store.saveProgress(file.id, 'b', 0, [vector(3)]);
+    assert.deepEqual(await store.getProgress(file.id, 'b'), [vector(3)]);
+    assert.deepEqual(await store.getProgress(file.id, 'a'), []);
+  },
+
+  'removes saved progress, also with its file': async (store) => {
+    const file = record({ status: 'processing' });
+    await store.createFile(file);
+    await store.saveProgress(file.id, 'a', 0, [vector(1)]);
+    await store.deleteProgress(file.id);
+    assert.deepEqual(await store.getProgress(file.id, 'a'), []);
+
+    await store.saveProgress(file.id, 'a', 0, [vector(1)]);
+    await store.deleteFile(file.id);
+    await store.saveProgress(file.id, 'a', 1, [vector(2)]); // too late, so it is ignored
+    assert.deepEqual(await store.getProgress(file.id, 'a'), []);
+    await store.createFile(file);
+    assert.deepEqual(await store.getProgress(file.id, 'a'), []);
+  },
+
   'deletes everything about a file': async (store) => {
     const file = await add(store, ['secret words']);
     const other = await add(store, ['other words']);

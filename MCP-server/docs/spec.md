@@ -68,11 +68,17 @@ On start, before it accepts calls, the server looks for what the last run did no
 
 | Found | What happens |
 |---|---|
-| A new file that was waiting or being indexed | It is indexed again from our copy, from the beginning. If Ollama is not running yet, it waits up to 5 minutes for it |
+| A new file that was waiting or being indexed | It continues from the last saved progress, as described below. If Ollama is not running yet, it waits up to 5 minutes for it |
 | The same, but our copy is missing or damaged | It is marked `failed` with `ORIGINAL_MISSING`. Adding the file again repairs it, under the same ID |
 | A ready file that was being replaced | The old version stays in use, and the unfinished new one is dropped |
 | A failed file or a failed replacement | Nothing changes |
 | A copy that belongs to no file or to an old version, or an upload that was not added yet | It is removed. Links are not followed, and files that the library did not name itself stay |
+
+Making the vectors is the slow part of indexing, so they are saved after every batch of 16 passages. After a restart, the text is read from our copy again, and only the missing vectors are made. A retry of a failed file does the same.
+
+- Saved vectors are used only if the embedding model and all the passages, as they are split now, are exactly the same. Otherwise indexing starts from the beginning.
+- Until the file is `ready`, they are not content: they cannot be searched or read.
+- They are removed when the file is complete, is deleted or gets other content. A failed file keeps them for a retry.
 
 If the server cannot connect to PostgreSQL when it starts, it exits and says how to fix it. It never uses the in-memory store instead.
 
@@ -201,7 +207,7 @@ The harness calls `GET /api/files/{id}` about once a second:
 
 - `status` is `processing`, `ready` or `failed`.
 - `stage` is `extracting`, `chunking` or `embedding`.
-- `percent` covers the whole job and never goes down.
+- `percent` covers the whole job and never goes down, also after a restart. A retry of a failed file starts from 0.
 - When `status` is `failed`, `error` has a code and a message.
 - Only `ready` files can be read or searched.
 - `warnings` lists things the user should know, such as pages without text.

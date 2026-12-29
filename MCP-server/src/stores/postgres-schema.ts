@@ -125,6 +125,18 @@ export const SCHEMA_UPDATES: readonly string[] = [
   ALTER TABLE chunks DROP COLUMN words;
   ANALYZE words, chunk_words;
   `,
+  // Lets indexing continue after a restart.
+  `
+  -- The vectors of a document that is still being indexed. They move to chunks when it is complete.
+  CREATE TABLE saved_progress (
+    file_id text NOT NULL REFERENCES files ON DELETE CASCADE,
+    position integer NOT NULL,
+    -- Stands for the exact texts and model. Vectors with another key must not be used.
+    key text NOT NULL,
+    embedding vector(1024) NOT NULL,
+    PRIMARY KEY (file_id, position)
+  );
+  `,
 ];
 
 /** Long, because an update may have to change every row of a large library. */

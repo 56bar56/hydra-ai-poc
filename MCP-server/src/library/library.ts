@@ -2,8 +2,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { constants, createReadStream } from 'node:fs';
 import { access, mkdir, open, readdir, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
-import { splitIntoChunks } from './chunker.ts';
+import { setImmediate as nextTurn, setTimeout as sleep } from 'node:timers/promises';
+import { splitIntoChunks, type TextChunk } from './chunker.ts';
 import { cleanText, queryTerms, toSearchText } from './clean-text.ts';
 import type { Embedder } from './embedder.ts';
 import { ConfigError, describeError, LibraryError } from './errors.ts';
@@ -140,7 +140,8 @@ Set "filesFolder" in library.config.json to a folder that this server may write 
     const copy = this.#copyPath(file);
     const isIntact = (await hashFile(copy).catch(() => null)) === file.sha256;
     if (isIntact) {
-      await this.#start(newRecord(file), copy, { modelDeadline: Date.now() + MODEL_WAIT_MS });
+      const again = { ...newRecord(file), progress: file.progress };
+      await this.#start(again, copy, { modelDeadline: Date.now() + MODEL_WAIT_MS });
       return;
     }
     const error = new LibraryError(
@@ -533,6 +534,7 @@ Set "filesFolder" in library.config.json to a folder that this server may write 
           await this.#store.updateFile(newFile.id, { replacement });
           return { ...newFile, version: existing.version + 1 };
         }
+        if (existing && existing.sha256 !== newFile.sha256) await this.#store.deleteProgress(newFile.id);
         if (existing) await this.#store.updateFile(newFile.id, newFile);
         else await this.#store.createFile(newFile);
         return newFile;
@@ -582,7 +584,8 @@ Set "filesFolder" in library.config.json to a folder that this server may write 
     try {
       const report = async (stage: Progress['stage'], percent: number) => {
         signal.throwIfAborted();
-        const progress = { stage, percent };
+        // After a restart, the first steps are done again. The user must not see that as going back.
+        const progress = { stage, percent: Math.max(percent, file.progress?.percent ?? 0) };
         await save(async () => {
           await checkUnchanged();
           if (!(await isReplacement())) await this.#store.updateFile(file.id, { progress });
@@ -605,18 +608,35 @@ Set "filesFolder" in library.config.json to a folder that this server may write 
       const pieces = splitIntoChunks(extracted);
       const sections: Section[] = extracted.map(({ text, location }) => ({ text, location }));
 
+      const textsOf = (batch: TextChunk[]) =>
+        batch.map(({ location, text }) => cleanText([file.name, headingsOf(location), text].join('\n')));
+      const key = await progressKey(embedder.model, pieces, textsOf);
+      let saved: number[][] = [];
+      await save(async () => {
+        saved = await this.#store.getProgress(file.id, key);
+      });
+
       const chunks: Chunk[] = [];
       for (let start = 0; start < pieces.length; start += EMBED_BATCH) {
         const batch = pieces.slice(start, start + EMBED_BATCH);
-        const texts = batch.map((piece) =>
-          cleanText([file.name, headingsOf(piece.location), piece.text].join('\n')),
-        );
-        const vectors = await untilModelAnswers(modelDeadline, signal, () =>
-          this.#embedding.run({ order, size: pieces.length - start }, signal, async () => {
-            await report('embedding', 25 + Math.floor((start / pieces.length) * 74));
-            return embedder.embed(texts, signal);
-          }),
-        );
+        let vectors = saved.slice(start, start + EMBED_BATCH);
+        if (vectors.length === batch.length) {
+          await nextTurn(); // a long document must not keep other calls waiting
+        } else {
+          vectors = await untilModelAnswers(modelDeadline, signal, () =>
+            this.#embedding.run({ order, size: pieces.length - start }, signal, async () => {
+              await report('embedding', 25 + Math.floor((start / pieces.length) * 74));
+              const made = await embedder.embed(textsOf(batch), signal);
+              // Saved during the turn, because a job has to ask for its next turn right after this one.
+              await save(async () => {
+                await checkUnchanged();
+                // An unfinished new version is dropped when the server stops, so its progress is of no use.
+                if (!(await isReplacement())) await this.#store.saveProgress(file.id, key, start, made);
+              });
+              return made;
+            }),
+          );
+        }
         for (const [index, piece] of batch.entries()) {
           chunks.push({
             id: randomUUID(),
@@ -761,6 +781,20 @@ Set "filesFolder" in library.config.json to a folder that this server may write 
     this.#lock = result.catch(() => undefined);
     return result;
   }
+}
+
+/** Changes when the texts that are embedded, how they are split or the model change. */
+async function progressKey(
+  model: string,
+  pieces: TextChunk[],
+  textsOf: (batch: TextChunk[]) => string[],
+): Promise<string> {
+  const hash = createHash('sha256').update(JSON.stringify(model));
+  for (let start = 0; start < pieces.length; start += EMBED_BATCH) {
+    hash.update(JSON.stringify(textsOf(pieces.slice(start, start + EMBED_BATCH))));
+    await nextTurn(); // a long document must not keep other calls waiting
+  }
+  return hash.digest('hex');
 }
 
 type Turns = <T>(step: () => Promise<T>) => Promise<T>;

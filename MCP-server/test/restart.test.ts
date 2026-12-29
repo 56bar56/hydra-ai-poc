@@ -5,8 +5,9 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { FakeEmbedder, startApp, tempFolder, TOKEN, type TestApp } from './helpers/app.ts';
+import { FakeEmbedder, startApp, tempFolder, TOKEN, toVector, type TestApp } from './helpers/app.ts';
 import { createDatabase, SERVER_URL } from './helpers/database.ts';
+import { makePdf } from './helpers/pdf.ts';
 import { startProgram } from './helpers/program.ts';
 
 describe('a PostgreSQL library after a restart', () => {
@@ -217,6 +218,187 @@ describe('a PostgreSQL library after a restart', () => {
       model.close();
       await settings.remove();
     }
+  });
+});
+
+describe('a long document after the server was killed', () => {
+  const PAGES = 100; // one passage each
+  const SAVED = 48; // three batches
+  const pdf = makePdf(Array.from({ length: PAGES }, (_, i) => `Page ${i + 1} about topic${i * 7}`));
+  let database: Awaited<ReturnType<typeof createDatabase>>;
+  let folder: Awaited<ReturnType<typeof tempFolder>>;
+  let app: TestApp | undefined;
+  let id: string;
+
+  const start = async (embedder: FakeEmbedder) =>
+    (app = await startApp({ store: 'postgres', filesFolder: folder.path }, embedder, database.url));
+
+  // The model answers for the first three batches only, and then the server is killed.
+  beforeEach(async () => {
+    database = await createDatabase();
+    folder = await tempFolder();
+    let answers = 0;
+    const model = createServer((request, response) => {
+      let body = '';
+      request.on('data', (data) => (body += data));
+      request.on('end', () => {
+        if (++answers > SAVED / 16) return;
+        const { input } = JSON.parse(body) as { input: string[] };
+        response.end(JSON.stringify({ embeddings: input.map(toVector) }));
+      });
+    }).listen(0, '127.0.0.1');
+    await once(model, 'listening');
+    const settings = await tempFolder();
+    const ollamaUrl = `http://127.0.0.1:${(model.address() as AddressInfo).port}`;
+    const server = await startProgram(
+      settings.path,
+      { filesFolder: folder.path, embeddingModel: 'fake', ollamaUrl },
+      database.url,
+    );
+    try {
+      const body = new FormData();
+      body.append('file', new Blob([new Uint8Array(pdf)]), 'long.pdf');
+      const headers = { authorization: `Bearer ${TOKEN}` };
+      const response = await fetch(`${await server.url()}/api/files`, { method: 'POST', body, headers });
+      id = ((await response.json()) as { file: { id: string } }).file.id;
+      await expect.poll(() => answers, { timeout: 10_000 }).toBe(SAVED / 16 + 1);
+    } finally {
+      await server.kill();
+      model.closeAllConnections();
+      model.close();
+      await settings.remove();
+    }
+  });
+  afterEach(async () => {
+    await app?.close();
+    app = undefined;
+    await folder.remove();
+    await database.drop();
+  });
+
+  it('embeds only the passages that were not saved, with the same result as without a stop', async () => {
+    const embedder = new FakeEmbedder();
+    const resumed = await start(embedder);
+    expect(await resumed.waitFor(id)).toMatchObject({ status: 'ready' });
+    expect(embedder.embedded).toHaveLength(PAGES - SAVED);
+    expect(embedder.embedded[0]).toContain(`Page ${SAVED + 1} `);
+
+    const otherDatabase = await createDatabase();
+    const other = await startApp({ store: 'postgres' }, new FakeEmbedder(), otherDatabase.url);
+    try {
+      const whole = await other.addUpload('long.pdf', pdf);
+      const results = async (from: TestApp, fileId: string) => ({
+        passages: (await from.api(`/api/documents/${fileId}/passages`)).body,
+        text: await from.readAll(fileId),
+        hits: await Promise.all(
+          ['topic70', 'topic630', 'Page 48', 'Page 49'].map(async (query) =>
+            (await from.tool('search_files', { query })).data.results.map(
+              ({ text, location }: { text: string; location: unknown }) => ({ text, location }),
+            ),
+          ),
+        ),
+      });
+      expect(await results(resumed, id)).toEqual(await results(other, whole.id));
+    } finally {
+      await other.close();
+      await otherDatabase.drop();
+    }
+  });
+
+  it('shows progress that does not go back, and nothing of the content before it is complete', async () => {
+    const embedder = new FakeEmbedder();
+    const release = embedder.pause();
+    const { api, tool, waitFor } = await start(embedder);
+    const seen: { stage: string; percent: number }[] = [];
+    await expect
+      .poll(async () => {
+        seen.push((await api(`/api/files/${id}`)).body.progress);
+        return seen.at(-1)!.stage;
+      })
+      .toBe('embedding');
+    // 48 of 100 passages were done, and that part counts from 25 to 99 percent.
+    expect(Math.min(...seen.map(({ percent }) => percent))).toBe(60);
+
+    expect((await tool('search_files', { query: 'topic70' })).data.results).toEqual([]);
+    expect((await tool('read_file', { file_id: id })).error).toContain('FILE_NOT_READY');
+    release();
+    expect(await waitFor(id)).toMatchObject({ status: 'ready' });
+    expect((await tool('search_files', { query: 'topic70' })).data.results[0].text).toContain('topic70');
+  });
+
+  it('starts from the beginning when the vectors would be different', async () => {
+    const embedder = new FakeEmbedder('another-model');
+    const { waitFor } = await start(embedder);
+    expect(await waitFor(id)).toMatchObject({ status: 'ready' });
+    expect(embedder.embedded).toHaveLength(PAGES);
+  });
+
+  it('can be deleted before it continues, and added again from the beginning', async () => {
+    const paused = new FakeEmbedder();
+    paused.pause();
+    const { api } = await start(paused);
+    expect((await api(`/api/files/${id}`, { method: 'DELETE' })).status).toBe(200);
+    await app!.close();
+
+    const embedder = new FakeEmbedder();
+    const { addUpload } = await start(embedder);
+    expect(await addUpload('long.pdf', pdf)).toMatchObject({ status: 'ready' });
+    expect(embedder.embedded).toHaveLength(PAGES);
+  });
+});
+
+describe('a long document that failed halfway', () => {
+  const pages = (last: string) =>
+    makePdf(Array.from({ length: 40 }, (_, i) => (i === 39 ? last : `Page ${i + 1}`)));
+
+  /** The model stops after two batches of 16. */
+  class FailingEmbedder extends FakeEmbedder {
+    failsAfter = 32;
+    override async embed(texts: string[], signal?: AbortSignal) {
+      if (this.embedded.length === this.failsAfter) this.isDown = true;
+      return super.embed(texts, signal);
+    }
+  }
+  /** Works again, and forgets what it was asked before. */
+  const repair = (embedder: FailingEmbedder) => {
+    embedder.failsAfter = Infinity;
+    embedder.isDown = false;
+    embedder.embedded.length = 0;
+  };
+
+  let docs: Awaited<ReturnType<typeof tempFolder>>;
+  let embedder: FailingEmbedder;
+  let app: TestApp;
+  beforeEach(async () => {
+    docs = await tempFolder();
+    embedder = new FailingEmbedder();
+    app = await startApp({ allowedFolders: [docs.path] }, embedder);
+  });
+  afterEach(async () => {
+    await app.close();
+    await docs.remove();
+  });
+
+  it('continues when the user tries again', async () => {
+    const { id, status } = await app.addUpload('long.pdf', pages('the end'));
+    expect(status).toBe('failed');
+    repair(embedder);
+    const headers = { authorization: `Bearer ${TOKEN}` };
+    const retry = await fetch(`${app.url}/api/documents/${id}/retry`, { method: 'POST', headers });
+    expect(retry.status).toBe(202);
+    expect(await app.waitFor(id)).toMatchObject({ status: 'ready' });
+    expect(embedder.embedded).toHaveLength(8);
+  });
+
+  it('starts from the beginning when its content has changed', async () => {
+    const path = join(docs.path, 'long.pdf');
+    await writeFile(path, pages('the end'));
+    expect((await app.tool('add_file', { path })).error).toContain('EMBEDDING_UNAVAILABLE');
+    repair(embedder);
+    await writeFile(path, pages('a new end')); // the first 39 pages are the same
+    const { data } = await app.tool('add_file', { path });
+    expect(data.file.status).toBe('ready');
+    expect(embedder.embedded).toHaveLength(40);
   });
 });
 
