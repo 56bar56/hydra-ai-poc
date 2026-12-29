@@ -191,6 +191,9 @@ services:
     image: ollama/ollama:0.40.19
     environment:
       OLLAMA_KEEP_ALIVE: 30m
+      # Ollama passes this on to its llama-server, which otherwise keeps up to 8 GB of old prompts in memory.
+      # With 8 GB for Docker, Linux then stops the chat model. The last prompt is still used again.
+      LLAMA_ARG_CACHE_RAM: 0
     volumes:
       - ollama:/root/.ollama
     healthcheck:

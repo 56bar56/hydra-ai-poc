@@ -22,3 +22,6 @@ library.config.json
 
 # Made by docker/check-demo.sh, which also removes it
 /docker/test/tmp.*/
+
+# Results of the test questions, because the answers can have quotes. See docker/score/README.md
+/docker/score/results/

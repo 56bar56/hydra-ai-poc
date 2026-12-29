@@ -30,6 +30,7 @@ This is a POC for a local demo.
 | API for chat and token usage | Implemented in the agent loop; needs team review |
 | Agent loop | First version works with a local model. Users can also choose other models |
 | Docker Compose | Works for the UI, agent, MCP server, PostgreSQL and model. One extra command [loads demo documents](docker/README.md#load-the-demo-documents). See [docker/README.md](docker/README.md) |
+| Score with test questions | The [commands](docker/score/README.md) work, with 3 sample questions. The real 25 are in [issue #41](https://github.com/56bar56/hydra-ai-poc/issues/41) |
 | DB | The PostgreSQL store works and is the default. Our copies of the original files are in a folder that belongs to the database |
 
 Owners are listed in the [README](README.md#parts). Add your name when you take a part.

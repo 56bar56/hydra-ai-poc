@@ -95,6 +95,10 @@ This repo is public, so never commit the files. To choose a document:
 
 `docker/check-demo.sh` checks all this in a separate project, with small stand-ins for the documents and the models. It removes that project afterwards. After changing the list, run `docker/check-demo.sh --real`. It loads the real documents with the real embedding model, and shows how long each one took. It copies the models from your project if they are there, so it needs about 4 GB of free space.
 
+## Score the app with test questions
+
+`node --env-file=.env docker/score/ask.mjs` asks the running app questions about the demo documents. See [score/README.md](score/README.md).
+
 ## Every day
 
 | Command | What it does |
@@ -211,4 +215,5 @@ docker compose -p knowledge-ai-check down -v
 | An error about `nvidia` or `gpu` | Put the `#` back before the two `COMPOSE_` lines in `.env` |
 | `service "models" didn't complete successfully` | Run `docker compose logs models`. Usually a secret is missing in `.env`, the name in `CHAT_MODEL` is wrong, the model has no tools label, or there is no internet for the download |
 | `service "demo-documents" didn't complete successfully` | Run `docker compose logs demo-documents`. It names each document that failed, and says what to do |
+| An answer fails, and `docker compose logs ollama` has `signal: killed` | Docker has too little memory for the models. Give it at least 8 GB in the settings of Docker Desktop, or set a smaller `CHAT_MODEL`. On Windows with WSL 2, write `memory=8GB` under `[wsl2]` in `%UserProfile%\.wslconfig` instead, and run `wsl --shutdown` |
 | Answers are very slow | Run `docker compose exec ollama ollama ps`. It shows whether the graphics card is used |
