@@ -79,10 +79,7 @@ jobs:
         with:
           node-version: 24
       - name: Make up secrets
-        run: |
-          for name in LOGIN_CLIENT_SECRET LOGIN_COOKIE_SECRET DEMO_PASSWORD; do
-            echo "$name=$(openssl rand -hex 16)" >> .env
-          done
+        run: docker compose run --rm setup
       - run: docker compose up -d --build login
       - name: Wait for the login page
         run: curl --silent --show-error --fail --output /dev/null --retry 60 --retry-delay 2 --retry-all-errors http://localhost:8080/

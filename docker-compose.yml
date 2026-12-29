@@ -218,7 +218,7 @@ services:
       - |
         # Checked here and not by Compose, so that PostgreSQL can be started alone without a .env file.
         stop() { echo "$$1 Then run docker compose up -d again."; exit 1; }
-        [ -n "$$LOGIN_CLIENT_SECRET" ] || stop "Copy .env.example to .env and set LOGIN_CLIENT_SECRET, LOGIN_COOKIE_SECRET and DEMO_PASSWORD."
+        [ -n "$$LOGIN_CLIENT_SECRET" ] || stop "The secrets are missing in .env. Run docker compose run --rm setup."
         [ "$$(printf %s "$$LOGIN_COOKIE_SECRET" | wc -c)" -eq 32 ] || stop "LOGIN_COOKIE_SECRET in .env must have exactly 32 letters and digits."
         # The made-up people are not used with another login system.
         [ -n "$$DEMO_PASSWORD$$LOGIN_ISSUER" ] || stop "Set DEMO_PASSWORD in .env."
@@ -240,6 +240,57 @@ services:
         fi
         ollama create knowledge-ai -f /tmp/Modelfile
         echo "The chat uses $$chat_model"
+
+  # Makes the .env file, with new secrets. Runs only when asked: docker compose run --rm setup
+  # It is here and not in a script file, so that it works the same on Windows, Mac and Linux.
+  setup:
+    image: pgvector/pgvector:1.0.0-pg18-trixie # any Linux would do, and this one is needed anyway
+    profiles: [setup]
+    network_mode: none
+    volumes:
+      - .:/project
+    working_dir: /project
+    entrypoint: [/bin/bash, -euc]
+    command:
+      - |
+        umask 077
+        new=/tmp/env
+        has_value() { grep -q "^$$1=." $$new; }
+        random() { head -c 1000 /dev/urandom | base64 -w 0 | tr -dc 'a-zA-Z0-9' | cut -c "1-$$1"; }
+        # Sets a value, but never changes one that is there.
+        fill() {
+          if has_value "$$1"; then return; fi
+          if grep -q "^$$1=" $$new; then sed -i "s/^$$1=/&$$2/" $$new; else printf '\n%s\n' "$$1=$$2" >> $$new; fi
+          changed=yes
+        }
+
+        changed=
+        if [ -f .env ]; then
+          echo "There is already a .env, so only what is missing is added."
+          tr -d '\r' < .env > $$new
+        else
+          tr -d '\r' < .env.example > $$new
+          answer=
+          if [ -t 0 ]; then read -r -p "Does this computer have an NVIDIA graphics card? [y/N] " answer; fi
+          if [[ "$$answer" == [yY]* ]]; then sed -i 's/^# COMPOSE_/COMPOSE_/' $$new; fi
+        fi
+
+        fill LOGIN_CLIENT_SECRET "$$(random 40)"
+        fill LOGIN_COOKIE_SECRET "$$(random 32)" # it must have exactly 32
+        # The made-up people are not used with another login system.
+        if ! has_value LOGIN_ISSUER; then fill DEMO_PASSWORD "mazal$$(random 8)"; fi
+
+        if [ -n "$$changed" ]; then
+          cat $$new > .env
+          chown --reference=.env.example .env # on Linux it would belong to root
+          echo "The secrets are in .env. Do not share this file, and do not put it in Git."
+        else
+          echo "Nothing was missing, so nothing was changed."
+        fi
+        if ! has_value LOGIN_ISSUER; then
+          echo "Log in as dana or omer, with the password $$(sed -n 's/^DEMO_PASSWORD=//p' $$new)"
+        fi
+        echo "Now run: docker compose up -d"
 
 volumes:
   library-files:

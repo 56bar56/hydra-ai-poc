@@ -4,16 +4,23 @@ One command starts the UI, the login, the agent, the MCP server, PostgreSQL and 
 
 ## First time
 
-1. In the main folder, copy `.env.example` to `.env`.
-2. Make up the two secrets and the password at the top of the file. `LOGIN_COOKIE_SECRET` must have exactly 32 letters and digits.
-3. If the computer has an NVIDIA graphics card, remove the `#` from the two `COMPOSE_` lines. Without it, answers are much slower.
-4. Open Docker Desktop and run:
+1. Open Docker Desktop. In the main folder of the project, run:
+
+   ```
+   docker compose run --rm setup
+   ```
+
+   It asks if the computer has an NVIDIA graphics card, because answers are much faster with one. Then it makes the file `.env` with new secrets, and shows how to log in.
+
+2. Start everything:
 
    ```
    docker compose up -d
    ```
 
-The first run downloads several GB and can take a long time. When the command ends, open **http://localhost:8080**. Use `localhost` and not `127.0.0.1`, because the login only knows that name.
+Every computer makes its own `.env`. Do not share it, and do not put it in Git. You can run the setup again: it adds what is missing, and never changes a value that is there. To do it by hand, copy `.env.example` to `.env` and fill in the empty lines.
+
+The first start downloads several GB and can take a long time. When the command ends, open **http://localhost:8080**. Use `localhost` and not `127.0.0.1`, because the login only knows that name.
 
 ## Log in
 
