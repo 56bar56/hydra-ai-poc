@@ -211,4 +211,5 @@ docker compose -p knowledge-ai-check down -v
 | An error about `nvidia` or `gpu` | Put the `#` back before the two `COMPOSE_` lines in `.env` |
 | `service "models" didn't complete successfully` | Run `docker compose logs models`. Usually a secret is missing in `.env`, the name in `CHAT_MODEL` is wrong, the model has no tools label, or there is no internet for the download |
 | `service "demo-documents" didn't complete successfully` | Run `docker compose logs demo-documents`. It names each document that failed, and says what to do |
+| An answer fails, and `docker compose logs ollama` has `signal: killed` | Docker has too little memory for the models. Give it at least 8 GB in the settings of Docker Desktop, or set a smaller `CHAT_MODEL`. On Windows with WSL 2, write `memory=8GB` under `[wsl2]` in `%UserProfile%\.wslconfig` instead, and run `wsl --shutdown` |
 | Answers are very slow | Run `docker compose exec ollama ollama ps`. It shows whether the graphics card is used |
