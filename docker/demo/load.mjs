@@ -10,8 +10,8 @@ import { connect, createServer } from 'node:net'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 const FILES = '/demo-files' // a volume, so that later runs need no internet
-const APP = `http://localhost:${process.env.UI_PORT}`
-const LOGIN_SERVER = `http://localhost:${process.env.LOGIN_PORT}`
+const APP = new URL(`http://localhost:${process.env.UI_PORT}`).origin
+const LOGIN_SERVER = new URL(`http://localhost:${process.env.LOGIN_PORT}`).origin
 const READY_WITHIN = 60 * 60_000
 const DOWNLOAD_PAUSE = Number(process.env.DOWNLOAD_PAUSE_SECONDS ?? 10) * 1000 // Zenodo asks for 10 seconds
 const REASONS = {
@@ -106,7 +106,7 @@ async function download(url) {
       })
       if (response.ok) return Buffer.from(await response.arrayBuffer())
       problem = `the website answered ${response.status}`
-      if (response.status < 500) i = 3 // asking again does not help
+      if (response.status < 500 && response.status !== 429) i = 3 // asking again does not help
     } catch (error) {
       problem = error.cause?.message || error.message
     } finally {
@@ -119,7 +119,8 @@ async function download(url) {
 const checksum = (data) => createHash('sha256').update(data).digest('hex')
 
 /** The file from an earlier run, or else from the internet. Only a file with the right checksum is kept. */
-async function getFile({ name, url, sha256, sourcePage }) {
+async function getFile({ name, url, sha256: listed, sourcePage }) {
+  const sha256 = listed.toLowerCase() // PowerShell writes it in capitals
   const path = `${FILES}/${sha256}`
   const saved = await readFile(path).catch(() => null)
   if (saved && checksum(saved) === sha256) return saved

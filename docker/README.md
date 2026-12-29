@@ -61,7 +61,7 @@ The first one logs in like a browser and tries to get around the login. The seco
 docker compose --profile demo up -d
 ```
 
-This starts the app and puts the public documents of [demo/documents.json](demo/documents.json) in the library. It downloads them, checks that they are the right files, logs in as `dana` and uploads them. The command ends when all of them are ready, and fails when one is not. To see what happened, run `docker compose logs demo-documents`.
+This starts the app and puts the public documents of [demo/documents.json](demo/documents.json) in the library. It downloads them, checks that they are the right files, logs in as `dana` and uploads them. The command ends when all of them are ready, and fails when one is not. To see what happened, run `docker compose logs demo-documents`. The last run is at the end.
 
 - `docker compose up -d` loads no documents.
 - Running it again adds nothing twice, and other documents stay as they are. A demo document that was deleted comes back.

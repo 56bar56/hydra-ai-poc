@@ -18,7 +18,9 @@ export COMPOSE_PATH_SEPARATOR=:
 export COMPOSE_FILE=docker-compose.yml
 [ "$mode" = --real ] || COMPOSE_FILE="$COMPOSE_FILE:docker/test/compose.yml:docker/test/demo.yml"
 export UI_PORT="${CHECK_UI_PORT:-8980}" LOGIN_PORT="${CHECK_LOGIN_PORT:-8981}" POSTGRES_PORT="${CHECK_POSTGRES_PORT:-5998}"
-export POSTGRES_PASSWORD=only-for-this-check LOGIN_ISSUER='' COMPOSE_PROFILES=''
+export POSTGRES_PASSWORD=only-for-this-check COMPOSE_PROFILES=''
+# The included login server, also when .env names another one.
+export LOGIN_ISSUER='' LOGIN_CLIENT_ID='' LOGIN_KEYS_URL='' LOGIN_PAGE_URL='' LOGIN_TOKEN_URL='' LOGIN_LOGOUT_URL=''
 LOGIN_CLIENT_SECRET=$(secret) LOGIN_COOKIE_SECRET=$(secret) DEMO_PASSWORD=$(secret)
 export LOGIN_CLIENT_SECRET LOGIN_COOKIE_SECRET DEMO_PASSWORD
 
@@ -40,24 +42,32 @@ fail() {
   exit 1
 }
 
-# entry <name> <path> [content]: a line of the list, with the checksum of the content.
+# entry <name> <path> [content] [capitals]: a line of the list, with the checksum of the content.
 entry() {
   sum=$(printf %s "${3:-}" | openssl dgst -sha256 -r | cut -d ' ' -f 1)
+  if [ "${4:-}" = capitals ]; then sum=$(echo "$sum" | tr a-f A-F); fi # as PowerShell writes it
   printf '{"name":"%s","url":"http://test-files%s","sha256":"%s","sourcePage":"http://test-files"}' "$1" "$2" "$sum"
 }
 
 # list <entry>...: what the next run loads.
 list() { (IFS=,; echo "[$*]") > "$CHECK_FOLDER/documents.json"; }
 
+loader_log() { docker compose logs --no-color --no-log-prefix demo-documents 2> /dev/null; }
+
 # run <0 or 1>: loads the list, and expects success (0) or a failure (1).
 run() {
   result=0
+  old=$(loader_log | wc -l) # the container is used again, so its log also has the earlier runs
   docker compose --profile demo up -d > "$work/up" 2>&1 || result=1
-  docker compose logs --no-color --no-log-prefix demo-documents > "$work/log" 2>&1
+  loader_log | tail -n "+$((old + 1))" > "$work/log"
   [ "$result" = "$1" ] || { cat "$work/up"; fail "the command ended with $result and not $1"; }
 }
 
 expect() { grep -qF "$1" "$work/log" || fail "the message does not have: $1"; }
+
+expect_no_download() {
+  if grep -q '^Downloading' "$work/log"; then fail "it downloaded a file that it already had"; fi
+}
 
 expect_library() {
   names=$(docker compose exec -T postgres psql -U library -d docker_library -tAc \
@@ -91,14 +101,14 @@ if [ "$mode" = --real ]; then
   run 0
   after=$(docker compose exec -T postgres psql -U library -d docker_library -tAc "$library")
   [ "$before" = "$after" ] || fail "running it again changed the library"
-  if grep -q '^Downloading' "$work/log"; then fail "running it again downloaded a file"; fi
+  expect_no_download
   echo "ok      Running it again adds and downloads nothing"
   expect_no_secrets
   exit 0
 fi
 
 one=$(entry one.md /one.md 'Every employee gets 18 vacation days a year.')
-two=$(entry two.md /two.md 'The office opens at 8.')
+two=$(entry two.md /two.md 'The office opens at 8.' capitals)
 
 docker compose up -d --build login test-files
 [ -z "$(docker compose --profile demo ps -aq demo-documents)" ] || fail "a normal start runs the loader"
@@ -113,12 +123,11 @@ echo "ok      The command ends when the document is ready"
 list "$one" "$two"
 run 0
 expect_library "one.md ready, two.md ready"
-docker compose stop test-files > /dev/null 2>&1
 list "$two"
 run 0
+expect_no_download
 expect_library "one.md ready, two.md ready"
 echo "ok      Running it again adds nothing twice, keeps other documents, and downloads nothing"
-docker compose start test-files > /dev/null 2>&1
 
 list "$(entry changed.md /one.md 'Other content')" "$(entry missing.md /missing.md x)" \
   "$(entry broken.pdf /broken.pdf '%PDF-1.7 broken')" "$one"
