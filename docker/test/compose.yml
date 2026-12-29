@@ -1,0 +1,13 @@
+# For the login test only, see login.mjs. The models are replaced by a small stand-in, because they are
+# several GB and the test is not about answers.
+services:
+  ollama:
+    image: node:24-alpine
+    entrypoint: [node, /stand-in.mjs]
+    volumes:
+      - ./docker/test/ollama-stand-in.mjs:/stand-in.mjs:ro
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:11434').catch(() => process.exit(1))"]
+  models:
+    image: node:24-alpine
+    entrypoint: [/bin/true]

@@ -639,3 +639,13 @@ mark { border-radius: 3px; background: var(--hl); color: inherit; }
 .feedback-reason { padding: 4px 12px; border: 1px solid var(--line2); border-radius: 14px; background: var(--surface); color: var(--fg); font-size: 13px; }
 .feedback-reason:hover { background: var(--hover); }
 .feedback-reason[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-fg); }
+
+/* The person who is logged in */
+.person { display: flex; align-items: center; gap: 10px; margin-top: 6px; padding: 8px 4px 0 10px; border-top: 1px solid var(--line); }
+.person-name { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35; }
+.person-name bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.person-name small { overflow: hidden; text-overflow: ellipsis; color: var(--fg3); font-size: 12px; }
+.logged-in { min-height: 100dvh; }
+.logged-in h1 { margin: 0; }
+.centered { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 48px 20px; text-align: center; color: var(--fg2); }
+.centered h1 { color: var(--fg); font-size: 26px; font-weight: 600; }

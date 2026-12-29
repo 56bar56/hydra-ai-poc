@@ -2,14 +2,93 @@
 # Setup and explanations are in docker/README.md.
 name: knowledge-ai
 
+# How the MCP server and the agent check who is calling. By default, people log in at the login server
+# below. docker/README.md explains how to use another login system.
+x-login: &login
+  LOGIN_ISSUER: ${LOGIN_ISSUER:-http://localhost:${LOGIN_PORT:-8081}/realms/mazal}
+  LOGIN_CLIENT_ID: ${LOGIN_CLIENT_ID:-mazal}
+  LOGIN_KEYS_URL: ${LOGIN_KEYS_URL:-http://login-server:8080/realms/mazal/protocol/openid-connect/certs}
+
 services:
-  # The part that users open. It serves the UI and passes /api to the other parts.
+  # The part that users open. It sends people to the login, and passes only calls of people who are logged
+  # in to the UI, together with proof of who they are. The other parts check that proof again.
+  login:
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
+    environment:
+      OAUTH2_PROXY_HTTP_ADDRESS: 0.0.0.0:4180
+      OAUTH2_PROXY_UPSTREAMS: http://ui:80/
+      OAUTH2_PROXY_UPSTREAM_TIMEOUT: 10m # the first answer waits until the model is loaded
+      OAUTH2_PROXY_REDIRECT_URL: http://localhost:${UI_PORT:-8080}/oauth2/callback
+      OAUTH2_PROXY_API_ROUTES: ^/api/ # answer 401 there, instead of a login page
+      OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: "true"
+
+      OAUTH2_PROXY_PROVIDER: oidc
+      OAUTH2_PROXY_CLIENT_ID: ${LOGIN_CLIENT_ID:-mazal}
+      OAUTH2_PROXY_CLIENT_SECRET: ${LOGIN_CLIENT_SECRET:-}
+      OAUTH2_PROXY_SCOPE: openid profile email
+      OAUTH2_PROXY_CODE_CHALLENGE_METHOD: S256
+      OAUTH2_PROXY_INSECURE_OIDC_SKIP_NONCE: "false" # the default would skip this check
+      # The browser and the containers reach the login server at different addresses, so they are written out.
+      OAUTH2_PROXY_SKIP_OIDC_DISCOVERY: "true"
+      OAUTH2_PROXY_OIDC_ISSUER_URL: ${LOGIN_ISSUER:-http://localhost:${LOGIN_PORT:-8081}/realms/mazal}
+      OAUTH2_PROXY_OIDC_JWKS_URL: ${LOGIN_KEYS_URL:-http://login-server:8080/realms/mazal/protocol/openid-connect/certs}
+      OAUTH2_PROXY_LOGIN_URL: ${LOGIN_PAGE_URL:-http://localhost:${LOGIN_PORT:-8081}/realms/mazal/protocol/openid-connect/auth}
+      OAUTH2_PROXY_REDEEM_URL: ${LOGIN_TOKEN_URL:-http://login-server:8080/realms/mazal/protocol/openid-connect/token}
+      # People are known by an ID and not by an email address, which can change or be missing.
+      OAUTH2_PROXY_OIDC_EMAIL_CLAIM: sub
+      OAUTH2_PROXY_EMAIL_DOMAINS: "*"
+
+      OAUTH2_PROXY_PASS_AUTHORIZATION_HEADER: "true"
+      OAUTH2_PROXY_PASS_BASIC_AUTH: "false"
+      OAUTH2_PROXY_PASS_USER_HEADERS: "false" # nobody may rely on headers without a signature
+
+      OAUTH2_PROXY_COOKIE_NAME: _mazal
+      OAUTH2_PROXY_COOKIE_SECRET: ${LOGIN_COOKIE_SECRET:-}
+      OAUTH2_PROXY_COOKIE_SECURE: "false" # there is no HTTPS on localhost
+      OAUTH2_PROXY_COOKIE_SAMESITE: lax
+      OAUTH2_PROXY_COOKIE_CSRF_PER_REQUEST: "true" # lets two tabs log in at the same time
+      OAUTH2_PROXY_COOKIE_EXPIRE: 10h
+      OAUTH2_PROXY_COOKIE_REFRESH: 1m # asks the login system if the login still counts
+
+      OAUTH2_PROXY_REQUEST_LOGGING: "false" # the addresses during a login have one-time codes
+    ports:
+      - 127.0.0.1:${UI_PORT:-8080}:4180
+    depends_on:
+      ui: { condition: service_healthy }
+      login-server: { condition: service_healthy }
+    restart: unless-stopped
+
+  # A login system for the demo and for tests, with made-up people. It keeps nothing: people and settings
+  # come from realm.json each time the container is made.
+  login-server:
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: start-dev --import-realm
+    environment:
+      KC_HOSTNAME: http://localhost:${LOGIN_PORT:-8081}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      # These are filled in in realm.json.
+      LOGIN_CLIENT_SECRET: ${LOGIN_CLIENT_SECRET:-}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+      UI_PORT: ${UI_PORT:-8080}
+    ports:
+      - 127.0.0.1:${LOGIN_PORT:-8081}:8080
+    volumes:
+      - ./docker/login-server/realm.json:/opt/keycloak/data/import/realm.json:ro
+    depends_on:
+      # Checks .env first, so a missing password gives a clear message.
+      models: { condition: service_completed_successfully }
+    healthcheck:
+      # The image has no curl.
+      test: [CMD, bash, -c, "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 10s
+      start_period: 120s
+      start_interval: 2s
+    restart: unless-stopped
+
+  # Serves the UI and passes /api to the other parts. Only `login` can reach it.
   ui:
     build: ./barbot
-    environment:
-      LIBRARY_API_TOKEN: ${LIBRARY_API_TOKEN:-}
-    ports:
-      - 127.0.0.1:${UI_PORT:-8080}:80
     volumes:
       - ./docker/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
     depends_on:
@@ -26,7 +105,7 @@ services:
     build: ./agent
     init: true
     environment:
-      LIBRARY_API_TOKEN: ${LIBRARY_API_TOKEN:-}
+      <<: *login
       AGENT_HOST: 0.0.0.0
       AGENT_MCP_URL: http://mcp-server:3717/mcp
       AGENT_MODEL_URL: http://ollama:11434/v1
@@ -42,7 +121,7 @@ services:
       mcp-server: { condition: service_healthy }
       models: { condition: service_completed_successfully }
     healthcheck:
-      # Without the token the answer is 401, which is enough to know that it runs.
+      # Without a login the answer is 401, which is enough to know that it runs.
       test: [CMD, node, -e, "fetch('http://127.0.0.1:3718/api/usage').catch(() => process.exit(1))"]
       interval: 10s
       start_period: 30s
@@ -53,7 +132,9 @@ services:
     build: ./MCP-server
     init: true
     environment:
-      LIBRARY_API_TOKEN: ${LIBRARY_API_TOKEN:-}
+      <<: *login
+      # Set LOGIN_LOGOUT_URL to nothing in .env if the login system cannot do this.
+      LOGIN_LOGOUT_URL: ${LOGIN_LOGOUT_URL-http://login-server:8080/realms/mazal/protocol/openid-connect/logout}
       LIBRARY_CONFIG: /config/library.config.json
       LIBRARY_DATABASE_URL: postgres://library:${POSTGRES_PASSWORD:-local-dev-only}@postgres:5432/docker_library
     volumes:
@@ -124,7 +205,10 @@ services:
     environment:
       OLLAMA_HOST: ollama:11434
       CHAT_MODEL: ${CHAT_MODEL:-}
-      LIBRARY_API_TOKEN: ${LIBRARY_API_TOKEN:-}
+      LOGIN_CLIENT_SECRET: ${LOGIN_CLIENT_SECRET:-}
+      LOGIN_COOKIE_SECRET: ${LOGIN_COOKIE_SECRET:-}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+      LOGIN_ISSUER: ${LOGIN_ISSUER:-}
     volumes:
       - ./agent/Modelfile:/Modelfile:ro
     depends_on:
@@ -132,11 +216,12 @@ services:
     entrypoint: [/bin/sh, -ec]
     command:
       - |
-        # Checked here and not by Compose, so that PostgreSQL can be started alone without a token.
-        if [ -z "$$LIBRARY_API_TOKEN" ]; then
-          echo "Copy .env.example to .env and set LIBRARY_API_TOKEN, then run docker compose up -d again."
-          exit 1
-        fi
+        # Checked here and not by Compose, so that PostgreSQL can be started alone without a .env file.
+        stop() { echo "$$1 Then run docker compose up -d again."; exit 1; }
+        [ -n "$$LOGIN_CLIENT_SECRET" ] || stop "Copy .env.example to .env and set LOGIN_CLIENT_SECRET, LOGIN_COOKIE_SECRET and DEMO_PASSWORD."
+        [ "$$(printf %s "$$LOGIN_COOKIE_SECRET" | wc -c)" -eq 32 ] || stop "LOGIN_COOKIE_SECRET in .env must have exactly 32 letters and digits."
+        # The made-up people are not used with another login system.
+        [ -n "$$DEMO_PASSWORD$$LOGIN_ISSUER" ] || stop "Set DEMO_PASSWORD in .env."
         tr -d '\r' < /Modelfile > /tmp/Modelfile
         # CHAT_MODEL in .env replaces the model named in the Modelfile.
         if [ -n "$$CHAT_MODEL" ]; then sed -i "s|^FROM .*|FROM $$CHAT_MODEL|" /tmp/Modelfile; fi

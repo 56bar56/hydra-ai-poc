@@ -1,0 +1,6 @@
+{
+  "host": "127.0.0.1",
+  "ollamaUrl": "http://ollama:11434",
+  "store": "postgres",
+  "filesFolder": "/library-files"
+}

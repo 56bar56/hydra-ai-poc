@@ -1,5 +1,6 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { Logger } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
+import { LoginError, type CheckLogin } from '../login.ts';
 
 const LOCAL_NAMES = ['127.0.0.1', 'localhost', '[::1]'];
 
@@ -23,18 +24,23 @@ export function checkHostAndOrigin(allowedOrigins: string[], allowedHosts: strin
   };
 }
 
-export function requireToken(token: string) {
-  const digest = (value: string) => createHash('sha256').update(value).digest();
-  const expected = digest(token);
+/** Lets only known people through. The person is then in `response.locals.person`. */
+export function requireLogin(check: CheckLogin) {
+  const logger = new Logger('Login');
   return (request: Request, response: Response, next: NextFunction): void => {
-    const given = /^Bearer +(\S+)$/i.exec(request.headers.authorization ?? '')?.[1];
-    if (given !== undefined && timingSafeEqual(digest(given), expected)) return next();
-    response.setHeader('WWW-Authenticate', 'Bearer');
-    refuse(
-      response,
-      401,
-      'UNAUTHORIZED',
-      'Send the header "Authorization: Bearer <token>" with the correct token.',
+    check(request.headers.authorization).then(
+      (person) => {
+        response.locals.person = person;
+        next();
+      },
+      (error: unknown) => {
+        if (error instanceof LoginError && error.reason === 'refused') {
+          response.setHeader('WWW-Authenticate', 'Bearer');
+          return refuse(response, 401, 'UNAUTHORIZED', `${error.message} Log in and try again.`);
+        }
+        logger.error(error instanceof LoginError ? error.message : 'The login check failed.');
+        refuse(response, 503, 'LOGIN_UNAVAILABLE', 'The login cannot be checked right now. Try again soon.');
+      },
     );
   };
 }

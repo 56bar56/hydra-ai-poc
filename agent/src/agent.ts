@@ -19,20 +19,28 @@ const MAX_FILE_NAMES = 30;
 
 export class Agent {
   readonly #config: Config;
-  readonly #openTools: () => Promise<Tools>;
+  readonly #openTools: (authorization: string) => Promise<Tools>;
   readonly #models: Models;
   /** Since the service started. */
   usedTokens = 0;
 
-  constructor(config: Config, models: Models, openTools: () => Promise<Tools>) {
+  constructor(config: Config, models: Models, openTools: (authorization: string) => Promise<Tools>) {
     this.#config = config;
     this.#openTools = openTools;
     this.#models = models;
   }
 
-  /** Answers the last question. Errors are thrown, see toErrorCode. */
-  async *answer(turns: ChatTurn[], signal: AbortSignal, fileIds?: string[]): AsyncGenerator<ChatEvent> {
-    const tools = limitTools(await this.#openTools(), fileIds);
+  /**
+   * Answers the last question. The tools act as the person in `authorization`, who asked it.
+   * Errors are thrown, see toErrorCode.
+   */
+  async *answer(
+    turns: ChatTurn[],
+    authorization: string,
+    signal: AbortSignal,
+    fileIds?: string[],
+  ): AsyncGenerator<ChatEvent> {
+    const tools = limitTools(await this.#openTools(authorization), fileIds);
     try {
       yield* this.#answer(turns, tools, signal);
     } finally {

@@ -3,6 +3,7 @@ import { Outlet } from 'react-router-dom'
 import { ChatsProvider } from '../chats'
 import { CollectionsProvider } from '../collections'
 import { DocumentsProvider } from '../documents'
+import { LoginProvider } from '../login'
 import { Header } from './Header'
 import { Sidebar } from './Sidebar'
 import { Whip } from './Whip'
@@ -28,29 +29,31 @@ export function Layout() {
   }, [])
 
   return (
-    <CollectionsProvider>
-      <DocumentsProvider>
-        <ChatsProvider>
-          <div className="app">
-            {sidebarOpen && (
-              <>
-                <div className="backdrop" onClick={() => setSidebarOpen(false)} />
-                <Sidebar
-                  onClose={() => setSidebarOpen(false)}
-                  onNavigate={() => isNarrow() && setSidebarOpen(false)}
-                />
-              </>
-            )}
-            <div className="main">
-              <Header sidebarOpen={sidebarOpen} onOpenSidebar={() => setSidebarOpen(true)} />
-              <main className="content">
-                <Outlet />
-              </main>
+    <LoginProvider>
+      <CollectionsProvider>
+        <DocumentsProvider>
+          <ChatsProvider>
+            <div className="app">
+              {sidebarOpen && (
+                <>
+                  <div className="backdrop" onClick={() => setSidebarOpen(false)} />
+                  <Sidebar
+                    onClose={() => setSidebarOpen(false)}
+                    onNavigate={() => isNarrow() && setSidebarOpen(false)}
+                  />
+                </>
+              )}
+              <div className="main">
+                <Header sidebarOpen={sidebarOpen} onOpenSidebar={() => setSidebarOpen(true)} />
+                <main className="content">
+                  <Outlet />
+                </main>
+              </div>
             </div>
-          </div>
-          <Whip />
-        </ChatsProvider>
-      </DocumentsProvider>
-    </CollectionsProvider>
+            <Whip />
+          </ChatsProvider>
+        </DocumentsProvider>
+      </CollectionsProvider>
+    </LoginProvider>
   )
 }

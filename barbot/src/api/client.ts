@@ -1,5 +1,5 @@
 import { readServerEvents } from './serverEvents'
-import type { AnswerFeedback, ChatEvent, ChatRequest, Collection, CollectionDetails, KnowledgeDocument, ModelErrorCode, ModelList, Passage, SearchHit, StorageInfo, TokenUsage, UploadResult } from './types'
+import type { AnswerFeedback, ChatEvent, ChatRequest, Collection, CollectionDetails, KnowledgeDocument, Me, ModelErrorCode, ModelList, Passage, SearchHit, StorageInfo, TokenUsage, UploadResult } from './types'
 
 /** The most that the server returns. */
 export const MAX_SEARCH_RESULTS = 20
@@ -17,8 +17,16 @@ export class ModelError extends Error {
   }
 }
 
+/** Sends "ended" when a call is refused because nobody is logged in. */
+export const loginEvents = new EventTarget()
+
+function noticeLoginEnd(status: number) {
+  if (status === 401) loginEvents.dispatchEvent(new Event('ended'))
+}
+
 async function request(path: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(`/api${path}`, init)
+  noticeLoginEnd(response.status)
   if (!response.ok) throw new ApiError(response.status)
   return response
 }
@@ -45,14 +53,24 @@ function sendFile<T>(path: string, field: string, file: File, onProgress: (fract
     xhr.open('POST', `/api${path}`)
     xhr.responseType = 'json'
     xhr.upload.onprogress = ({ loaded, total }) => onProgress(total ? loaded / total : 0)
-    xhr.onload = () =>
-      xhr.status === 202 && xhr.response ? resolve(xhr.response) : reject(new ApiError(xhr.status))
+    xhr.onload = () => {
+      noticeLoginEnd(xhr.status)
+      if (xhr.status === 202 && xhr.response) resolve(xhr.response)
+      else reject(new ApiError(xhr.status))
+    }
     xhr.onerror = () => reject(new ApiError(0))
     xhr.send(body)
   })
 }
 
 export const api = {
+  getMe: (signal?: AbortSignal) => getJson<Me>('/me', signal),
+
+  /** Ends the login in the login system. The login proxy must still forget it, see leave() in login.tsx. */
+  async logOut(): Promise<void> {
+    await request('/logout', { method: 'POST' })
+  },
+
   listDocuments: (signal?: AbortSignal) => getJson<KnowledgeDocument[]>('/documents', signal),
 
   uploadDocument: (file: File, onProgress: (fraction: number) => void) =>
@@ -125,6 +143,7 @@ export const api = {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ label, apiKey }),
     })
+    noticeLoginEnd(response.status)
     if (response.status === 422) throw new ModelError((await response.json()).error.code)
     if (!response.ok) throw new ApiError(response.status)
     return response.json()

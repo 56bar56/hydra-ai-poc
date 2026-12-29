@@ -1,0 +1,13 @@
+# For check-restart.sh only. It calls the server from inside its container and is not about the login, so
+# the server listens only there and uses a shared token.
+services:
+  mcp-server:
+    environment:
+      LIBRARY_API_TOKEN: only-for-this-check
+      LOGIN_ISSUER: ""
+      LOGIN_CLIENT_ID: ""
+      LOGIN_KEYS_URL: ""
+      LOGIN_LOGOUT_URL: ""
+      LIBRARY_CONFIG: /config/restart.config.json
+    volumes:
+      - ./docker/test/restart.config.json:/config/restart.config.json:ro

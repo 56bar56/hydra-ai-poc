@@ -69,7 +69,7 @@ This SQL has not been run yet.
 
 - **Feedback contains what users asked and parts of their documents.** Handle it like the documents: don't put it in git, and don't send it to others.
 - **Deleting a document does not delete feedback that quotes it.** Decide with the team if it should.
-- There is no login, so feedback does not say who gave it.
+- Feedback does not say who gave it, also when people log in.
 
 ## Not part of this
 

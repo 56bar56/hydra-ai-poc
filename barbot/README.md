@@ -16,6 +16,8 @@ The UI always uses the real [MCP server](../MCP-server/README.md), so start that
 
 The dev server adds the token to each request, so it never reaches the browser. It sends `/api/chat`, `/api/models` and `/api/usage` to the agent, and everything else to the MCP server.
 
+**There is no login in development.** Everyone is the same local person, and the UI shows no name. With [Docker](../docker/README.md#log-in), a login proxy answers `/oauth2/`. When any call returns `401`, the UI asks to log in again in a new tab and keeps the chats. If another person logs in, the page starts again.
+
 Fonts and icons are bundled, so the running app needs no internet access.
 
 ## API the UI expects
@@ -41,6 +43,8 @@ Types are in [src/api/types.ts](src/api/types.ts). The [MCP server](../MCP-serve
 | `PUT /api/feedback/:id` | Takes `AnswerFeedback`. `204`; saves the rating of an answer, or replaces it. The UI makes the ID, a UUID, once for each answer |
 | `DELETE /api/feedback/:id` | `204`; takes a rating back |
 | `GET /api/feedback` | `SavedFeedback[]`, last saved first. The UI does not show them |
+| `GET /api/me` | `Me`, the person who is logged in |
+| `POST /api/logout` | `204`; ends the login in the login system. The UI then opens `/oauth2/sign_out`, where the login proxy forgets it |
 | `GET /api/usage` | `TokenUsage` |
 | `GET /api/models` | `ModelList` |
 | `PUT /api/models` | Takes `{ label, apiKey? }`. Online models need `apiKey`. Returns the new `ModelList`, or 422 with `{ error: { code: ModelErrorCode } }`, and then the old model stays |

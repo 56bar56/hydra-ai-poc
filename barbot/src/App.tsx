@@ -4,12 +4,14 @@ import { ChatPage } from './pages/ChatPage'
 import { CollectionsPage } from './pages/CollectionsPage'
 import { DocumentPage } from './pages/DocumentPage'
 import { DocumentsPage } from './pages/DocumentsPage'
+import { LoggedInPage } from './pages/LoggedInPage'
 import { SearchPage } from './pages/SearchPage'
 import { SettingsPage } from './pages/SettingsPage'
 
 export function App() {
   return (
     <Routes>
+      <Route path="logged-in" element={<LoggedInPage />} />
       <Route element={<Layout />}>
         <Route index element={<ChatPage />} />
         <Route path="chat/:id" element={<ChatPage />} />

@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
 import { ConfigError } from './library/errors.ts';
 import { DEFAULT_CODE_EXTENSIONS } from './library/file-types.ts';
+import { readAccess, type Access } from './login.ts';
 import { STORE_NAMES } from './stores/index.ts';
 
 /** The UI's dev server. Vite uses the second port when the first one is taken. */
@@ -72,10 +73,14 @@ export function loadDatabaseUrl(): string {
   );
 }
 
-export function loadToken(): string {
-  const token = process.env.LIBRARY_API_TOKEN?.trim() ?? '';
-  if (token.length >= 16) return token;
-  throw new ConfigError(
-    'Set the environment variable LIBRARY_API_TOKEN to a secret of at least 16 characters, then start the server again.',
-  );
+/** How people are recognised. It has secrets, or depends on the login system, so it comes from the environment. */
+export function loadAccess({ host }: Config, env: NodeJS.ProcessEnv = process.env): Access {
+  const access = readAccess(env);
+  if ('problem' in access) throw new ConfigError(access.problem);
+  if ('token' in access && !LOCAL_HOSTS.includes(host)) {
+    throw new ConfigError(
+      `"host" is ${host}, so other computers may reach this server. That needs a login: set LOGIN_ISSUER, LOGIN_CLIENT_ID and LOGIN_KEYS_URL instead of LIBRARY_API_TOKEN.`,
+    );
+  }
+  return access;
 }

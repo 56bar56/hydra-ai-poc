@@ -8,6 +8,7 @@ import { createHttpApp } from '../../src/http.ts';
 import type { Embedder } from '../../src/library/embedder.ts';
 import { LibraryError } from '../../src/library/errors.ts';
 import { Library } from '../../src/library/library.ts';
+import type { Access } from '../../src/login.ts';
 import type { presentFile, presentHits, presentPage } from '../../src/present.ts';
 
 export const TOKEN = 'test-token-0123456789';
@@ -59,20 +60,25 @@ export async function startApp(
   config: Record<string, unknown> = {},
   embedder: Embedder = new FakeEmbedder(),
   databaseUrl?: string,
+  access: Access = { token: TOKEN },
+  /** What the helpers send. With null, no MCP client is connected. */
+  token: string | null = TOKEN,
 ) {
   // Never the default folder, because it may hold a developer's own library.
   const ownFolder = config.filesFolder ? null : await tempFolder();
   const settings = { store: 'memory', filesFolder: ownFolder?.path, ...config };
-  const app = await createHttpApp({ config: parseConfig(settings), token: TOKEN, embedder, databaseUrl });
+  const app = await createHttpApp({ config: parseConfig(settings), access, embedder, databaseUrl });
   await app.listen(0, '127.0.0.1');
   const { port } = app.getHttpServer().address() as { port: number };
   const url = `http://127.0.0.1:${port}`;
-  const headers = { authorization: `Bearer ${TOKEN}` };
+  const headers = { authorization: `Bearer ${token}` };
 
   const client = new Client({ name: 'test', version: '1.0.0' });
-  await client.connect(
-    new StreamableHTTPClientTransport(new URL(`${url}/mcp`), { requestInit: { headers } }),
-  );
+  if (token) {
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(`${url}/mcp`), { requestInit: { headers } }),
+    );
+  }
 
   const api = async (path: string, init: RequestInit = {}) => {
     const response = await fetch(url + path, { ...init, headers: { ...headers, ...init.headers } });

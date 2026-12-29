@@ -5,6 +5,7 @@ import { useCollections } from '../collections'
 import { useDocuments } from '../documents'
 import { usePreferences } from '../preferences'
 import { Brand } from './Brand'
+import { PersonRow } from './PersonRow'
 import { Sky } from './Sky'
 import { StorageMeter } from './StorageMeter'
 
@@ -79,6 +80,7 @@ export function Sidebar({ onClose, onNavigate }: Props) {
           </NavLink>
         </nav>
         <StorageMeter />
+        <PersonRow />
       </div>
     </aside>
   )

@@ -8,6 +8,7 @@ import {
   MAX_COLLECTION_DESCRIPTION,
   MAX_COLLECTION_NAME,
   MAX_FILE_BYTES,
+  type Me,
   type ModelErrorCode,
   type ModelList,
   type KnowledgeDocument,
@@ -309,7 +310,11 @@ export function createMockApi(now: () => number = Date.now, chatDelayMs = 40) {
     }
     if (resource === 'chat' && request.method === 'POST' && !id) return chat(request)
     if (resource === 'models' && request.method === 'PUT' && !id) return changeModel(request)
+    if (resource === 'logout' && request.method === 'POST' && !id) return empty(204)
     if (request.method !== 'GET' || id) return empty(404)
+    if (resource === 'me') {
+      return Response.json({ id: 'p-1', name: 'דנה לוי', email: 'dana@example.org', canLogOut: true } satisfies Me)
+    }
     if (resource === 'models') return Response.json(models)
     if (resource === 'search') return Response.json(search(url.searchParams.get('q') ?? ''))
     if (resource === 'usage') {

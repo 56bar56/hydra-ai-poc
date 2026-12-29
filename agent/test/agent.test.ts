@@ -5,6 +5,7 @@ import type * as Ui from '../../barbot/src/api/types.ts';
 import { Agent } from '../src/agent.ts';
 import { createApp } from '../src/app.ts';
 import type { ChatEvent, ChatTurn, ModelErrorCode, ModelList, Source } from '../src/events.ts';
+import { createLoginCheck } from '../src/login.ts';
 import { Models } from '../src/models.ts';
 import type { Tools } from '../src/tools.ts';
 
@@ -54,6 +55,8 @@ let requests: ModelRequest[];
 let modelStopped: boolean;
 let search: (query: string) => Source[];
 let called: string[];
+/** The Authorization header that each connection to the MCP server used. */
+let openedFor: string[];
 let close: ReturnType<typeof vi.fn>;
 let servers: Server[];
 let url: string;
@@ -67,7 +70,7 @@ const listen = async (server: Server) => {
 
 beforeEach(async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  [replies, requests, called, servers, modelStopped] = [[], [], [], [], false];
+  [replies, requests, called, openedFor, servers, modelStopped] = [[], [], [], [], [], false];
   search = () => [vacation];
   close = vi.fn(async () => {});
 
@@ -123,8 +126,13 @@ beforeEach(async () => {
     instructions: 'The rules.',
   };
   const models = new Models(config);
-  const agent = new Agent(config, models, async () => tools);
-  url = await listen(createServer(createApp(agent, models, TOKEN, config.tokenLimit)));
+  const agent = new Agent(config, models, async (authorization) => {
+    openedFor.push(authorization);
+    return tools;
+  });
+  url = await listen(
+    createServer(createApp(agent, models, createLoginCheck({ token: TOKEN }), config.tokenLimit)),
+  );
 });
 
 afterEach(async () => {
@@ -158,6 +166,7 @@ it('answers from the files, with a citation and the token count', async () => {
   replies = [{ text: ['You get 18 ', 'vacation days [', '1].'] }];
   const { events, answer, last } = await ask('How many vacation days?');
   expect(answer).toBe('You get 18 vacation days [1].');
+  expect(openedFor).toEqual([headers.authorization]); // the tools act for the person who asked
   expect(events.find(({ type }) => type === 'citation')).toEqual({
     type: 'citation',
     number: 1,
