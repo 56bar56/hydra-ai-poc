@@ -250,45 +250,66 @@ services:
     volumes:
       - .:/project
     working_dir: /project
+    # Compose reads .env itself, so this script does not have to understand every way to write a line.
+    environment:
+      LOGIN_CLIENT_SECRET: ${LOGIN_CLIENT_SECRET:-}
+      LOGIN_COOKIE_SECRET: ${LOGIN_COOKIE_SECRET:-}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+      LOGIN_ISSUER: ${LOGIN_ISSUER:-}
     entrypoint: [/bin/bash, -euc]
     command:
       - |
         umask 077
-        new=/tmp/env
-        has_value() { grep -q "^$$1=." $$new; }
+        # The old file stays until the new one is complete.
+        new=.env.new
+        trap 'rm -f .env.new' EXIT
         random() { head -c 1000 /dev/urandom | base64 -w 0 | tr -dc 'a-zA-Z0-9' | cut -c "1-$$1"; }
         # Sets a value, but never changes one that is there.
         fill() {
-          if has_value "$$1"; then return; fi
-          if grep -q "^$$1=" $$new; then sed -i "s/^$$1=/&$$2/" $$new; else printf '\n%s\n' "$$1=$$2" >> $$new; fi
+          if [ -n "$${!1}" ]; then return; fi
+          # When a name is there more than once, the last line counts. So an empty line is filled where it
+          # is, and otherwise the value goes at the end.
+          if [ "$$(grep -c "^$$1=" $$new)" = 1 ] && grep -q "^$$1=$$" $$new; then
+            sed -i "s/^$$1=$$/$$1=$$2/" $$new
+          else
+            printf '\n%s\n' "$$1=$$2" >> $$new
+          fi
+          declare -g "$$1=$$2"
           changed=yes
         }
 
         changed=
         if [ -f .env ]; then
           echo "There is already a .env, so only what is missing is added."
+          owner=.env
           tr -d '\r' < .env > $$new
         else
+          owner=.env.example
           tr -d '\r' < .env.example > $$new
           answer=
           if [ -t 0 ]; then read -r -p "Does this computer have an NVIDIA graphics card? [y/N] " answer; fi
           if [[ "$$answer" == [yY]* ]]; then sed -i 's/^# COMPOSE_/COMPOSE_/' $$new; fi
         fi
 
-        fill LOGIN_CLIENT_SECRET "$$(random 40)"
         fill LOGIN_COOKIE_SECRET "$$(random 32)" # it must have exactly 32
-        # The made-up people are not used with another login system.
-        if ! has_value LOGIN_ISSUER; then fill DEMO_PASSWORD "mazal$$(random 8)"; fi
+        # Another login system gives its own secret, and does not have the made-up people.
+        if [ -z "$$LOGIN_ISSUER" ]; then
+          fill LOGIN_CLIENT_SECRET "$$(random 40)"
+          fill DEMO_PASSWORD "mazal$$(random 8)"
+        fi
 
         if [ -n "$$changed" ]; then
-          cat $$new > .env
-          chown --reference=.env.example .env # on Linux it would belong to root
+          chown --reference=$$owner $$new # on Linux it would belong to root
+          mv $$new .env
           echo "The secrets are in .env. Do not share this file, and do not put it in Git."
         else
           echo "Nothing was missing, so nothing was changed."
         fi
-        if ! has_value LOGIN_ISSUER; then
-          echo "Log in as dana or omer, with the password $$(sed -n 's/^DEMO_PASSWORD=//p' $$new)"
+        if [ -z "$$LOGIN_ISSUER" ]; then
+          echo "Log in as dana or omer, with the password $$DEMO_PASSWORD"
+        elif [ -z "$$LOGIN_CLIENT_SECRET" ]; then
+          echo "Set LOGIN_CLIENT_SECRET in .env to the secret that your login system gave you."
+          exit 1
         fi
         echo "Now run: docker compose up -d"
 

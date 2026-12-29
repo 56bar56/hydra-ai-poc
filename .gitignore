@@ -7,6 +7,7 @@ coverage/
 # Secrets and settings of one computer
 .env
 .env.local
+.env.new
 library.config.json
 !docker/library.config.json
 
