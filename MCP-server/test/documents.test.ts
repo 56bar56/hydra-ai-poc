@@ -124,6 +124,43 @@ describe('PDF', () => {
     );
   });
 
+  it('keeps text that is under a shape but still visible, or that is not printed again', async () => {
+    const line = (y: number, text: string, more = '') => `BT /F1 12 Tf ${more} 72 ${y} Td (${text}) Tj ET`;
+    const box = '1 1 1 rg 60 690 300 30 re f 0 0 0 rg';
+    const pages = [
+      { draw: `${line(700, 'Struck out')} 60 703 300 0.6 re f ${line(650, 'Later')}` },
+      { draw: `${line(700, 'Struck out')} 60 702 300 1.5 re f ${line(702, '.')}` },
+      { draw: `${line(700, 'Not printed again')} ${box}` },
+      { draw: `${line(700, 'Text of a scan', '3 Tr')} ${box} ${line(702, '.', '0 Tr')}` },
+    ];
+    const file = await app.addUpload('visible.pdf', makePdf(pages));
+    const text = await app.readAll(file.id);
+    expect(text).toMatch(/^Struck out\n+Later\n/);
+    expect(text.replaceAll('.', '').match(/Struck out/g)).toHaveLength(2);
+    expect(text).toContain('Not printed again');
+    expect(text.replaceAll('.', '')).toContain('Text of a scan');
+  });
+
+  it('changes only raised numbers that touch the text before them', async () => {
+    const show = (size: number, rise: number, text: string) => `/F1 ${size} Tf ${rise} Ts (${text}) Tj`;
+    const page = (...parts: string[]) => ({ draw: `BT 72 700 Td ${parts.join(' ')} ET` });
+    const pages = [
+      page(show(12, 0, 'Law of 1968'), show(7, 4, '27,28')),
+      page(show(12, 0, 'Law of 1968'), show(7, 4, '27, 28')),
+      page(show(24, 0, 'Year '), show(12, 5, '2024 1500')),
+      page(show(24, 0, 'Title '), show(12, 0, 'of 1968'), show(7, 4, '27')),
+      page(show(12, 0, 'Table'), show(7, 4, '\\(1\\)')),
+    ];
+    const file = await app.addUpload('raised.pdf', makePdf(pages));
+    expect((await app.readAll(file.id)).trim().split(/\n+/)).toEqual([
+      'Law of 1968²⁷,²⁸',
+      expect.stringMatching(/^Law of 1968²⁷, ?²⁸$/),
+      'Year 2024 1500',
+      'Title of 1968²⁷',
+      'Table(1)',
+    ]);
+  });
+
   it('keeps a small raised number apart from the number before it', async () => {
     const draw = (raised: string, after = '') =>
       `BT /F1 12 Tf 72 700 Td (Law of 1968) Tj /F1 7 Tf 4 Ts (${raised}) Tj /F1 12 Tf 0 Ts (${after}) Tj ET`;
@@ -132,6 +169,7 @@ describe('PDF', () => {
     expect(await app.readAll(file.id)).toBe('Law of 1968²⁷, page 3\n\nLaw of 1968th\n\n');
     // Word search sees two numbers too.
     expect(splitWords(toSearchText('Law of 1968²⁷'))).toEqual(['law', 'of', '1968', '27']);
+    expect(splitWords(toSearchText('חוק²⁷ ²⁷1968 5 m²'))).toEqual(['חוק', '27', '27', '1968', '5', 'm2']);
   });
 
   it('rebuilds reading order from letter positions', () => {
@@ -157,10 +195,28 @@ describe('PDF', () => {
     expect(read(`(2()${reversed('א')})4 ${reversed('סעיף')}`)).toBe('סעיף 4(א)(2)');
     expect(read(`()main ${reversed('הפונקציה')}`)).toBe('הפונקציה main()');
     expect(read(')16%(')).toBe('(16%)');
+    // Lines that were right stay as they are.
+    expect(read(`.("${reversed('כביסה')} / ${reversed('שירות')}" ,"(${reversed('אורחים')})`)).toBe(
+      '(אורחים)", "שירות / כביסה").',
+    );
+    expect(read(')')).toBe(')');
+    expect(read(`${reversed('שדה')}) ${reversed('ומזהה')} )...P02) ${reversed('הזוג')}`)).toBe(
+      'הזוג (P02...) ומזהה (שדה',
+    );
+    expect(read(`${reversed('א')})4 ${reversed('סעיף')} ${reversed('ראה')})`)).toBe('(ראה סעיף 4(א');
+    for (const code of ['main() {', '} else {', 'if (foo(bar) {', 'print(f(x', 'author={Hatam,']) {
+      expect(read(code)).toBe(code);
+    }
+    const many = `${reversed('א')}(`.repeat(2000);
+    const start = performance.now();
+    read(many);
+    expect(performance.now() - start).toBeLessThan(500);
     // A bracket whose pair is on another line stays as it is.
     expect(read(`(${reversed('ג')}) ${reversed('או')} (${reversed('סוף')}`)).toBe('סוף) או (ג)');
     // A raised number is a footnote of what comes before it, or a power.
     expect(read(`²⁷1968 ${reversed('משנת')}`)).toBe('משנת 1968²⁷');
+    expect(read(`²⁷,²⁸1968 ${reversed('משנת')}`)).toBe('משנת 1968²⁷,²⁸');
+    expect(read('²⁷1968')).toBe('1968²⁷'); // the rest of a sentence, on its own line
     expect(read(`10⁶ ${reversed('בערך')}`)).toBe('בערך 10⁶');
     expect(read('Plain English (v2)')).toBe('Plain English (v2)');
   });

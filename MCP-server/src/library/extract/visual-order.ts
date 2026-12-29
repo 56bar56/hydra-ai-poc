@@ -10,6 +10,8 @@ const LTR = /(?![\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC])\p{L}/u;
 const DIGIT = /\p{Nd}/u;
 const MARK = /\p{M}/u;
 const RAISED_DIGIT = /[⁰¹²³⁴-⁹]/;
+const RAISED_BEFORE_NUMBER = /([⁰¹²³⁴-⁹]+(?:[,\-–*]+[⁰¹²³⁴-⁹]+)*)(\d+)/g;
+const MAX_BRACKETS = 50; // in one line. A real line has far fewer
 const MIRROR: Record<string, string> = {
   '(': ')',
   ')': '(',
@@ -32,7 +34,13 @@ const MIRROR: Record<string, string> = {
 export function lineToText(glyphs: Glyph[], fontSize: number, pageIsRtl: boolean): string {
   const clusters = addSpaces(groupMarks(glyphs), fontSize);
   const text = clusters.map((cluster) => cluster.char).join('');
-  if (!RTL.test(text)) return (pageIsRtl ? fixBrackets([...text]).join('') : text).trim();
+  if (!RTL.test(text)) {
+    if (!pageIsRtl || LTR.test(text)) return text.trim();
+    // Only numbers and signs, which may be the end of a Hebrew sentence.
+    return fixBrackets([...text.replace(RAISED_BEFORE_NUMBER, '$2$1')])
+      .join('')
+      .trim();
+  }
   return (lineIsRtl(text, pageIsRtl) ? readRtl(clusters) : readLtr(clusters)).trim();
 }
 
@@ -116,18 +124,20 @@ function readRtl(clusters: Glyph[]): string {
 }
 
 function fixBrackets(parts: string[]): string[] {
-  const looksRight = unmatchedBrackets(parts) === 0 && !parts.join('').includes('()');
-  return looksRight ? parts : turnBrackets(parts);
+  if (parts.length === 1) return parts;
+  if (unmatchedBrackets(parts) === 0 && !parts.join('').includes('()')) return parts;
+  if (parts.filter((part) => part in MIRROR).length > MAX_BRACKETS) return parts;
+  return ['()', '[]', '{}'].reduce(turnBrackets, parts);
 }
 
 /**
  * Some programs store brackets both ways in one line. Then each bracket is turned by itself, to the side
  * that fits the text around it and leaves the fewest without a pair.
  */
-function turnBrackets(parts: string[]): string[] {
+function turnBrackets(parts: string[], pair: string): string[] {
   let options = [{ open: 0, cost: 0, parts: [] as string[] }];
   for (const [i, part] of parts.entries()) {
-    if (!/^[()[\]{}]$/.test(part)) {
+    if (part.length !== 1 || !pair.includes(part)) {
       for (const option of options) option.parts.push(part);
       continue;
     }
@@ -136,13 +146,21 @@ function turnBrackets(parts: string[]): string[] {
     const best = new Map<number, (typeof options)[number]>();
     for (const option of options) {
       for (const bracket of [part, MIRROR[part]!]) {
-        const opens = '([{'.includes(bracket);
-        const fitsBadly = opens ? before === 'text' && after === 'gap' : before === 'gap' && after === 'text';
-        const isEmptyPair = !opens && '([{'.includes(option.parts.at(-1) || ' ');
+        const opens = bracket === pair[0];
+        const fitsBadly = opens ? leans(before, after) : leans(after, before);
+        // Two that open together are rare: "4(א)(2)" is more likely than "4(א((2)".
+        const isDouble = opens && option.parts.at(-1) === pair[0];
+        // Nothing between them is right only in code, such as "main()".
+        const isEmptyPair =
+          !opens && option.parts.at(-1) === pair[0] && !LTR.test(option.parts.at(-2)?.at(-1) ?? '');
         const hasNoPair = !opens && option.open === 0;
         const open = hasNoPair ? 0 : option.open + (opens ? 1 : -1);
         const cost =
-          option.cost + (fitsBadly || isEmptyPair ? 3 : 0) + (hasNoPair ? 2 : 0) + (bracket === part ? 0 : 1);
+          option.cost +
+          (fitsBadly || isEmptyPair ? 4 : 0) +
+          (hasNoPair ? 1.2 : 0) +
+          (isDouble ? 0.5 : 0) +
+          (bracket === part ? 0 : 1);
         if (cost < (best.get(open)?.cost ?? Infinity)) {
           best.set(open, { open, cost, parts: [...option.parts, bracket] });
         }
@@ -150,13 +168,25 @@ function turnBrackets(parts: string[]): string[] {
     }
     options = [...best.values()];
   }
-  const total = (option: (typeof options)[number]) => option.cost + option.open * 2;
+  // A bracket often closes on a later line, so an open one is no reason to turn another.
+  const total = (option: (typeof options)[number]) => option.cost + option.open * 0.3;
   return options.reduce((best, option) => (total(option) < total(best) ? option : best)).parts;
 }
 
+/** Whether a bracket belongs to what is on its first side, and not to what is on its second side. */
+function leans(first: Side, second: Side): boolean {
+  return (
+    (first === 'text' && second !== 'text' && second !== 'bracket') ||
+    (first === 'sign' && second === 'space')
+  );
+}
+
+type Side = 'text' | 'sign' | 'space' | 'bracket';
+
 /** What is next to a bracket. Another bracket says nothing, because it may be turned too. */
-function sideOf(char: string | undefined): 'text' | 'gap' | 'bracket' {
-  if (char === undefined || /[\s.,:;!?\-–—־/]/.test(char)) return 'gap';
+function sideOf(char: string | undefined): Side {
+  if (char === undefined || /\s/.test(char)) return 'space';
+  if (/[.,:;!?\-–—־/]/.test(char)) return 'sign';
   return /[()[\]{}]/.test(char) ? 'bracket' : 'text';
 }
 
@@ -165,8 +195,12 @@ function ltrRunEnd(clusters: Glyph[], start: number): number {
   const kind = (index: number) => kindOf(clusters[index]?.char ?? '');
   const isRaised = (index: number) => RAISED_DIGIT.test(clusters[index]?.char ?? '');
   const raisedEnd = (index: number) => {
-    while (isRaised(index)) index++;
-    return index;
+    let end = index;
+    for (let i = index; i < clusters.length; i++) {
+      if (isRaised(i)) end = i + 1;
+      else if (end === index || !/^[,\-–*]$/.test(clusters[i]!.char)) break;
+    }
+    return end;
   };
   // A footnote number is drawn to the left of the Hebrew or the number that it belongs to.
   if (isRaised(start)) return raisedEnd(start);

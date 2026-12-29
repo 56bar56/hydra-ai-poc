@@ -4,8 +4,8 @@ const INVISIBLE = /[\u00AD\u061C\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uF
 const DOUBLE_QUOTES = /[\u05F4\u201C-\u201F\u2033\u00AB\u00BB]|\u05F3\u05F3/g;
 const SINGLE_QUOTES = /[\u05F3\u2018-\u201B\u2032`\u00B4]/g;
 const DASHES = /[\u05BE\u2010-\u2015\u2212]/g;
-// NFKC makes raised digits normal, and then a footnote number would become part of the year before it.
-const RAISED_AFTER_NUMBER = /(?<=\d)(?=[⁰¹²³⁴-⁹])/g;
+// NFKC makes raised digits normal, and then a footnote number would become part of the year or word before it.
+const FOOTNOTE_EDGE = /(?<=[\dא-ת])(?=[⁰¹²³⁴-⁹])|(?<=[⁰¹²³⁴-⁹])(?=\d)/g;
 const WORD = /[\p{L}\p{N}]+(?:["'\-_.][\p{L}\p{N}]+)*/gu;
 const MAX_TERMS = 32;
 
@@ -28,7 +28,7 @@ export function cleanText(text: string): string {
     .replace(DOUBLE_QUOTES, '"')
     .replace(SINGLE_QUOTES, "'")
     .replace(DASHES, '-')
-    .replace(RAISED_AFTER_NUMBER, ' ')
+    .replace(FOOTNOTE_EDGE, ' ')
     .normalize('NFKC')
     .replace(HEBREW_MARKS, '')
     .replace(/\s+/g, ' ')

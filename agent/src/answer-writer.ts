@@ -145,7 +145,8 @@ export function findQuote(passage: string, claim: string): string {
 }
 
 function wordsOf(text: string): Set<string> {
-  const words = text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  // Raised digits are left out: they are footnote numbers, as in "1968²⁷".
+  const words = text.toLowerCase().match(/[\p{L}\p{Nd}]+/gu) ?? [];
   // Hebrew attaches small words such as "the" and "in" to the next word.
   return new Set(words.map((word) => (/^[והבלשכמ][א-ת]{3,}$/.test(word) ? word.slice(1) : word)));
 }

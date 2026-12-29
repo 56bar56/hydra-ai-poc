@@ -22,6 +22,7 @@ interface Pdfium {
   _FPDFText_GetCharOrigin(textPage: number, index: number, x: number, y: number): number;
   _FPDFText_GetLooseCharBox(textPage: number, index: number, rect: number): number;
   _FPDFText_GetTextObject(textPage: number, index: number): number;
+  _FPDFTextObj_GetTextRenderMode(textObject: number): number;
   _FPDFPage_CountObjects(page: number): number;
   _FPDFPage_GetObject(page: number, index: number): number;
   _FPDFPageObj_GetType(object: number): number;
@@ -38,12 +39,17 @@ interface Pdfium {
 }
 
 const PATH_OBJECT = 2;
+const INVISIBLE_TEXT = 3; // how the text of a scan is stored
 const RAISED_DIGITS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
 
 /** A letter with its height on the page. */
 interface PlacedGlyph extends Glyph {
   baseline: number;
   fontSize: number;
+  /** The middle part of the letter, from low to high. */
+  middle: [number, number];
+  /** Its place in the drawing order. NaN when it is not known, as inside a group. */
+  order: number;
 }
 
 /** A solid rectangle. It hides what was drawn before it. */
@@ -109,18 +115,18 @@ function readPage(pdfium: Pdfium, page: number): { text: string; letters: number
   const textPage = pdfium._FPDFText_LoadPage(page);
   const memory = pdfium._malloc(32);
   const doubles = () => new DataView(pdfium.HEAPU8.buffer, memory, 32);
-  const lines: Line[] = [];
-  const covers = findCovers(pdfium, page, memory);
-  const order = new Map<number, number>();
-  if (covers.length > 0) {
-    const objects = pdfium._FPDFPage_CountObjects(page);
-    for (let i = 0; i < objects; i++) order.set(pdfium._FPDFPage_GetObject(page, i), i);
-  }
+  const glyphs: PlacedGlyph[] = [];
+  let covers: Cover[];
   let letters = 0;
   let unreadable = 0;
   try {
+    covers = findCovers(pdfium, page, memory);
+    const orders = new Map<number, number>();
+    if (covers.length > 0) {
+      const objects = pdfium._FPDFPage_CountObjects(page);
+      for (let i = 0; i < objects; i++) orders.set(pdfium._FPDFPage_GetObject(page, i), i);
+    }
     const count = pdfium._FPDFText_CountChars(textPage);
-    let current: Line | undefined;
     for (let i = 0; i < count; i++) {
       // pdfium adds its own spaces and line breaks. They are worked out from the positions instead.
       if (pdfium._FPDFText_IsGenerated(textPage, i) === 1) continue;
@@ -139,6 +145,7 @@ function readPage(pdfium: Pdfium, page: number): { text: string; letters: number
       const box = doubles();
       const left = box.getFloat32(0, true);
       const right = box.getFloat32(8, true);
+      const [low, high] = [box.getFloat32(4, true), box.getFloat32(12, true)].sort((a, b) => a - b);
       let fontSize = pdfium._FPDFText_GetFontSize(textPage, i);
       if (pdfium._FPDFText_GetMatrix(textPage, i, memory)) {
         const matrix = doubles();
@@ -146,40 +153,37 @@ function readPage(pdfium: Pdfium, page: number): { text: string; letters: number
       }
       fontSize = Math.abs(fontSize) || 10;
 
+      let order = NaN;
       if (covers.length > 0) {
-        // Text inside a group has no order of its own. It is kept.
-        const drawn = order.get(pdfium._FPDFText_GetTextObject(textPage, i)) ?? Infinity;
-        const middleX = (left + right) / 2;
-        const middleY = y + fontSize * 0.25;
-        const isHidden = covers.some(
-          (cover) =>
-            cover.order > drawn &&
-            middleX > cover.left &&
-            middleX < cover.right &&
-            middleY > cover.bottom &&
-            middleY < cover.top,
-        );
-        if (isHidden) continue;
+        const object = pdfium._FPDFText_GetTextObject(textPage, i);
+        const isInvisible = pdfium._FPDFTextObj_GetTextRenderMode(object) === INVISIBLE_TEXT;
+        if (!isInvisible) order = orders.get(object) ?? NaN;
       }
-
-      const char = isHyphen ? '-' : String.fromCodePoint(code);
-      const glyph = {
-        char,
+      glyphs.push({
+        char: isHyphen ? '-' : String.fromCodePoint(code),
         left: Math.min(left, x),
         right: Math.max(right, left),
         baseline: y,
         fontSize,
-      };
-      if (!current || Math.abs(current.baseline - y) > Math.max(current.fontSize, fontSize) * 0.4) {
-        current = { glyphs: [], baseline: y, fontSize };
-        lines.push(current);
-      }
-      current.glyphs.push(glyph);
-      current.fontSize = Math.max(current.fontSize, fontSize);
+        middle: [low! + (high! - low!) * 0.25, low! + (high! - low!) * 0.65],
+        order,
+      });
     }
   } finally {
     pdfium._free(memory);
     pdfium._FPDFText_ClosePage(textPage);
+  }
+
+  const lines: Line[] = [];
+  let current: Line | undefined;
+  for (const glyph of withoutHidden(glyphs, covers)) {
+    const { baseline, fontSize } = glyph;
+    if (!current || Math.abs(current.baseline - baseline) > Math.max(current.fontSize, fontSize) * 0.4) {
+      current = { glyphs: [], baseline, fontSize };
+      lines.push(current);
+    }
+    current.glyphs.push(glyph);
+    current.fontSize = Math.max(current.fontSize, fontSize);
   }
 
   const merged = mergeNeighbours(lines);
@@ -202,9 +206,26 @@ function readPage(pdfium: Pdfium, page: number): { text: string; letters: number
 }
 
 /**
- * Finds the solid rectangles of a page. Some programs correct a page by drawing one over the old text and
- * writing the new text on top, so the file has both.
+ * Some programs correct a page by drawing a box over the old text and writing the new text on top, so the
+ * file has both. Only a box with new text on it counts, because the PDF does not always say when a box is
+ * see-through or switched off.
  */
+function withoutHidden(glyphs: PlacedGlyph[], covers: Cover[]): PlacedGlyph[] {
+  const isInside = (glyph: PlacedGlyph, cover: Cover) => {
+    const x = (glyph.left + glyph.right) / 2;
+    const [low, high] = glyph.middle;
+    return x > cover.left && x < cover.right && low > cover.bottom && high < cover.top;
+  };
+  const corrections = covers.filter((cover) =>
+    glyphs.some((glyph) => glyph.order > cover.order && glyph.char.trim() !== '' && isInside(glyph, cover)),
+  );
+  if (corrections.length === 0) return glyphs;
+  return glyphs.filter(
+    (glyph) => !corrections.some((cover) => glyph.order < cover.order && isInside(glyph, cover)),
+  );
+}
+
+/** Finds the solid rectangles of a page. */
 function findCovers(pdfium: Pdfium, page: number, memory: number): Cover[] {
   const covers: Cover[] = [];
   const view = () => new DataView(pdfium.HEAPU8.buffer, memory, 32);
@@ -248,26 +269,30 @@ function isUprightRectangle(pdfium: Pdfium, path: number, memory: number): boole
 
 /** Turns small raised numbers into raised digits (²⁷), so that a footnote does not become part of a year. */
 function markRaisedNumbers(line: Line): void {
-  const isSmall = (glyph: PlacedGlyph) => glyph.fontSize < line.fontSize * 0.8;
-  const baselines = line.glyphs
-    .filter((glyph) => !isSmall(glyph))
-    .map((glyph) => glyph.baseline)
-    .sort((a, b) => a - b);
-  const baseline = baselines[Math.floor(baselines.length / 2)] ?? line.baseline;
-  const isRaised = (glyph: PlacedGlyph) =>
-    isSmall(glyph) && glyph.baseline - baseline > line.fontSize * 0.15 && glyph.char.trim() !== '';
+  const glyphs = line.glyphs.filter((glyph) => glyph.char.trim() !== '').sort((a, b) => a.left - b.left);
+  const isAlike = (a: PlacedGlyph, b: PlacedGlyph) =>
+    Math.abs(a.baseline - b.baseline) < 0.5 && Math.abs(a.fontSize - b.fontSize) < 0.5;
 
-  const glyphs = [...line.glyphs].sort((a, b) => a.left - b.left);
-  for (let start = 0; start < glyphs.length; start++) {
-    if (!isRaised(glyphs[start]!)) continue;
-    let end = start + 1;
-    while (end < glyphs.length && isRaised(glyphs[end]!)) end++;
+  for (let start = 0, end; start < glyphs.length; start = end) {
+    const first = glyphs[start]!;
+    end = start + 1;
+    while (end < glyphs.length && isAlike(first, glyphs[end]!)) end++;
     const run = glyphs.slice(start, end);
     // Other raised text, such as "(1)" or "th", is clear as it is.
-    if (run.every((glyph) => /^[0-9]$/.test(glyph.char))) {
-      for (const glyph of run) glyph.char = RAISED_DIGITS[Number(glyph.char)]!;
+    if (!/^[0-9]+(?:[,\-–*]+[0-9]+)*[,*]*$/.test(run.map((glyph) => glyph.char).join(''))) continue;
+
+    const isRaisedFrom = (neighbour: PlacedGlyph | undefined, gap: number) =>
+      neighbour !== undefined &&
+      gap < neighbour.fontSize * 0.2 &&
+      first.fontSize < neighbour.fontSize * 0.8 &&
+      first.baseline - neighbour.baseline > neighbour.fontSize * 0.15;
+    const [previous, next] = [glyphs[start - 1], glyphs[end]];
+    if (
+      isRaisedFrom(previous, first.left - (previous?.right ?? 0)) ||
+      isRaisedFrom(next, (next?.left ?? 0) - run.at(-1)!.right)
+    ) {
+      for (const glyph of run) glyph.char = RAISED_DIGITS[Number(glyph.char)] ?? glyph.char;
     }
-    start = end - 1;
   }
 }
 
