@@ -228,8 +228,10 @@ function ltrRunEnd(clusters: Glyph[], start: number): number {
     if (/^[-−–]$/.test(clusters[start]!.char)) {
       // After "%" and before a year it is the dash of a range, as in "4%–5%".
       const isAfterGap = start === 0 || /^[\s()[\]]$/.test(clusters[start - 1]!.char);
+      // A real minus sign, or a dash directly after a bracket, is not the dash of a range.
+      const canBeRange = clusters[start]!.char !== '−' && !/^[()[\]]$/.test(clusters[start - 1]?.char ?? '');
       const isYear = /^(?:19|20)\d\d(?![\d.,])/.test(join(clusters.slice(start + 1, start + 6)));
-      if (!isAfterGap || isYear) return start;
+      if (!isAfterGap || (canBeRange && isYear)) return start;
     }
   }
   let end = raisedEnd(start + 1);
@@ -250,8 +252,11 @@ function ltrRunEnd(clusters: Glyph[], start: number): number {
   for (let i = start; i < end; i++) if (isBracket(i)) brackets.push(i);
   // In "Smith (2020)" the last bracket belongs to the English too, also inside other brackets.
   const endsWithPair = brackets.length % 2 === 1 && isBracket(end);
+  // In "(Smith (2020), p. 5)" the brackets inside are pairs, and the first opens like the one before the English.
+  const hasPairsInside =
+    brackets.length % 2 === 0 && clusters[start - 1]?.char === clusters[brackets[0]!]?.char;
   // In "0.08 (AAA)" the bracket after the English closes the one before it, so the number is a run of its own.
-  if (brackets.length > 0 && isBracket(start - 1) && !endsWithPair) return brackets[0]!;
+  if (brackets.length > 0 && isBracket(start - 1) && !endsWithPair && !hasPairsInside) return brackets[0]!;
   if (endsWithPair) end++;
   if (/^[%°]$/.test(clusters[end]?.char ?? '') && kind(end - 1) === 'digit') end++;
   // The stars of a result in a table, as in "-0.67***". A phone number such as "*5555" also has a star here.

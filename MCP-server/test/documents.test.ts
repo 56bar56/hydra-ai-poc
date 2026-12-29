@@ -203,6 +203,9 @@ describe('PDF', () => {
       expect(lineToText(draw(line), 10, false)).toBe(line);
     }
     expect(read(`(Smith (2020)) ${reversed('לפי')}`)).toBe('לפי (Smith (2020))');
+    for (const english of ['(Smith (2020), p. 5)', '(see Smith (2020) and Jones)', '(f(x) = 5)']) {
+      expect(read(`${english} ${reversed('לפי')}`)).toBe(`לפי ${english}`);
+    }
     expect(read('above) and (below')).toBe('above) and (below'); // two sentences that go on in other lines
     // A row with only numbers has the same order as the Hebrew rows of its table, so a value keeps its year.
     expect(read('2025 2024 2023')).toBe('2023 2024 2025');
@@ -213,6 +216,8 @@ describe('PDF', () => {
     expect(read(`-0.73*** 0.07* −5% ${reversed('כרייה')}`)).toBe('כרייה −5% 0.07* -0.73***');
     // Here the sign belongs to the text.
     expect(read(`2025 -2023 ${reversed('שנים')}`)).toBe('שנים 2023- 2025'); // a range over two lines
+    expect(read(`−2010 45 ${reversed('לפי')}`)).toBe('לפי 45 −2010');
+    expect(read(`(-2015) ${reversed('לפי')}`)).toBe('לפי (-2015)');
     expect(read('2 + 3 = 5')).toBe('2 + 3 = 5');
     expect(read(`${reversed('ימים')} 18-${reversed('ל')}`)).toBe('ל-18 ימים');
     expect(read(`${reversed('ג')}-5 ${reversed('סעיף')}`)).toBe('סעיף 5-ג');
