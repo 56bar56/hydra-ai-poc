@@ -95,6 +95,10 @@ This repo is public, so never commit the files. To choose a document:
 
 `docker/check-demo.sh` checks all this in a separate project, with small stand-ins for the documents and the models. It removes that project afterwards. After changing the list, run `docker/check-demo.sh --real`. It loads the real documents with the real embedding model, and shows how long each one took. It copies the models from your project if they are there, so it needs about 4 GB of free space.
 
+## Score the app with test questions
+
+`node --env-file=.env docker/score/ask.mjs` asks the running app questions about the demo documents. See [score/README.md](score/README.md).
+
 ## Every day
 
 | Command | What it does |

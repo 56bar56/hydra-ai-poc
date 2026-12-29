@@ -76,6 +76,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
         working-directory: agent
       - run: docker/lint.sh
+      - run: node --test docker/score/
 
   docker:
     name: Docker restart
