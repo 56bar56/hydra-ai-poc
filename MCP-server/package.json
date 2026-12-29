@@ -4,6 +4,7 @@
   "private": true,
   "description": "A file library for our AI bot, over MCP and an HTTP API",
   "type": "module",
+  "packageManager": "pnpm@12.30.1",
   "engines": {
     "node": ">=24"
   },

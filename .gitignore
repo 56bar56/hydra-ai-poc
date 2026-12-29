@@ -16,3 +16,8 @@ library.config.json
 # Copies for a computer without internet, see docker/README.md
 /images.tar
 /models.tar
+/demo-image.tar
+/demo-files.tar
+
+# Made by docker/check-demo.sh, which also removes it
+/docker/test/tmp.*/

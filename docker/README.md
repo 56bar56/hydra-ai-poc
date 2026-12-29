@@ -62,11 +62,43 @@ node --env-file=.env docker/test/keyboard.mjs
 
 The first one logs in like a browser and tries to get around the login. The second one uses the login with only the keyboard, in Chrome or Edge without a window. They need Node 24 and the running project. GitHub runs both on every pull request, with small stand-ins for the models.
 
+## Load the demo documents
+
+```
+docker compose --profile demo up -d
+```
+
+This starts the app and puts the public documents of [demo/documents.json](demo/documents.json) in the library. It downloads them, checks that they are the right files, logs in as `dana` and uploads them. The command ends when all of them are ready, and fails when one is not. To see what happened, run `docker compose logs demo-documents`. The last run is at the end.
+
+- `docker compose up -d` loads no documents.
+- Running it again adds nothing twice, and other documents stay as they are. A demo document that was deleted comes back.
+- The files are kept in the `demo-files` volume, so only the first time needs internet.
+- It works only with the login server that is included.
+
+**To add a document**, add an entry to the list and run the command again:
+
+| Field | Value |
+|---|---|
+| `name` | The name in the library, with `.pdf`, `.docx`, `.pptx`, `.xlsx` or `.md` at the end |
+| `url` | The link that downloads the file |
+| `sha256` | The checksum of the file: `shasum -a 256 <file>`, or `Get-FileHash <file>` in PowerShell |
+| `licence`, `author` | Who made it, and the licence that allows us to download and use it |
+| `sourcePage` | The page where the file and its licence are published |
+
+This repo is public, so never commit the files. To choose a document:
+
+- **Source:** it must not change its files. [Zenodo](https://zenodo.org) does not. Files on data.gov.il are often replaced, and its website refuses downloads by a program.
+- **Amount of text:** look at this and not at the file size. Without a graphics card, every 1,800 characters take about 2 seconds. An Excel file of 657 KB with 37 sheets would have taken about 30 minutes.
+- **Searching with a program:** wait 10 seconds between requests to Zenodo, and send a `User-Agent` that names the program. It refuses the default one of Node.
+
+`docker/check-demo.sh` checks all this in a separate project, with small stand-ins for the documents and the models. It removes that project afterwards. After changing the list, run `docker/check-demo.sh --real`. It loads the real documents with the real embedding model, and shows how long each one took. It copies the models from your project if they are there, so it needs about 4 GB of free space.
+
 ## Every day
 
 | Command | What it does |
 |---|---|
 | `docker compose up -d` | Starts everything |
+| `docker compose --profile demo up -d` | Starts everything and [loads the demo documents](#load-the-demo-documents) |
 | `docker compose up -d --build` | Starts everything after a code change |
 | `docker compose down` | Stops everything. The models and the library stay |
 | `docker compose ps` | Shows what is running |
@@ -118,6 +150,7 @@ Browser ──> login (port 8080) ──> ui (nginx) ──> agent ──> ollam
 - `mcp-server` keeps the library in `postgres`, and the copies of the original files in the `library-files` volume.
 - `database` makes the MCP server's database when it is missing, and then stops.
 - `models` downloads the models that are missing, and then stops. This is normal.
+- `demo-documents` and `demo` run only with `--profile demo`, and then stop.
 - After a change in `agent/agent.config.json` or `agent/instructions.md`, run `docker compose restart agent`. After a change in `agent/Modelfile`, run `docker compose up -d --force-recreate models`.
 - Development without Docker works as before, and both can run at the same time. Each has its own library: development uses the database `library` and a folder in `MCP-server`.
 
@@ -130,13 +163,30 @@ docker save -o images.tar knowledge-ai-ui knowledge-ai-agent knowledge-ai-mcp-se
 docker run --rm -v knowledge-ai_ollama:/models -v "${PWD}:/out" --entrypoint tar ollama/ollama:0.40.19 -cf /out/models.tar -C /models .
 ```
 
-Copy `images.tar`, `models.tar` and the project folder. The library does not move with these steps, because it is in Docker volumes. Leave out `MCP-server/library-files`, if it exists: it has documents from development. On the other computer, in the project folder:
+Copy `images.tar`, `models.tar` and the project folder. The library does not move with these steps, because it is in Docker volumes. Leave out `MCP-server/library-files`, if it exists: it has documents from development.
+
+To take the demo documents too, load them once, and then run:
+
+```
+docker save -o demo-image.tar node:24-alpine
+docker run --rm -v knowledge-ai_demo-files:/files -v "${PWD}:/out" node:24-alpine tar -cf /out/demo-files.tar -C /files .
+```
+
+On the other computer, in the project folder:
 
 ```
 docker load -i images.tar
 docker compose up --no-start ollama
 docker run --rm -v knowledge-ai_ollama:/models -v "${PWD}:/in" --entrypoint tar ollama/ollama:0.40.19 -xf /in/models.tar -C /models
 docker compose up -d
+```
+
+For the demo documents, before `docker compose --profile demo up -d`:
+
+```
+docker load -i demo-image.tar
+docker compose --profile demo up --no-start demo-documents
+docker run --rm -v knowledge-ai_demo-files:/files -v "${PWD}:/in" node:24-alpine tar -xf /in/demo-files.tar -C /files
 ```
 
 ## Check that the library stays
@@ -158,4 +208,5 @@ docker compose -p knowledge-ai-check down -v
 | `mcp-server` keeps restarting | Run `docker compose logs mcp-server`. It says what to fix, for example that another server is using the library |
 | An error about `nvidia` or `gpu` | Put the `#` back before the two `COMPOSE_` lines in `.env` |
 | `service "models" didn't complete successfully` | Run `docker compose logs models`. Usually a secret is missing in `.env`, the name in `CHAT_MODEL` is wrong, the model has no tools label, or there is no internet for the download |
+| `service "demo-documents" didn't complete successfully` | Run `docker compose logs demo-documents`. It names each document that failed, and says what to do |
 | Answers are very slow | Run `docker compose exec ollama ollama ps`. It shows whether the graphics card is used |

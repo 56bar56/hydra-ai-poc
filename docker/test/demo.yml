@@ -1,0 +1,18 @@
+# For check-demo.sh only. Small made-up files come from a small web server instead of the internet.
+services:
+  test-files:
+    image: node:24-alpine
+    init: true
+    command:
+      - node
+      - -e
+      - |
+        const files = { '/one.md': 'Every employee gets 18 vacation days a year.', '/two.md': 'The office opens at 8.', '/broken.pdf': '%PDF-1.7 broken' }
+        require('node:http').createServer(({ url }, response) => {
+          response.writeHead(url in files ? 200 : 404).end(files[url])
+        }).listen(80)
+  demo-documents:
+    environment:
+      DOWNLOAD_PAUSE_SECONDS: 0
+    volumes:
+      - ${CHECK_FOLDER}:/demo:ro
