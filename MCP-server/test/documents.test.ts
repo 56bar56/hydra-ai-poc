@@ -6,6 +6,7 @@ import ExcelJS from 'exceljs';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import pptxgenModule from 'pptxgenjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { splitWords, toSearchText } from '../src/library/clean-text.ts';
 import { extractFile } from '../src/library/extract/index.ts';
 import { lineToText } from '../src/library/extract/visual-order.ts';
 import { startApp, tempFolder, type HitsView, type TestApp } from './helpers/app.ts';
@@ -107,6 +108,32 @@ describe('PDF', () => {
     }
   });
 
+  it('skips text that a solid box hides', async () => {
+    const line = (x: number, text: string) => `BT /F1 12 Tf ${x} 700 Td (${text}) Tj ET`;
+    const box = '1 1 1 rg 60 690 300 30 re f 0 0 0 rg';
+    const pages = [
+      { draw: `${line(72, 'Old words')} ${box} ${line(90, 'New words')}` },
+      { draw: `${box} ${line(72, 'On top of a box')}` },
+      { draw: `${line(72, 'Inside a frame')} 60 690 300 30 re S` },
+      { draw: `${line(72, 'Beside a box')} 1 1 1 rg 60 600 300 30 re f` },
+      { draw: `${line(72, 'Under a clipped box')} q 60 600 300 30 re W n ${box} Q` },
+    ];
+    const file = await app.addUpload('covered.pdf', makePdf(pages));
+    expect(await app.readAll(file.id)).toBe(
+      'New words\n\nOn top of a box\n\nInside a frame\n\nBeside a box\n\nUnder a clipped box\n\n',
+    );
+  });
+
+  it('keeps a small raised number apart from the number before it', async () => {
+    const draw = (raised: string, after = '') =>
+      `BT /F1 12 Tf 72 700 Td (Law of 1968) Tj /F1 7 Tf 4 Ts (${raised}) Tj /F1 12 Tf 0 Ts (${after}) Tj ET`;
+    const pages = [{ draw: draw('27', ', page 3') }, { draw: draw('th') }];
+    const file = await app.addUpload('footnote.pdf', makePdf(pages));
+    expect(await app.readAll(file.id)).toBe('Law of 1968²⁷, page 3\n\nLaw of 1968th\n\n');
+    // Word search sees two numbers too.
+    expect(splitWords(toSearchText('Law of 1968²⁷'))).toEqual(['law', 'of', '1968', '27']);
+  });
+
   it('rebuilds reading order from letter positions', () => {
     const draw = (visual: string) => [...visual].map((char, i) => ({ char, left: i * 5, right: i * 5 + 5 }));
     const read = (visual: string) => lineToText(draw(visual), 10, true);
@@ -118,6 +145,23 @@ describe('PDF', () => {
     // Some programs store brackets as they look and some as they were typed.
     expect(read(`(${reversed('סוף')})`)).toBe('(סוף)');
     expect(read(`)${reversed('סוף')}(`)).toBe('(סוף)');
+    // Some use both ways in one line, so the text around each bracket decides.
+    expect(read(`(21.9%) ${reversed('ובצפון')} ,)26.0%( ${reversed('במרכז')}`)).toBe(
+      'במרכז (26.0%), ובצפון (21.9%)',
+    );
+    expect(read(`)14-83 ${reversed('טווח')} ;35 ${reversed('חציון')})`)).toBe('(חציון 35; טווח 14-83)');
+    expect(read(`)${reversed('ג')}(-${reversed('ו')} )${reversed('א')})4 ${reversed('סעיף')}`)).toBe(
+      'סעיף 4(א) ו-(ג)',
+    );
+    expect(read(`(2)(${reversed('א')})4 ${reversed('סעיף')}`)).toBe('סעיף 4(א)(2)');
+    expect(read(`(2()${reversed('א')})4 ${reversed('סעיף')}`)).toBe('סעיף 4(א)(2)');
+    expect(read(`()main ${reversed('הפונקציה')}`)).toBe('הפונקציה main()');
+    expect(read(')16%(')).toBe('(16%)');
+    // A bracket whose pair is on another line stays as it is.
+    expect(read(`(${reversed('ג')}) ${reversed('או')} (${reversed('סוף')}`)).toBe('סוף) או (ג)');
+    // A raised number is a footnote of what comes before it, or a power.
+    expect(read(`²⁷1968 ${reversed('משנת')}`)).toBe('משנת 1968²⁷');
+    expect(read(`10⁶ ${reversed('בערך')}`)).toBe('בערך 10⁶');
     expect(read('Plain English (v2)')).toBe('Plain English (v2)');
   });
 });

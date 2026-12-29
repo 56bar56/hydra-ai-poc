@@ -21,10 +21,42 @@ interface Pdfium {
   _FPDFText_GetMatrix(textPage: number, index: number, matrix: number): number;
   _FPDFText_GetCharOrigin(textPage: number, index: number, x: number, y: number): number;
   _FPDFText_GetLooseCharBox(textPage: number, index: number, rect: number): number;
+  _FPDFText_GetTextObject(textPage: number, index: number): number;
+  _FPDFPage_CountObjects(page: number): number;
+  _FPDFPage_GetObject(page: number, index: number): number;
+  _FPDFPageObj_GetType(object: number): number;
+  _FPDFPageObj_GetBounds(object: number, left: number, bottom: number, right: number, top: number): number;
+  _FPDFPageObj_GetMatrix(object: number, matrix: number): number;
+  _FPDFPageObj_GetFillColor(object: number, r: number, g: number, b: number, alpha: number): number;
+  _FPDFPageObj_HasTransparency(object: number): number;
+  _FPDFPageObj_GetClipPath(object: number): number;
+  _FPDFClipPath_CountPaths(clip: number): number;
+  _FPDFPath_GetDrawMode(path: number, fillMode: number, stroke: number): number;
+  _FPDFPath_CountSegments(path: number): number;
+  _FPDFPath_GetPathSegment(path: number, index: number): number;
+  _FPDFPathSegment_GetPoint(segment: number, x: number, y: number): number;
+}
+
+const PATH_OBJECT = 2;
+const RAISED_DIGITS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+
+/** A letter with its height on the page. */
+interface PlacedGlyph extends Glyph {
+  baseline: number;
+  fontSize: number;
+}
+
+/** A solid rectangle. It hides what was drawn before it. */
+interface Cover {
+  order: number;
+  left: number;
+  bottom: number;
+  right: number;
+  top: number;
 }
 
 interface Line {
-  glyphs: Glyph[];
+  glyphs: PlacedGlyph[];
   baseline: number;
   fontSize: number;
 }
@@ -78,6 +110,12 @@ function readPage(pdfium: Pdfium, page: number): { text: string; letters: number
   const memory = pdfium._malloc(32);
   const doubles = () => new DataView(pdfium.HEAPU8.buffer, memory, 32);
   const lines: Line[] = [];
+  const covers = findCovers(pdfium, page, memory);
+  const order = new Map<number, number>();
+  if (covers.length > 0) {
+    const objects = pdfium._FPDFPage_CountObjects(page);
+    for (let i = 0; i < objects; i++) order.set(pdfium._FPDFPage_GetObject(page, i), i);
+  }
   let letters = 0;
   let unreadable = 0;
   try {
@@ -108,8 +146,30 @@ function readPage(pdfium: Pdfium, page: number): { text: string; letters: number
       }
       fontSize = Math.abs(fontSize) || 10;
 
+      if (covers.length > 0) {
+        // Text inside a group has no order of its own. It is kept.
+        const drawn = order.get(pdfium._FPDFText_GetTextObject(textPage, i)) ?? Infinity;
+        const middleX = (left + right) / 2;
+        const middleY = y + fontSize * 0.25;
+        const isHidden = covers.some(
+          (cover) =>
+            cover.order > drawn &&
+            middleX > cover.left &&
+            middleX < cover.right &&
+            middleY > cover.bottom &&
+            middleY < cover.top,
+        );
+        if (isHidden) continue;
+      }
+
       const char = isHyphen ? '-' : String.fromCodePoint(code);
-      const glyph = { char, left: Math.min(left, x), right: Math.max(right, left) };
+      const glyph = {
+        char,
+        left: Math.min(left, x),
+        right: Math.max(right, left),
+        baseline: y,
+        fontSize,
+      };
       if (!current || Math.abs(current.baseline - y) > Math.max(current.fontSize, fontSize) * 0.4) {
         current = { glyphs: [], baseline: y, fontSize };
         lines.push(current);
@@ -128,6 +188,7 @@ function readPage(pdfium: Pdfium, page: number): { text: string; letters: number
   let text = '';
   let previous: Line | undefined;
   for (const line of merged) {
+    markRaisedNumbers(line);
     const lineText = lineToText(line.glyphs, line.fontSize, pageIsRtl);
     if (lineText === '') continue;
     if (previous) {
@@ -138,6 +199,76 @@ function readPage(pdfium: Pdfium, page: number): { text: string; letters: number
     previous = line;
   }
   return { text, letters, unreadable };
+}
+
+/**
+ * Finds the solid rectangles of a page. Some programs correct a page by drawing one over the old text and
+ * writing the new text on top, so the file has both.
+ */
+function findCovers(pdfium: Pdfium, page: number, memory: number): Cover[] {
+  const covers: Cover[] = [];
+  const view = () => new DataView(pdfium.HEAPU8.buffer, memory, 32);
+  const count = pdfium._FPDFPage_CountObjects(page);
+  for (let order = 0; order < count; order++) {
+    const object = pdfium._FPDFPage_GetObject(page, order);
+    if (pdfium._FPDFPageObj_GetType(object) !== PATH_OBJECT) continue;
+    // A clipped rectangle may hide less than its size says, so it is not used.
+    const clip = pdfium._FPDFPageObj_GetClipPath(object);
+    if (clip !== 0 && pdfium._FPDFClipPath_CountPaths(clip) > 0) continue;
+    if (!pdfium._FPDFPath_GetDrawMode(object, memory, memory + 4)) continue;
+    if (view().getInt32(0, true) === 0) continue; // only an outline
+    if (!pdfium._FPDFPageObj_GetFillColor(object, memory, memory + 4, memory + 8, memory + 12)) continue;
+    if (view().getUint32(12, true) !== 255 || pdfium._FPDFPageObj_HasTransparency(object)) continue;
+    if (!isUprightRectangle(pdfium, object, memory)) continue;
+    if (!pdfium._FPDFPageObj_GetBounds(object, memory, memory + 4, memory + 8, memory + 12)) continue;
+    const [left, bottom, right, top] = [0, 4, 8, 12].map((offset) => view().getFloat32(offset, true));
+    covers.push({ order, left: left!, bottom: bottom!, right: right!, top: top! });
+  }
+  return covers;
+}
+
+function isUprightRectangle(pdfium: Pdfium, path: number, memory: number): boolean {
+  const segments = pdfium._FPDFPath_CountSegments(path);
+  if (segments < 4 || segments > 5) return false;
+  const view = () => new DataView(pdfium.HEAPU8.buffer, memory, 32);
+  if (!pdfium._FPDFPageObj_GetMatrix(path, memory)) return false;
+  if (view().getFloat32(4, true) !== 0 || view().getFloat32(8, true) !== 0) return false; // turned
+  const points: { x: number; y: number }[] = [];
+  for (let i = 0; i < segments; i++) {
+    pdfium._FPDFPathSegment_GetPoint(pdfium._FPDFPath_GetPathSegment(path, i), memory, memory + 4);
+    points.push({ x: view().getFloat32(0, true), y: view().getFloat32(4, true) });
+  }
+  // Each side is horizontal or vertical, and all four corners are there.
+  const corners = new Set(points.map(({ x, y }) => `${x} ${y}`));
+  const widths = new Set(points.map(({ x }) => x));
+  const heights = new Set(points.map(({ y }) => y));
+  const sides = points.slice(1).every(({ x, y }, i) => (x === points[i]!.x) !== (y === points[i]!.y));
+  return corners.size === 4 && widths.size === 2 && heights.size === 2 && sides;
+}
+
+/** Turns small raised numbers into raised digits (²⁷), so that a footnote does not become part of a year. */
+function markRaisedNumbers(line: Line): void {
+  const isSmall = (glyph: PlacedGlyph) => glyph.fontSize < line.fontSize * 0.8;
+  const baselines = line.glyphs
+    .filter((glyph) => !isSmall(glyph))
+    .map((glyph) => glyph.baseline)
+    .sort((a, b) => a - b);
+  const baseline = baselines[Math.floor(baselines.length / 2)] ?? line.baseline;
+  const isRaised = (glyph: PlacedGlyph) =>
+    isSmall(glyph) && glyph.baseline - baseline > line.fontSize * 0.15 && glyph.char.trim() !== '';
+
+  const glyphs = [...line.glyphs].sort((a, b) => a.left - b.left);
+  for (let start = 0; start < glyphs.length; start++) {
+    if (!isRaised(glyphs[start]!)) continue;
+    let end = start + 1;
+    while (end < glyphs.length && isRaised(glyphs[end]!)) end++;
+    const run = glyphs.slice(start, end);
+    // Other raised text, such as "(1)" or "th", is clear as it is.
+    if (run.every((glyph) => /^[0-9]$/.test(glyph.char))) {
+      for (const glyph of run) glyph.char = RAISED_DIGITS[Number(glyph.char)]!;
+    }
+    start = end - 1;
+  }
 }
 
 /**

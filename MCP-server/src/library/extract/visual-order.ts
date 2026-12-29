@@ -9,6 +9,7 @@ const RTL = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC]/;
 const LTR = /(?![\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC])\p{L}/u;
 const DIGIT = /\p{Nd}/u;
 const MARK = /\p{M}/u;
+const RAISED_DIGIT = /[⁰¹²³⁴-⁹]/;
 const MIRROR: Record<string, string> = {
   '(': ')',
   ')': '(',
@@ -31,7 +32,7 @@ const MIRROR: Record<string, string> = {
 export function lineToText(glyphs: Glyph[], fontSize: number, pageIsRtl: boolean): string {
   const clusters = addSpaces(groupMarks(glyphs), fontSize);
   const text = clusters.map((cluster) => cluster.char).join('');
-  if (!RTL.test(text)) return text.trim();
+  if (!RTL.test(text)) return (pageIsRtl ? fixBrackets([...text]).join('') : text).trim();
   return (lineIsRtl(text, pageIsRtl) ? readRtl(clusters) : readLtr(clusters)).trim();
 }
 
@@ -110,20 +111,73 @@ function readRtl(clusters: Glyph[]): string {
   const mirrored = parts.map((part) => MIRROR[part] ?? part).reverse();
   const asDrawn = [...parts].reverse();
   // Some programs store brackets as drawn and some as typed. Keep the version whose pairs match.
-  return (unmatchedBrackets(asDrawn) < unmatchedBrackets(mirrored) ? asDrawn : mirrored).join('');
+  const best = unmatchedBrackets(asDrawn) < unmatchedBrackets(mirrored) ? asDrawn : mirrored;
+  return fixBrackets(best).join('');
+}
+
+function fixBrackets(parts: string[]): string[] {
+  const looksRight = unmatchedBrackets(parts) === 0 && !parts.join('').includes('()');
+  return looksRight ? parts : turnBrackets(parts);
+}
+
+/**
+ * Some programs store brackets both ways in one line. Then each bracket is turned by itself, to the side
+ * that fits the text around it and leaves the fewest without a pair.
+ */
+function turnBrackets(parts: string[]): string[] {
+  let options = [{ open: 0, cost: 0, parts: [] as string[] }];
+  for (const [i, part] of parts.entries()) {
+    if (!/^[()[\]{}]$/.test(part)) {
+      for (const option of options) option.parts.push(part);
+      continue;
+    }
+    const before = sideOf(parts[i - 1]?.at(-1));
+    const after = sideOf(parts[i + 1]?.[0]);
+    const best = new Map<number, (typeof options)[number]>();
+    for (const option of options) {
+      for (const bracket of [part, MIRROR[part]!]) {
+        const opens = '([{'.includes(bracket);
+        const fitsBadly = opens ? before === 'text' && after === 'gap' : before === 'gap' && after === 'text';
+        const isEmptyPair = !opens && '([{'.includes(option.parts.at(-1) || ' ');
+        const hasNoPair = !opens && option.open === 0;
+        const open = hasNoPair ? 0 : option.open + (opens ? 1 : -1);
+        const cost =
+          option.cost + (fitsBadly || isEmptyPair ? 3 : 0) + (hasNoPair ? 2 : 0) + (bracket === part ? 0 : 1);
+        if (cost < (best.get(open)?.cost ?? Infinity)) {
+          best.set(open, { open, cost, parts: [...option.parts, bracket] });
+        }
+      }
+    }
+    options = [...best.values()];
+  }
+  const total = (option: (typeof options)[number]) => option.cost + option.open * 2;
+  return options.reduce((best, option) => (total(option) < total(best) ? option : best)).parts;
+}
+
+/** What is next to a bracket. Another bracket says nothing, because it may be turned too. */
+function sideOf(char: string | undefined): 'text' | 'gap' | 'bracket' {
+  if (char === undefined || /[\s.,:;!?\-–—־/]/.test(char)) return 'gap';
+  return /[()[\]{}]/.test(char) ? 'bracket' : 'text';
 }
 
 /** Where a run that is read left to right (English, or a number) ends, or `start` if none begins here. */
 function ltrRunEnd(clusters: Glyph[], start: number): number {
   const kind = (index: number) => kindOf(clusters[index]?.char ?? '');
+  const isRaised = (index: number) => RAISED_DIGIT.test(clusters[index]?.char ?? '');
+  const raisedEnd = (index: number) => {
+    while (isRaised(index)) index++;
+    return index;
+  };
+  // A footnote number is drawn to the left of the Hebrew or the number that it belongs to.
+  if (isRaised(start)) return raisedEnd(start);
   if (kind(start) !== 'ltr' && kind(start) !== 'digit') {
     // A minus or currency sign directly before a number belongs to it.
     const isSign = /^[+$€£₪#]$/.test(clusters[start]!.char);
     if (!isSign || kind(start + 1) !== 'digit' || (start > 0 && kind(start - 1) !== 'other')) return start;
   }
-  let end = start + 1;
+  let end = raisedEnd(start + 1);
   let hasLetters = kind(start) === 'ltr';
-  for (let i = start + 1; i < clusters.length; i++) {
+  for (let i = end; i < clusters.length; i++) {
     const current = kind(i);
     if (current === 'rtl') break;
     if (current === 'other') continue;
@@ -131,7 +185,8 @@ function ltrRunEnd(clusters: Glyph[], start: number): number {
     const joinsNumber = gap.length === 0 || (gap.length === 1 && /^[.,:/\-–]$/.test(gap[0]!));
     if (current === 'digit' && !hasLetters && !joinsNumber && kind(end - 1) === 'digit') break;
     if (current === 'ltr') hasLetters = true;
-    end = i + 1;
+    end = raisedEnd(i + 1);
+    i = end - 1;
   }
   if (/^[%°]$/.test(clusters[end]?.char ?? '') && kind(end - 1) === 'digit') end++;
   return end;
