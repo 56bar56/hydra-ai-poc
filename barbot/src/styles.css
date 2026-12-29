@@ -689,3 +689,14 @@ mark { border-radius: 3px; background: var(--hl); color: inherit; }
 }
 .workspace-email { color: var(--fg); font-weight: 600; overflow-wrap: anywhere; }
 .model-button.fixed, .model-button.fixed:hover { background: none; cursor: default; }
+
+/* Saved chats */
+.chat-row { display: flex; align-items: center; border-radius: 7px; }
+.chat-row a { flex: 1; min-width: 0; }
+.chat-row .icon-button { opacity: 0; }
+.chat-row:hover .icon-button, .chat-row:focus-within .icon-button, .chat-row .active + div .icon-button { opacity: 1; }
+@media (hover: none) { .chat-row .icon-button { opacity: 1; } }
+.chat-menu { position: fixed; z-index: 45; min-width: 150px; padding: 5px; border: 1px solid var(--line); border-radius: 10px; background: var(--night); box-shadow: var(--shadow-lg); }
+.chat-menu button { display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: var(--fg); text-align: start; }
+.chat-menu button:hover, .chat-menu button:focus-visible { background: var(--active); }
+.recent-warning { margin-bottom: 10px; padding: 8px 10px; border: 1px solid var(--gold); border-radius: 8px; color: var(--fg); font-size: 12px; }

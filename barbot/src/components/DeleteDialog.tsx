@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ApiError } from '../api/client'
 import { usePreferences } from '../preferences'
 
@@ -40,7 +41,8 @@ export function DeleteDialog({ title, name, explanation, confirmLabel, harmless,
     }
   }
 
-  return (
+  // Outside the sidebar, which has its own colours.
+  return createPortal(
     <dialog ref={dialog} className="dialog" aria-labelledby={titleId} onClose={onClose}>
       <h2 id={titleId}>{title}</h2>
       <p>
@@ -52,6 +54,7 @@ export function DeleteDialog({ title, name, explanation, confirmLabel, harmless,
         <button className="button-secondary" onClick={onClose}>{t('cancel')}</button>
         <button className={harmless ? 'button-primary' : 'button-danger'} onClick={() => void confirm()} disabled={busy}>{confirmLabel}</button>
       </div>
-    </dialog>
+    </dialog>,
+    document.body,
   )
 }

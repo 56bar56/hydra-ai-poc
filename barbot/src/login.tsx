@@ -6,6 +6,7 @@ import { browser } from './browser'
 import { LoginEndedDialog } from './components/LoginEndedDialog'
 import { RefusedNote } from './components/RefusedNote'
 import { allows, type Permission } from './roles'
+import { forgetChats } from './savedChats'
 
 // The login proxy in docker-compose.yml answers these, and not our own servers.
 const START_LOGIN = '/oauth2/start?rd=%2Flogged-in'
@@ -39,6 +40,8 @@ export function LoginProvider({ children }: { children: ReactNode }) {
     if (!me) return
     firstId.current ??= me.id
     if (firstId.current !== me.id) browser.reload()
+    // The chats quote documents that this person may no longer read.
+    else if (me.role === null) forgetChats(me.id)
   }, [me])
 
   useEffect(() => {
@@ -77,6 +80,7 @@ export function LoginProvider({ children }: { children: ReactNode }) {
     } catch {
       // The login proxy must forget the login, whatever happened here.
     }
+    if (firstId.current) forgetChats(firstId.current) // the next person may use this computer
     browser.go(END_LOGIN)
   }, [])
 

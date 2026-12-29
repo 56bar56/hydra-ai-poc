@@ -17,6 +17,7 @@ const stream = (events: ChatEvent[]) =>
   events.map(({ type, ...data }) => `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`).join('')
 
 beforeEach(() => {
+  localStorage.clear()
   localStorage.setItem('barbot.language', 'en')
   sent.length = 0
   scripted = null
