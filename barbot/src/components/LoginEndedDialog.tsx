@@ -16,8 +16,9 @@ export function LoginEndedDialog({ onLogin }: { onLogin: () => void }) {
       ref={dialog}
       className="dialog"
       aria-labelledby={titleId}
+      closedby="none" // Escape does nothing
+      // Browsers that do not know closedby can still close it.
       onCancel={(event) => event.preventDefault()}
-      // Browsers close it anyway when Escape is pressed twice.
       onClose={() => dialog.current?.showModal?.()}
     >
       <h2 id={titleId}>{t('loginEnded')}</h2>
