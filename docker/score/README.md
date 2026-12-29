@@ -39,7 +39,7 @@ A run that was stopped cannot continue or be scored, so start it again. Its answ
 
 - "Not found" fails an answerable question, and an answer fails an unanswerable one.
 - An error is counted apart from the failures, and is never correct. A question ends with an error after 10 minutes, or after 5 minutes in which nothing arrives. The other questions still run.
-- The error `model_unavailable` can mean that Docker has too little memory. With 8 GB the model was sometimes stopped during a run, also when nothing else was running. `docker compose logs ollama` then has `signal: killed`.
+- The error `model_unavailable` can mean that Docker has too little memory, see [the problems](../README.md#problems). With 8 GB, do not run other containers during a run.
 - A person can also see a text before "not found". For an unanswerable question this is still correct, and the score says so.
 - The time to the first word is what a person waits for. For "not found" without a text, it is the time until the app says so. The median leaves out questions with an error. The number of questions with a first word within 15 seconds counts them as slow.
 - The first question can be slower, because the model may have to load.
