@@ -67,6 +67,14 @@ jobs:
       - uses: actions/checkout@v7
       - run: docker/check-restart.sh
 
+  demo:
+    name: Demo documents
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker/check-demo.sh
+
   # Starts the whole project with its login server, and logs in like a browser.
   login:
     runs-on: ubuntu-latest

@@ -241,7 +241,34 @@ services:
         ollama create knowledge-ai -f /tmp/Modelfile
         echo "The chat uses $$chat_model"
 
+  # Only with --profile demo: puts the documents of docker/demo/documents.json in the library, and stops.
+  demo-documents:
+    image: node:24-alpine
+    profiles: [demo]
+    init: true
+    command: node /demo/load.mjs
+    environment:
+      UI_PORT: ${UI_PORT:-8080}
+      LOGIN_PORT: ${LOGIN_PORT:-8081}
+      LOGIN_ISSUER: ${LOGIN_ISSUER:-}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+    volumes:
+      - ./docker/demo:/demo:ro
+      - demo-files:/demo-files
+    depends_on:
+      login: { condition: service_started }
+
+  # `docker compose up -d` waits only for parts that another part needs. This one needs the documents, so the
+  # command ends when they are ready, and fails when they are not.
+  demo:
+    image: node:24-alpine
+    profiles: [demo]
+    command: echo "The demo documents are ready"
+    depends_on:
+      demo-documents: { condition: service_completed_successfully }
+
 volumes:
+  demo-files:
   library-files:
   ollama:
   postgres:

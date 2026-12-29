@@ -24,14 +24,14 @@ Only the MCP server talks to the DB. With Docker, people log in before they reac
 | UI | [barbot/](barbot/) | Fadi |
 | Agent loop: reads the config, calls the model, uses the MCP tools | [agent/](agent/) | Bar |
 | MCP server: upload, indexing, search, reading | [MCP-server/](MCP-server/) | Bar |
-| DB: schema and preloaded knowledge | [MCP-server/src/stores/](MCP-server/src/stores/) | To be decided |
+| DB: schema | [MCP-server/src/stores/](MCP-server/src/stores/) | To be decided |
 | Docker Compose: runs everything with one command | [docker-compose.yml](docker-compose.yml), [docker/](docker/) | Bar |
 
 What works today is in the [project guide](PROJECT_GUIDE.md#where-things-stand).
 
 ## Run everything
 
-With Docker, `docker compose up -d` starts all the parts. The first-time steps are in [docker/README.md](docker/README.md).
+With Docker, `docker compose up -d` starts all the parts. The first-time steps are in [docker/README.md](docker/README.md). `docker compose --profile demo up -d` also [loads public demo documents](docker/README.md#load-the-demo-documents).
 
 ## Run the UI for development
 

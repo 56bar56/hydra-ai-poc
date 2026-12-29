@@ -2,7 +2,7 @@
 
 Read this before you start on any part of the project. It covers what we are building, what is decided, what is still open, and what each part has to do.
 
-Last updated: 28 December 2026
+Last updated: 29 December 2026
 
 ## What we are building
 
@@ -29,7 +29,7 @@ This is a POC for a local demo.
 | API for files, search and storage | Implemented in the MCP server |
 | API for chat and token usage | Implemented in the agent loop; needs team review |
 | Agent loop | First version works with a local model. Users can also choose other models |
-| Docker Compose | Works for the UI, agent, MCP server, PostgreSQL and model. No preloaded files. See [docker/README.md](docker/README.md) |
+| Docker Compose | Works for the UI, agent, MCP server, PostgreSQL and model. One extra command [loads demo documents](docker/README.md#load-the-demo-documents). See [docker/README.md](docker/README.md) |
 | DB | The PostgreSQL store works and is the default. Our copies of the original files are in a folder that belongs to the database |
 
 Owners are listed in the [README](README.md#parts). Add your name when you take a part.
@@ -45,7 +45,8 @@ Owners are listed in the [README](README.md#parts). Add your name when you take 
 - Supported files: `.docx`, `.xlsx`, `.pdf`, `.md`, `.pptx`.
 - Hebrew and English are both supported, in the interface and in the documents.
 - With Docker, people **log in with the organisation's login system**, through OpenID Connect. A test login server with made-up people is included. The login only says who someone is; roles and workspaces are planned in [issue #17](https://github.com/56bar56/hydra-ai-poc/issues/17). Development on one computer needs no login. See [the decision](docs/adr/0002-organisation-login.md).
-- Everything starts with one `docker compose` command, including a model and preloaded knowledge.
+- Everything starts with one `docker compose` command, including a model. This command loads no documents.
+- The **demo documents** are loaded with `docker compose --profile demo up -d`, through the normal login and upload. They are public documents whose licence allows it. The files are never committed: [docker/demo/documents.json](docker/demo/documents.json) has their links, checksums and licences.
 
 ## Proposed, not agreed yet
 
@@ -60,7 +61,7 @@ Owners are listed in the [README](README.md#parts). Add your name when you take 
 1. **Who owns the agent loop, and where does it run?** It cannot run in the browser, which can't read the config file safely and would expose the model's API key.
 2. **How do requests reach the right server?** The UI sends everything to `/api` on one address. If the agent loop and the MCP server are separate, something has to route `/api/chat` to one and the rest to the other.
 3. **Which computer runs the demo?** Its graphics memory limits which model we can use. Small models can be weak at Hebrew and at calling tools, so test this early.
-4. **Which files are preloaded?** They must not contain sensitive information.
+4. **Which other demo documents do we use?** The first 3 are chosen. The plan is 10, see [issue #37](https://github.com/56bar56/hydra-ai-poc/issues/37).
 
 ## How a question gets answered
 
