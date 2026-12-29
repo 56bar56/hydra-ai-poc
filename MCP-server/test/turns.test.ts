@@ -2,6 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TurnQueue } from '../src/library/turn-queue.ts';
 import { FakeEmbedder, startApp, TOKEN, type TestApp } from './helpers/app.ts';
+import { createDatabase } from './helpers/database.ts';
 import { makePdf } from './helpers/pdf.ts';
 
 describe('the turn queue', () => {
@@ -181,4 +182,35 @@ describe('a long document', () => {
     expect(new Set(twice.map(({ body }) => body.file.id)).size).toBe(1);
     expect((await app.api('/api/files')).body.total).toBe(2);
   }, 60_000);
+});
+
+describe('a short document next to a long one, on PostgreSQL', () => {
+  // The memory store saves at once, so it cannot show a job that is still saving and misses its turn.
+  it('keeps its turns while its progress is saved', async () => {
+    const database = await createDatabase();
+    const embedder = new FakeEmbedder();
+    const app = await startApp({ store: 'postgres' }, embedder, database.url);
+    try {
+      const upload = async (name: string, batches: number) => {
+        const pdf = makePdf(Array.from({ length: batches * 16 }, (_, i) => `${name} page ${i + 1}`));
+        return (await app.upload(`${name}.pdf`, pdf)).body.file.id as string;
+      };
+      const stage = async (id: string) => (await app.api(`/api/files/${id}`)).body.progress?.stage;
+      const release = embedder.pause();
+      const long = await upload('long', 12);
+      await expect.poll(() => stage(long)).toBe('embedding');
+      const short = await upload('short', 4);
+      await expect.poll(() => stage(short)).toBe('chunking');
+      release();
+      for (const id of [short, long]) expect((await app.waitFor(id)).status).toBe('ready');
+
+      const turns = embedder.embedded.filter((_, i) => i % 16 === 0).map((text) => text[0]);
+      const untilShortIsDone = turns.slice(turns.indexOf('s'), turns.lastIndexOf('s'));
+      // Only every fourth turn goes to the oldest document.
+      expect(untilShortIsDone.filter((name) => name === 'l').length).toBeLessThanOrEqual(1);
+    } finally {
+      await app.close();
+      await database.drop();
+    }
+  });
 });

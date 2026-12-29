@@ -35,6 +35,7 @@ Add an entry to the end of `SCHEMA_UPDATES` in [src/stores/postgres-schema.ts](.
 
 - A store that keeps its data must let only one server use it, and refuse another `embeddingModel` than its vectors were made with. Throw a `ConfigError` that says what to do. When it cannot be reached, throw `LIBRARY_UNAVAILABLE`, and indexing tries again later. In the PostgreSQL store, [postgres-hold.ts](../src/stores/postgres-hold.ts) does this, and every change must go through its `write`.
 - `commitContent` is all or nothing, and must fail if the file was deleted.
+- `saveProgress` keeps vectors of a file that is still being indexed. No search or read may find them. Never return vectors that were saved with another key, and remove them in `commitContent`, `deleteFile` and an `updateFile` with another `sha256`.
 - Two files may have the same `sha256`.
 - `updateFile` ignores an ID that does not exist.
 - Searches return only files whose status is `ready`.

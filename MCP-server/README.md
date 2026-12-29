@@ -58,7 +58,7 @@ The server only deletes files that the library made in this folder. It never cha
 
 When the server starts, it also finishes what was interrupted:
 
-- A new document that was waiting or being indexed is indexed again from the beginning. It waits up to 5 minutes for Ollama to start. If our copy of it is missing or damaged, it is marked `failed`.
+- A new document that was waiting or being indexed continues from its last saved progress. It waits up to 5 minutes for Ollama to start. If our copy of it is missing or damaged, it is marked `failed`.
 - A document that was being replaced keeps its old version. Upload the new version again.
 
 ### Try it without a database
@@ -79,7 +79,7 @@ If a running server loses its connection to PostgreSQL, it changes nothing until
 Stop the server and run this. It deletes everything in the development database, and the next start deletes the copies of the files:
 
 ```sh
-docker compose exec postgres psql -U library -c "DROP TABLE IF EXISTS schema_version, collection_files, collections, sections, chunk_words, words, chunks, files"
+docker compose exec postgres psql -U library -c "DROP TABLE IF EXISTS schema_version, collection_files, collections, sections, saved_progress, chunk_words, words, chunks, files"
 ```
 
 ## Settings

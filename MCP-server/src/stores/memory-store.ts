@@ -19,6 +19,7 @@ interface StoredFile {
   record: FileRecord;
   sections: Section[];
   chunks: StoredChunk[];
+  progress: { key: string; embeddings: number[][] } | null;
 }
 
 // A partial match must always score lower than an exact one. See scoreTerm.
@@ -34,12 +35,14 @@ export class MemoryStore implements LibraryStore {
 
   async createFile(file: FileRecord): Promise<void> {
     if (this.#files.has(file.id)) throw new Error(`File ${file.id} already exists`);
-    this.#files.set(file.id, { record: structuredClone(file), sections: [], chunks: [] });
+    this.#files.set(file.id, { record: structuredClone(file), sections: [], chunks: [], progress: null });
   }
 
   async updateFile(id: string, changes: Partial<Omit<FileRecord, 'id'>>): Promise<void> {
     const file = this.#files.get(id);
-    if (file) file.record = structuredClone({ ...file.record, ...changes });
+    if (!file) return;
+    if (changes.sha256 !== undefined && changes.sha256 !== file.record.sha256) file.progress = null;
+    file.record = structuredClone({ ...file.record, ...changes });
   }
 
   async getFile(id: string): Promise<FileRecord | null> {
@@ -79,6 +82,21 @@ export class MemoryStore implements LibraryStore {
     stored.record = structuredClone(file);
     stored.sections = content.sections;
     stored.chunks = chunks;
+    stored.progress = null;
+  }
+
+  async saveProgress(fileId: string, key: string, start: number, embeddings: number[][]): Promise<void> {
+    const file = this.#files.get(fileId);
+    if (!file) return;
+    if (file.progress?.key !== key) file.progress = { key, embeddings: [] };
+    for (const [i, embedding] of embeddings.entries()) file.progress.embeddings[start + i] = embedding;
+  }
+
+  async getProgress(fileId: string, key: string): Promise<number[][]> {
+    const progress = this.#files.get(fileId)?.progress;
+    if (progress?.key !== key) return [];
+    const missing = progress.embeddings.findIndex((embedding) => embedding === undefined);
+    return missing === -1 ? [...progress.embeddings] : progress.embeddings.slice(0, missing);
   }
 
   async getSections(fileId: string): Promise<Section[]> {
