@@ -35,7 +35,8 @@ export function lineToText(glyphs: Glyph[], fontSize: number, pageIsRtl: boolean
   const text = clusters.map((cluster) => cluster.char).join('');
   if (!RTL.test(text)) {
     // A line with only numbers goes on from the Hebrew around it, as a row of a table or the end of a sentence.
-    const isHebrewNumbers = pageIsRtl && !LTR.test(text) && DIGIT.test(text);
+    // A formula, which has a "=", is left as it is.
+    const isHebrewNumbers = pageIsRtl && !LTR.test(text) && DIGIT.test(text) && !text.includes('=');
     return (isHebrewNumbers ? readRtl(clusters) : turnReversedPairs(text)).trim();
   }
   return (lineIsRtl(text, pageIsRtl) ? readRtl(clusters) : readLtr(clusters)).trim();
@@ -124,9 +125,18 @@ function readRtl(clusters: Glyph[]): string {
 
 /** Some programs store the brackets of English text the wrong way round, as in "33)2(". */
 function turnReversedPairs(text: string): string {
-  if (unmatchedBrackets([...text]) === 0) return text;
-  // With spaces inside, they are the ends of two other pairs: "above) and (below".
-  return text.replace(/\)([^()\s](?:[^()]*[^()\s])?)\(/g, '($1)');
+  let result = text;
+  // With spaces or signs at the ends they are parts of two other pairs: "above) and (below", "log(x)+log(".
+  for (const match of text.matchAll(/\)([\p{L}\p{N}](?:[^()]*[\p{L}\p{N}])?)\(/gu)) {
+    const before = [...text.slice(0, match.index)];
+    const isOpen =
+      before.filter((char) => char === '(').length > before.filter((char) => char === ')').length;
+    if (isOpen) continue;
+    const end = match.index + match[0].length;
+    const turned = `${result.slice(0, match.index)}(${match[1]!})${result.slice(end)}`;
+    if (unmatchedBrackets([...turned]) < unmatchedBrackets([...result])) result = turned;
+  }
+  return result;
 }
 
 function fixBrackets(parts: string[]): string[] {
@@ -215,13 +225,11 @@ function ltrRunEnd(clusters: Glyph[], start: number): number {
     // A minus or currency sign directly before a number belongs to it.
     const isSign = /^[+\-−–$€£₪#]$/.test(clusters[start]!.char);
     if (!isSign || kind(start + 1) !== 'digit' || (start > 0 && kind(start - 1) !== 'other')) return start;
-    // After "%" it is the dash of a range, as in "4%–5%".
-    if (
-      start > 0 &&
-      /^[-−–]$/.test(clusters[start]!.char) &&
-      !/^[\s()[\]]$/.test(clusters[start - 1]!.char)
-    ) {
-      return start;
+    if (/^[-−–]$/.test(clusters[start]!.char)) {
+      // After "%" and before a year it is the dash of a range, as in "4%–5%".
+      const isAfterGap = start === 0 || /^[\s()[\]]$/.test(clusters[start - 1]!.char);
+      const isYear = /^(?:19|20)\d\d(?![\d.,])/.test(join(clusters.slice(start + 1, start + 6)));
+      if (!isAfterGap || isYear) return start;
     }
   }
   let end = raisedEnd(start + 1);
@@ -240,10 +248,11 @@ function ltrRunEnd(clusters: Glyph[], start: number): number {
   const isBracket = (index: number) => /^[()]$/.test(clusters[index]?.char ?? '');
   const brackets = [];
   for (let i = start; i < end; i++) if (isBracket(i)) brackets.push(i);
+  // In "Smith (2020)" the last bracket belongs to the English too, also inside other brackets.
+  const endsWithPair = brackets.length % 2 === 1 && isBracket(end);
   // In "0.08 (AAA)" the bracket after the English closes the one before it, so the number is a run of its own.
-  if (brackets.length > 0 && isBracket(start - 1)) return brackets[0]!;
-  // In "Smith (2020)" the last bracket belongs to the English too.
-  if (brackets.length % 2 === 1 && isBracket(end)) end++;
+  if (brackets.length > 0 && isBracket(start - 1) && !endsWithPair) return brackets[0]!;
+  if (endsWithPair) end++;
   if (/^[%°]$/.test(clusters[end]?.char ?? '') && kind(end - 1) === 'digit') end++;
   // The stars of a result in a table, as in "-0.67***". A phone number such as "*5555" also has a star here.
   if (/^[+\-−–]?\d+\.\d+%?$|^[+\-−–]\d+%?$/.test(join(clusters.slice(start, end)))) {

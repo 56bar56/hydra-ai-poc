@@ -88,9 +88,11 @@ export async function extractPdf(path: string): Promise<Extraction> {
   const emptyPages: number[] = [];
   let letters = 0;
   let unreadable = 0;
+  let isRtl = false;
   for (let index = 0; index < document.getPageCount(); index++) {
     const page = document.getPage(index);
-    const result = readPage(module, (page as unknown as { pageIdx: number }).pageIdx);
+    const result = readPage(module, (page as unknown as { pageIdx: number }).pageIdx, isRtl);
+    isRtl = result.isRtl;
     letters += result.letters;
     unreadable += result.unreadable;
     if (result.text === '') emptyPages.push(index + 1);
@@ -111,7 +113,11 @@ export async function extractPdf(path: string): Promise<Extraction> {
   return { sections, warnings };
 }
 
-function readPage(pdfium: Pdfium, page: number): { text: string; letters: number; unreadable: number } {
+function readPage(
+  pdfium: Pdfium,
+  page: number,
+  previousIsRtl: boolean,
+): { text: string; letters: number; unreadable: number; isRtl: boolean } {
   const textPage = pdfium._FPDFText_LoadPage(page);
   const memory = pdfium._malloc(32);
   const doubles = () => new DataView(pdfium.HEAPU8.buffer, memory, 32);
@@ -188,7 +194,8 @@ function readPage(pdfium: Pdfium, page: number): { text: string; letters: number
 
   const merged = mergeNeighbours(lines);
   const words = countWords(merged.map((line) => line.glyphs.map((glyph) => glyph.char).join('')).join(' '));
-  const pageIsRtl = words.rtl >= words.ltr;
+  // A page with only numbers continues the page before it.
+  const pageIsRtl = words.rtl + words.ltr === 0 ? previousIsRtl : words.rtl >= words.ltr;
   let text = '';
   let previous: Line | undefined;
   for (const line of merged) {
@@ -202,7 +209,7 @@ function readPage(pdfium: Pdfium, page: number): { text: string; letters: number
     text += lineText;
     previous = line;
   }
-  return { text, letters, unreadable };
+  return { text, letters, unreadable, isRtl: pageIsRtl };
 }
 
 /**
@@ -218,12 +225,13 @@ function withoutHidden(glyphs: PlacedGlyph[], covers: Cover[]): PlacedGlyph[] {
   };
   const corrections = covers.filter((cover) => {
     const inside = glyphs.filter((glyph) => glyph.char.trim() !== '' && isInside(glyph, cover));
-    const placeOf = (glyph: PlacedGlyph) => {
-      const size = 4; // points, less than the width of most letters
-      const middle = (glyph.middle[0] + glyph.middle[1]) / 2;
-      return `${Math.round((glyph.left + glyph.right) / 2 / size)} ${Math.round(middle / size)}`;
+    // Letters are compared by the square of 4 points that their middle is in, which is less than most letters.
+    const placeOf = (glyph: PlacedGlyph, move = 0) => {
+      const y = (glyph.middle[0] + glyph.middle[1]) / 2;
+      return `${Math.round((glyph.left + glyph.right) / 8) + move} ${Math.round(y / 4)}`;
     };
-    const places = new Set(inside.filter((glyph) => glyph.order > cover.order).map(placeOf));
+    const later = inside.filter((glyph) => glyph.order > cover.order);
+    const places = new Set(later.flatMap((glyph) => [-1, 0, 1].map((move) => placeOf(glyph, move))));
     return places.size > 0 && inside.some((glyph) => glyph.order < cover.order && places.has(placeOf(glyph)));
   });
   if (corrections.length === 0) return glyphs;

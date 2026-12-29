@@ -163,6 +163,11 @@ describe('PDF', () => {
     ]);
   });
 
+  it('keeps the order of numbers on a page without words in an English document', async () => {
+    const file = await app.addUpload('numbers.pdf', makePdf(['Sales by year', '2023 2024 2025']));
+    expect(await app.readAll(file.id)).toContain('2023 2024 2025');
+  });
+
   it('keeps a small raised number apart from the number before it', async () => {
     const draw = (raised: string, after = '') =>
       `BT /F1 12 Tf 72 700 Td (Law of 1968) Tj /F1 7 Tf 4 Ts (${raised}) Tj /F1 12 Tf 0 Ts (${after}) Tj ET`;
@@ -182,11 +187,22 @@ describe('PDF', () => {
     // English and numbers in brackets.
     expect(read(`(AAA) 0.08 :${reversed('שווייץ')}`)).toBe('שווייץ: 0.08 (AAA)');
     expect(read(`)AAA( 0.08 :${reversed('שווייץ')}`)).toBe('שווייץ: 0.08 (AAA)');
+    expect(read(`(AAA( 0.08 :${reversed('שווייץ')}`)).toBe('שווייץ: 0.08 (AAA)');
     expect(read(`(Stress Scale) DASS ${reversed('מדד')}`)).toBe('מדד DASS (Stress Scale)');
     expect(read(`${reversed('כלי')} ,(Anxiety and Stress Scale)`)).toBe('(Anxiety and Stress Scale), כלי');
     expect(read(`Smith (2020) ${reversed('לפי')}`)).toBe('לפי Smith (2020)');
     expect(read(`Smith )2020( ${reversed('לפי')}`)).toBe('לפי Smith (2020)');
     expect(read('The Journal, 29)3(, 3–30.')).toBe('The Journal, 29(3), 3–30.');
+    for (const line of [
+      '$(this).find(',
+      'foo(a).bar(b,',
+      'log(x)+log(',
+      '(Smith, 2020),(Jones',
+      'y).find(',
+    ]) {
+      expect(lineToText(draw(line), 10, false)).toBe(line);
+    }
+    expect(read(`(Smith (2020)) ${reversed('לפי')}`)).toBe('לפי (Smith (2020))');
     expect(read('above) and (below')).toBe('above) and (below'); // two sentences that go on in other lines
     // A row with only numbers has the same order as the Hebrew rows of its table, so a value keeps its year.
     expect(read('2025 2024 2023')).toBe('2023 2024 2025');
@@ -196,6 +212,8 @@ describe('PDF', () => {
     expect(read(`-7.1 2,921 ${reversed('לוד')}`)).toBe('לוד 2,921 -7.1');
     expect(read(`-0.73*** 0.07* −5% ${reversed('כרייה')}`)).toBe('כרייה −5% 0.07* -0.73***');
     // Here the sign belongs to the text.
+    expect(read(`2025 -2023 ${reversed('שנים')}`)).toBe('שנים 2023- 2025'); // a range over two lines
+    expect(read('2 + 3 = 5')).toBe('2 + 3 = 5');
     expect(read(`${reversed('ימים')} 18-${reversed('ל')}`)).toBe('ל-18 ימים');
     expect(read(`${reversed('ג')}-5 ${reversed('סעיף')}`)).toBe('סעיף 5-ג');
     expect(read(`5555* ${reversed('חייגו')}`)).toBe('חייגו *5555');

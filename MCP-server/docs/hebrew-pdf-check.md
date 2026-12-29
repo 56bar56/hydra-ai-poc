@@ -42,4 +42,5 @@ Do not use these parts for test questions.
 - **Housing defects index:** some quotes in italics have no spaces between the words.
 - **Knesset protocol:** the file has internal tags, such as `<< נושא >>`, and they are in the text.
 - **Charts:** the numbers along an axis can be in the opposite order.
+- **Lines with only numbers on a Hebrew page:** they are read from the right, so `03 1234567` or `1 234 567` with spaces comes out in the opposite order. None was seen in these documents.
 - **No text:** pages 86 and 87 of the Air Navigation Law, page 33 of the Natural Gas Market Law, and 6 pages of A Picture of the Nation.
