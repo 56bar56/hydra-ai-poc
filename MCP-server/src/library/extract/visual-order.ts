@@ -10,7 +10,6 @@ const LTR = /(?![\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC])\p{L}/u;
 const DIGIT = /\p{Nd}/u;
 const MARK = /\p{M}/u;
 const RAISED_DIGIT = /[⁰¹²³⁴-⁹]/;
-const RAISED_BEFORE_NUMBER = /([⁰¹²³⁴-⁹]+(?:[,\-–*]+[⁰¹²³⁴-⁹]+)*)(\d+(?:[.,:/\-–]\d+)*)/g;
 const MAX_BRACKETS = 50; // in one line. A real line has far fewer
 const MIRROR: Record<string, string> = {
   '(': ')',
@@ -35,11 +34,9 @@ export function lineToText(glyphs: Glyph[], fontSize: number, pageIsRtl: boolean
   const clusters = addSpaces(groupMarks(glyphs), fontSize);
   const text = clusters.map((cluster) => cluster.char).join('');
   if (!RTL.test(text)) {
-    if (!pageIsRtl || LTR.test(text)) return text.trim();
-    // Only numbers and signs, which may be the end of a Hebrew sentence.
-    return fixBrackets([...text.replace(RAISED_BEFORE_NUMBER, '$2$1')])
-      .join('')
-      .trim();
+    // A line with only numbers goes on from the Hebrew around it, as a row of a table or the end of a sentence.
+    const isHebrewNumbers = pageIsRtl && !LTR.test(text) && DIGIT.test(text);
+    return (isHebrewNumbers ? readRtl(clusters) : turnReversedPairs(text)).trim();
   }
   return (lineIsRtl(text, pageIsRtl) ? readRtl(clusters) : readLtr(clusters)).trim();
 }
@@ -58,8 +55,10 @@ function lineIsRtl(text: string, pageIsRtl: boolean): boolean {
   const last = RTL.test(strong.at(-1)!);
   if (first && last) return true;
   if (!first && !last) return false;
+  // On a Hebrew page it is a Hebrew line, also when most of its words are English.
+  if (pageIsRtl) return true;
   const { rtl, ltr } = countWords(text);
-  return rtl === ltr ? pageIsRtl : rtl > ltr;
+  return rtl > ltr;
 }
 
 /** Attaches vowel points to the letter they are drawn on. */
@@ -109,7 +108,7 @@ function readRtl(clusters: Glyph[]): string {
   for (let i = 0; i < clusters.length;) {
     const end = ltrRunEnd(clusters, i);
     if (end > i) {
-      parts.push(join(clusters.slice(i, end)));
+      parts.push(turnReversedPairs(join(clusters.slice(i, end))));
       i = end;
     } else {
       parts.push(clusters[i]!.char);
@@ -121,6 +120,13 @@ function readRtl(clusters: Glyph[]): string {
   // Some programs store brackets as drawn and some as typed. Keep the version whose pairs match.
   const best = unmatchedBrackets(asDrawn) < unmatchedBrackets(mirrored) ? asDrawn : mirrored;
   return fixBrackets(best).join('');
+}
+
+/** Some programs store the brackets of English text the wrong way round, as in "33)2(". */
+function turnReversedPairs(text: string): string {
+  if (unmatchedBrackets([...text]) === 0) return text;
+  // With spaces inside, they are the ends of two other pairs: "above) and (below".
+  return text.replace(/\)([^()\s](?:[^()]*[^()\s])?)\(/g, '($1)');
 }
 
 function fixBrackets(parts: string[]): string[] {
@@ -207,8 +213,16 @@ function ltrRunEnd(clusters: Glyph[], start: number): number {
   if (isRaised(start)) return raisedEnd(start);
   if (kind(start) !== 'ltr' && kind(start) !== 'digit') {
     // A minus or currency sign directly before a number belongs to it.
-    const isSign = /^[+$€£₪#]$/.test(clusters[start]!.char);
+    const isSign = /^[+\-−–$€£₪#]$/.test(clusters[start]!.char);
     if (!isSign || kind(start + 1) !== 'digit' || (start > 0 && kind(start - 1) !== 'other')) return start;
+    // After "%" it is the dash of a range, as in "4%–5%".
+    if (
+      start > 0 &&
+      /^[-−–]$/.test(clusters[start]!.char) &&
+      !/^[\s()[\]]$/.test(clusters[start - 1]!.char)
+    ) {
+      return start;
+    }
   }
   let end = raisedEnd(start + 1);
   let hasLetters = kind(start) === 'ltr';
@@ -223,7 +237,18 @@ function ltrRunEnd(clusters: Glyph[], start: number): number {
     end = raisedEnd(i + 1);
     i = end - 1;
   }
+  const isBracket = (index: number) => /^[()]$/.test(clusters[index]?.char ?? '');
+  const brackets = [];
+  for (let i = start; i < end; i++) if (isBracket(i)) brackets.push(i);
+  // In "0.08 (AAA)" the bracket after the English closes the one before it, so the number is a run of its own.
+  if (brackets.length > 0 && isBracket(start - 1)) return brackets[0]!;
+  // In "Smith (2020)" the last bracket belongs to the English too.
+  if (brackets.length % 2 === 1 && isBracket(end)) end++;
   if (/^[%°]$/.test(clusters[end]?.char ?? '') && kind(end - 1) === 'digit') end++;
+  // The stars of a result in a table, as in "-0.67***". A phone number such as "*5555" also has a star here.
+  if (/^[+\-−–]?\d+\.\d+%?$|^[+\-−–]\d+%?$/.test(join(clusters.slice(start, end)))) {
+    while (clusters[end]?.char === '*') end++;
+  }
   return end;
 }
 

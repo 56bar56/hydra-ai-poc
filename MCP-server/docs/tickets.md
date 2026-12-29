@@ -164,7 +164,7 @@ Support `.pptx`.
 
 ## 13. Check real Hebrew PDFs
 
-Test 5 to 10 real, non-sensitive Hebrew PDFs. **Blocked until someone provides them.**
+Test 5 to 10 real, non-sensitive Hebrew PDFs. The 6 PDFs of the demo are used. The results so far are in [hebrew-pdf-check.md](hebrew-pdf-check.md). **A person still has to compare the samples.**
 
 - [ ] For each file, a person confirms that the letters, words, numbers and mixed English are in the right order.
 - [ ] Reversed text is fixed, or the file fails with a clear error. It is never saved silently in the wrong order.

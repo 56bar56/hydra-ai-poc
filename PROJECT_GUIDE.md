@@ -50,7 +50,7 @@ Owners are listed in the [README](README.md#parts). Add your name when you take 
 - Hebrew and English are both supported, in the interface and in the documents.
 - With Docker, people **log in with the organisation's login system**, through OpenID Connect. A test login server with made-up people is included. The login only says who someone is; roles and workspaces are planned in [issue #17](https://github.com/56bar56/hydra-ai-poc/issues/17). Development on one computer needs no login. See [the decision](docs/adr/0002-organisation-login.md).
 - Everything starts with one `docker compose` command, including a model. This command loads no documents.
-- The **demo documents** are loaded with `docker compose --profile demo up -d`, through the normal login and upload. They are public documents whose licence allows it. The files are never committed: [docker/demo/documents.json](docker/demo/documents.json) has their links, checksums and licences.
+- The **demo documents** are loaded with `docker compose --profile demo up -d`, through the normal login and upload. They are public documents whose licence allows it. The files are never committed: [docker/demo/documents.json](docker/demo/documents.json) has their links, checksums and licences. It has the 10 documents that we chose, and [this page](MCP-server/docs/hebrew-pdf-check.md) says how well each one is read.
 
 ## Proposed, not agreed yet
 
@@ -61,7 +61,6 @@ Owners are listed in the [README](README.md#parts). Add your name when you take 
 ## Open questions
 
 1. **Which computer runs the demo?** Until this is decided, assume a Mac with an M2 Pro and 32 GB. Docker on a Mac can't use the graphics chip, so answers are slower there. The computer limits which model we can use, and small models can be weak at Hebrew and at calling tools, so test this early.
-2. **Which other demo documents do we use?** The first 3 are chosen. The plan is 10, see [issue #37](https://github.com/56bar56/hydra-ai-poc/issues/37).
 
 ## How a question gets answered
 

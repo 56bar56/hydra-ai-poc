@@ -179,6 +179,28 @@ describe('PDF', () => {
     const read = (visual: string) => lineToText(draw(visual), 10, true);
     const reversed = (text: string) => [...text].reverse().join('');
     expect(read(`2026-03-15 ${reversed('בתאריך')}`)).toBe('בתאריך 2026-03-15');
+    // English and numbers in brackets.
+    expect(read(`(AAA) 0.08 :${reversed('שווייץ')}`)).toBe('שווייץ: 0.08 (AAA)');
+    expect(read(`)AAA( 0.08 :${reversed('שווייץ')}`)).toBe('שווייץ: 0.08 (AAA)');
+    expect(read(`(Stress Scale) DASS ${reversed('מדד')}`)).toBe('מדד DASS (Stress Scale)');
+    expect(read(`${reversed('כלי')} ,(Anxiety and Stress Scale)`)).toBe('(Anxiety and Stress Scale), כלי');
+    expect(read(`Smith (2020) ${reversed('לפי')}`)).toBe('לפי Smith (2020)');
+    expect(read(`Smith )2020( ${reversed('לפי')}`)).toBe('לפי Smith (2020)');
+    expect(read('The Journal, 29)3(, 3–30.')).toBe('The Journal, 29(3), 3–30.');
+    expect(read('above) and (below')).toBe('above) and (below'); // two sentences that go on in other lines
+    // A row with only numbers has the same order as the Hebrew rows of its table, so a value keeps its year.
+    expect(read('2025 2024 2023')).toBe('2023 2024 2025');
+    expect(read('(0.103) -1.43*** 02-567-1818')).toBe('02-567-1818 -1.43*** (0.103)');
+    expect(lineToText(draw('2025 2024 2023'), 10, false)).toBe('2025 2024 2023');
+    // The sign and the stars of a number in a table stay on their side.
+    expect(read(`-7.1 2,921 ${reversed('לוד')}`)).toBe('לוד 2,921 -7.1');
+    expect(read(`-0.73*** 0.07* −5% ${reversed('כרייה')}`)).toBe('כרייה −5% 0.07* -0.73***');
+    // Here the sign belongs to the text.
+    expect(read(`${reversed('ימים')} 18-${reversed('ל')}`)).toBe('ל-18 ימים');
+    expect(read(`${reversed('ג')}-5 ${reversed('סעיף')}`)).toBe('סעיף 5-ג');
+    expect(read(`5555* ${reversed('חייגו')}`)).toBe('חייגו *5555');
+    expect(read(`5%–4% ${reversed('סביב')}`)).toBe('סביב 4%–5%');
+    expect(read(`20 - 10 ${reversed('גיל')}`)).toBe('גיל 10 - 20');
     expect(read(`.12.5% ${reversed('עלה ב')}`)).toBe('עלה ב 12.5%.');
     expect(read(`${reversed('שנים')} 7 ${reversed('עד')} 5 ${reversed('בין')}`)).toBe('בין 5 עד 7 שנים');
     expect(read(`Windows 11 ${reversed('מערכת')}`)).toBe('מערכת Windows 11');
@@ -210,7 +232,7 @@ describe('PDF', () => {
     expect(read(`${reversed('א')})4 ${reversed('סעיף')} ${reversed('ראה')})`)).toBe('(ראה סעיף 4(א');
     for (const code of [
       '()',
-      '(1) ()',
+      'f(1) ()',
       '})();',
       'main() {',
       '} else {',
@@ -234,7 +256,7 @@ describe('PDF', () => {
       '1968²⁷',
       '1,968²⁷',
       '12.5²⁷',
-      '.1965-1968²⁷',
+      '1965-1968²⁷.',
     ]);
     expect(read(`10⁶ ${reversed('בערך')}`)).toBe('בערך 10⁶');
     expect(read('Plain English (v2)')).toBe('Plain English (v2)');
