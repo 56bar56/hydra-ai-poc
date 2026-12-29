@@ -50,6 +50,7 @@ Owners are listed in the [README](README.md#parts). Add your name when you take 
 
 - **Embedding model:** a local multilingual one, such as BGE-M3. Changing it later means re-indexing every file.
 - **Text extraction:** a small internal Python service, because Python has the stronger document libraries.
+- **Search speed:** the target of 300 ms with 200,000 chunks is [not met](MCP-server/docs/search-benchmark.md). Word search meets it, search by meaning does not. Decide about an HNSW index for search by meaning.
 - **Model server:** Ollama in Docker Compose.
 - **Limits:** 50 MB per file. Excel files are searched as text, with no calculations. Scanned files (OCR) are out of scope.
 

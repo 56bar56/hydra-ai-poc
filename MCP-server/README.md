@@ -79,7 +79,7 @@ If a running server loses its connection to PostgreSQL, it changes nothing until
 Stop the server and run this. It deletes everything in the development database, and the next start deletes the copies of the files:
 
 ```sh
-docker compose exec postgres psql -U library -c "DROP TABLE schema_version, collection_files, collections, sections, chunks, files"
+docker compose exec postgres psql -U library -c "DROP TABLE IF EXISTS schema_version, collection_files, collections, sections, chunk_words, words, chunks, files"
 ```
 
 ## Settings
@@ -106,13 +106,14 @@ claude mcp add file-library --env LIBRARY_DATABASE_URL=postgres://library:local-
 
 The tests need PostgreSQL. Start it with `docker compose up -d --wait postgres`. They make their own databases and delete them, so they do not touch your library. To use another server, set `TEST_DATABASE_URL` to a user who may create databases.
 
-| Command            | What it does                                    |
-| ------------------ | ----------------------------------------------- |
-| `pnpm test`        | Builds and runs all tests. Does not need Ollama |
-| `pnpm test:ollama` | Checks search by meaning with the real model    |
-| `pnpm lint`        | Checks code and formatting                      |
-| `pnpm typecheck`   | Checks types                                    |
-| `pnpm format`      | Fixes formatting                                |
+| Command            | What it does                                                                             |
+| ------------------ | ---------------------------------------------------------------------------------------- |
+| `pnpm test`        | Builds and runs all tests. Does not need Ollama                                          |
+| `pnpm test:ollama` | Checks search by meaning with the real model                                             |
+| `pnpm bench`       | Measures how fast PostgreSQL searches. See [the first results](docs/search-benchmark.md) |
+| `pnpm lint`        | Checks code and formatting                                                               |
+| `pnpm typecheck`   | Checks types                                                                             |
+| `pnpm format`      | Fixes formatting                                                                         |
 
 ## Documents
 

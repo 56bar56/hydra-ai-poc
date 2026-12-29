@@ -15,7 +15,8 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "pnpm build && vitest run",
-    "test:ollama": "vitest run --config vitest.ollama.config.ts"
+    "test:ollama": "vitest run --config vitest.ollama.config.ts",
+    "bench": "node bench/main.ts"
   },
   "dependencies": {
     "@hyzyla/pdfium": "^3.0.1",

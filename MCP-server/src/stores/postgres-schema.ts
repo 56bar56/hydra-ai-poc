@@ -78,6 +78,53 @@ export const SCHEMA_UPDATES: readonly string[] = [
   );
   CREATE INDEX collection_files_file_id ON collection_files (file_id);
   `,
+  // Makes word search fast, see docs/search-benchmark.md.
+  `
+  -- Every different word in the library. The second time a word is in the same chunk it counts as another
+  -- word, with its own key, and so on. So the number of keys a chunk has for a word is how often it is there.
+  CREATE TABLE words (
+    -- A hash of the word and which time it is, because a word can be too long for an index.
+    key uuid PRIMARY KEY,
+    word text NOT NULL,
+    -- The number of chunks with this key. A word that is in no chunk is deleted.
+    chunk_count integer NOT NULL
+  ) WITH (fillfactor = 70);
+
+  -- Search reads only the index and the first two columns, so the keys are kept out of the rows.
+  CREATE TABLE chunk_words (
+    file bigint NOT NULL REFERENCES files (added) ON DELETE CASCADE,
+    position integer NOT NULL,
+    keys uuid[] NOT NULL,
+    PRIMARY KEY (file, position)
+  ) WITH (toast_tuple_target = 128);
+  ALTER TABLE chunk_words ALTER COLUMN keys SET STORAGE EXTERNAL;
+
+  INSERT INTO chunk_words
+    SELECT f.added, c.position, ARRAY(
+      SELECT md5(row_number() OVER (PARTITION BY word) || ' ' || word)::uuid FROM unnest(c.words) word
+    )
+    FROM chunks c JOIN files f ON f.id = c.file_id;
+  INSERT INTO words
+    SELECT md5(nth || ' ' || word)::uuid, word, count(*)
+    FROM chunks c CROSS JOIN LATERAL (
+      SELECT word, row_number() OVER (PARTITION BY word) AS nth FROM unnest(c.words) word
+    ) counted
+    GROUP BY word, nth;
+
+  -- Without fastupdate, because searches would have to read its list of waiting changes.
+  CREATE INDEX chunk_words_keys ON chunk_words USING gin (keys) WITH (fastupdate = off);
+  CREATE INDEX words_word ON words USING gin (word gin_trgm_ops) WITH (fastupdate = off);
+
+  -- PostgreSQL does not know that reading the keys themselves is slow. In a small library it would do that
+  -- instead of using the index.
+  CREATE OR REPLACE FUNCTION chunks_with(wanted uuid) RETURNS TABLE (file bigint, "position" integer)
+    LANGUAGE sql STABLE PARALLEL SAFE ROWS 250 SET enable_seqscan = off
+    AS 'SELECT c.file, c.position FROM chunk_words c WHERE c.keys @> ARRAY[wanted]';
+
+  DROP INDEX chunks_search_text;
+  ALTER TABLE chunks DROP COLUMN words;
+  ANALYZE words, chunk_words;
+  `,
 ];
 
 /** Long, because an update may have to change every row of a large library. */
