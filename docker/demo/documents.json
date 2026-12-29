@@ -16,11 +16,11 @@
     "sourcePage": "https://zenodo.org/records/3531585"
   },
   {
-    "name": "Energy use of electric devices.xlsx",
-    "url": "https://zenodo.org/api/records/4012692/files/20200928_MELs_Analysis_Summary_v110.xlsx/content",
-    "sha256": "d71eb694f3ef621c7e2b2b4f59619a873b3a66875e2600922a9bdbb44bada7a7",
-    "licence": "CC BY 4.0",
-    "author": "Robert Hosbach, Joshua Butzbaugh, Alan Meier and Jared Langevin",
-    "sourcePage": "https://zenodo.org/records/4012692"
+    "name": "Energy use and economic growth.xlsx",
+    "url": "https://zenodo.org/api/records/5005810/files/Data_Reassesing.xlsx/content",
+    "sha256": "cb2914225df7f402807600a20523fd5a9427540c3b99b592613054a9d649fac0",
+    "licence": "CC0 1.0",
+    "author": "Atanu Ghoshray, Yurena Mendoza, Mercedes Monfort and Javier Ordoñez",
+    "sourcePage": "https://zenodo.org/records/5005810"
   }
 ]

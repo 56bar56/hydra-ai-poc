@@ -20,7 +20,7 @@ export CHECK_FOLDER="$work/demo"
 mkdir "$CHECK_FOLDER"
 cp docker/demo/load.mjs "$CHECK_FOLDER"
 clean_up() {
-  docker compose --profile demo down -v > /dev/null 2>&1 || true
+  docker compose --profile demo down -v --rmi local > /dev/null 2>&1 || true
   rm -rf "$work"
 }
 trap clean_up EXIT

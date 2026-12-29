@@ -100,7 +100,10 @@ async function download(url) {
     await sleep(Math.max(0, lastDownload + DOWNLOAD_PAUSE - Date.now()))
     let problem
     try {
-      const response = await fetch(url, { signal: AbortSignal.timeout(10 * 60_000) })
+      const response = await fetch(url, {
+        headers: { 'user-agent': 'demo-document-loader/1.0' }, // Zenodo refuses the default name, "node"
+        signal: AbortSignal.timeout(10 * 60_000),
+      })
       if (response.ok) return Buffer.from(await response.arrayBuffer())
       problem = `the website answered ${response.status}`
       if (response.status < 500) i = 3 // asking again does not help
