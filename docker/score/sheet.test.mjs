@@ -44,6 +44,7 @@ test('A missing, unclear, double or unknown mark is reported by its question', (
     [sheet, /two/],
     [fill(writeSheet(items), 'right', '', 'right'), /two/],
     [fill(writeSheet(items), 'right', 'right', 'right').replace('## two', '## tow'), /tow/, /two/],
+    [fill(writeSheet(items), 'right\nMark: wrong', 'right', 'right'), /one/],
     [`${fill(writeSheet(items), 'right', 'right', 'right')}\n## two\nMark: wrong\n`, /two/],
   ]
   for (const [text, ...expected] of cases) {

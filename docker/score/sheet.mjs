@@ -53,10 +53,13 @@ export function readMarks(text, items) {
     if (line.startsWith('## ')) {
       id = line.slice(3).trim()
       if (!expected.includes(id)) mistakes.push(`${id}: there is no such answer to mark.`)
-      else if (found.has(id)) mistakes.push(`${id}: it is there twice.`)
-      else found.set(id, '')
-    } else if (id && /^mark:/i.test(line) && !found.get(id)) {
-      found.set(id, line.slice(5).trim().toLowerCase())
+      else if (found.has(id)) {
+        mistakes.push(`${id}: it is there twice.`)
+        id = undefined // its mark does not count
+      } else found.set(id, '')
+    } else if (id && /^mark:/i.test(line)) {
+      // Two marks for one answer are joined, so they are reported and not chosen from.
+      found.set(id, [found.get(id), line.slice(5).trim().toLowerCase()].filter(Boolean).join(' and '))
     }
   }
   const marks = new Map()

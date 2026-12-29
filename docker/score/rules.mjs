@@ -1,5 +1,8 @@
 // The rules of the score. They need no model and no running app, see rules.test.mjs.
 
+/** The target for the first word on the demo computer, see issue #37. */
+export const FAST_MS = 15_000
+
 /** Where a document can be cited, by the end of its name. */
 const PLACES = { pdf: 'page', pptx: 'slide', xlsx: 'sheet', docx: 'heading', md: 'heading' }
 
@@ -30,7 +33,10 @@ export function judge(question, outcome, mark) {
   const { status, citations } = outcome
   if (status === 'error') return { result: 'error', reasons: [outcome.error], isLocationRight: null }
   if (question.kind === 'unanswerable') {
-    if (status === 'not_found') return { result: 'correct', reasons: [], isLocationRight: null }
+    if (status === 'not_found') {
+      // The model can write something, search again and then find nothing.
+      return { result: 'correct', reasons: outcome.answer ? ['it also showed a text'] : [], isLocationRight: null }
+    }
     return { result: 'failed', reasons: ['answered'], isLocationRight: null }
   }
   if (status === 'not_found') return { result: 'failed', reasons: ['not found'], isLocationRight: null }
@@ -49,8 +55,8 @@ export function findMistakes(questions, documents) {
   if (!Array.isArray(questions) || questions.length === 0) return ['The file must be a list with at least one question.']
   const ids = new Set()
   return questions.flatMap((question, index) => {
-    const { id } = question
-    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) return [`Question ${index + 1}: "id" must have only a-z, 0-9 and single hyphens.`]
+    const id = question?.id
+    if (typeof id !== 'string' || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) return [`Question ${index + 1}: "id" must have only a-z, 0-9 and single hyphens.`]
     if (ids.has(id)) return [`${id}: this id is there twice.`]
     ids.add(id)
     return mistakesIn(question, documents).map((mistake) => `${id}: ${mistake}`)
@@ -68,7 +74,9 @@ function mistakesIn(question, documents) {
   if (kind !== 'answerable') return ['"kind" must be "answerable" or "unanswerable".']
   const mistakes = []
   if (!Array.isArray(facts) || facts.length === 0 || !facts.every(isText)) mistakes.push('"facts" must be a list of texts.')
-  if (!Array.isArray(locations) || locations.length === 0) return [...mistakes, '"locations" must be a list of accepted locations.']
+  if (!Array.isArray(locations) || locations.length === 0 || !locations.every((item) => item && isText(item.document))) {
+    return [...mistakes, '"locations" must be a list of accepted locations, each with its document.']
+  }
   return [...mistakes, ...locations.flatMap((location) => mistakesInLocation(location, documents))]
 }
 
@@ -100,6 +108,7 @@ export function summarise(judged) {
     unanswerable: count('unanswerable'),
     medianFirstWordMs: median(times),
     timed: times.length,
+    fast: times.filter((time) => time <= FAST_MS).length,
   }
 }
 

@@ -62,6 +62,10 @@ test('"Not found" fails an answerable question', () => {
 
 test('"Not found" is the only correct result of an unanswerable question', () => {
   assert.equal(judge(unanswerable, notFound).result, 'correct')
+  // The app can show a text and then still say "not found", so a person can look at it.
+  assert.deepEqual(judge(unanswerable, { ...notFound, answer: 'Maybe' }), {
+    result: 'correct', reasons: ['it also showed a text'], isLocationRight: null,
+  })
   assert.deepEqual(judge(unanswerable, answered()), { result: 'failed', reasons: ['answered'], isLocationRight: null })
 })
 
@@ -88,8 +92,15 @@ test('The score has both kinds apart, and the median time to the first word with
       unanswerable: { total: 2, correct: 1, failed: 1, error: 0, needs_mark: 0 },
       medianFirstWordMs: 4000, // between 3000 and 5000
       timed: 4,
+      fast: 4,
     },
   )
+})
+
+test('A question with an error or a first word after 15 seconds is not fast', () => {
+  const item = (outcome) => ({ ...unanswerable, outcome, ...judge(unanswerable, outcome) })
+  const items = [{ ...notFound, firstWordMs: 15_000 }, { ...notFound, firstWordMs: 15_001 }, { ...error, firstWordMs: 10 }]
+  assert.equal(summarise(items.map(item)).fast, 1)
 })
 
 test('Without any answer there is no median', () => {
@@ -115,6 +126,10 @@ test('Every kind of location is accepted for its own type of document', () => {
 test('A mistake in a question is found before anything is asked', () => {
   const cases = [
     [{ ...answerable, id: 'Two words' }, /id/],
+    [{ ...answerable, id: undefined }, /id/],
+    [{ ...answerable, id: 7 }, /id/],
+    [null, /Question 1/],
+    [{ ...answerable, locations: [null] }, /locations/],
     [{ ...answerable, kind: 'other' }, /kind/],
     [{ ...answerable, question: ' ' }, /question/],
     [{ ...answerable, facts: [] }, /facts/],

@@ -3,8 +3,9 @@ import { execFileSync } from 'node:child_process'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { arch, cpus, platform, totalmem } from 'node:os'
 import { join } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { ask, findDocuments, getModel, logIn, Problem } from './app.mjs'
-import { describeLocation, findMistakes, judge, summarise } from './rules.mjs'
+import { describeLocation, FAST_MS, findMistakes, judge, summarise } from './rules.mjs'
 import { readMarks, writeSheet } from './sheet.mjs'
 
 const git = (...args) => execFileSync('git', args, { cwd: import.meta.dirname, encoding: 'utf8' }).trim()
@@ -43,24 +44,49 @@ export async function askTheApp({ questions, listed, results, timeout, log }) {
     model,
     computer: describeComputer(),
     documents: documents.map(({ name, version, sha256 }) => ({ name, version, sha256 })),
+    hasChanged: false,
     questions: [],
   }
   const folder = join(results, date.slice(0, 19).replaceAll(':', '-'))
   await mkdir(folder, { recursive: true })
+  const file = join(folder, 'answers.json')
+  const save = async () => {
+    await writeFile(`${file}.part`, `${JSON.stringify(run, null, 2)}\n`)
+    await rename(`${file}.part`, file)
+  }
   log(`Asking ${questions.length} questions about ${documents.length} documents. Model: ${model}`)
   for (const [index, question] of questions.entries()) {
     const outcome = await ask(browser, question.question, documents, timeout)
     const judged = { ...question, outcome, ...judge(question, outcome) }
     run.questions.push(judged)
     // Saved after each question, because a run can take an hour.
-    const file = join(folder, 'answers.json')
-    await writeFile(`${file}.part`, `${JSON.stringify(run, null, 2)}\n`)
-    await rename(`${file}.part`, file)
+    // The next save has everything again, so a failure, such as a file that is open on Windows, does not end the run.
+    await save().catch((error) => log(`The answers could not be saved, which is tried again later: ${error.message}`))
     const times = `first word ${seconds(outcome.firstWordMs)}, total ${seconds(outcome.totalMs)}`
     log(`${index + 1}/${questions.length}  ${question.id}: ${describeResult(judged)} (${times})`)
   }
+  run.hasChanged = await hasChanged(browser, listed, run)
+  if (run.hasChanged) log('The model or the demo documents changed during the run, so its score does not count.')
+  for (let i = 1; ; i++) {
+    try {
+      await save()
+      break
+    } catch (error) {
+      if (i === 5) throw error
+      await sleep(1000)
+    }
+  }
   await writeFile(join(folder, 'marks.md'), writeSheet(run.questions))
   return folder
+}
+
+async function hasChanged(browser, listed, { model, documents }) {
+  try {
+    const now = await findDocuments(browser, listed)
+    return (await getModel(browser)) !== model || now.some(({ version }, index) => version !== documents[index].version)
+  } catch {
+    return true // a document is gone, or an online model was chosen
+  }
 }
 
 function describeResult({ result, reasons }) {
@@ -86,19 +112,22 @@ export async function scoreTheRun(folder) {
 }
 
 /** The score has no answers, so it can be published. */
-function describeScore({ date, commit, hasLocalChanges, model, computer, documents, questions }) {
-  const { answerable, unanswerable, medianFirstWordMs, timed } = summarise(questions)
+function describeScore({ date, commit, hasLocalChanges, hasChanged, model, computer, documents, questions }) {
+  const { answerable, unanswerable, medianFirstWordMs, timed, fast } = summarise(questions)
   const row = (name, { total, correct, failed, error }) => `| ${name} | ${correct} of ${total} | ${failed} | ${error} |`
   const cell = (text) => String(text).replaceAll('|', '\\|').replace(/\s+/g, ' ')
   const locationCell = { true: 'right', false: 'wrong', null: '-' }
+  const warning = hasChanged ? '\n**The model or the demo documents changed during the run, so this score does not count.**\n' : ''
   return `# Score
-
+${warning}
 | Questions | Correct | Failed | Error |
 |---|---|---|---|
 ${row('Answerable', answerable)}
 ${row('Unanswerable', unanswerable)}
 
 Median time to the first word: ${seconds(medianFirstWordMs)}, from ${timed} of ${questions.length} questions. Questions with an error are left out.
+
+First word within ${FAST_MS / 1000} seconds: ${fast} of ${questions.length} questions.
 
 | Run | |
 |---|---|

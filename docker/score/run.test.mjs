@@ -1,6 +1,7 @@
 // Asks and scores against a small stand-in for the app and its login server.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -14,9 +15,11 @@ const listed = [{ name: 'rules.pdf', sha256: checksum(RULES).toUpperCase() }] //
 const question = (id, text) => ({ id, kind: 'answerable', question: text, facts: ['18 days'], locations: [{ document: 'rules.pdf', page: 7 }] })
 const good = question('good', 'good?')
 
-let library, models, asked, answers
+let library, models, asked, answers, onAsked, session
 beforeEach(() => {
   asked = []
+  onAsked = () => {}
+  session = 'one'
   models = { current: 'Small', local: ['Small'], online: ['Far away'], canLimitDocuments: true }
   library = [
     { id: 'private', name: 'private.pdf', status: 'ready', version: 1, content: 'Private' },
@@ -32,12 +35,12 @@ beforeEach(() => {
   }
 })
 
-const isLoggedIn = (request) => request.headers.cookie?.includes('login=dana')
+const isLoggedIn = (request) => request.headers.cookie?.includes(`login=dana-${session}`)
 const app = createServer(async (request, response) => {
   const { pathname, searchParams } = new URL(request.url, 'http://localhost')
   const json = (value) => response.setHeader('content-type', 'application/json').end(JSON.stringify(value))
   if (pathname === '/callback') {
-    return response.writeHead(302, { location: '/', 'set-cookie': `login=${searchParams.get('name')}; Path=/` }).end()
+    return response.writeHead(302, { location: '/', 'set-cookie': `login=${searchParams.get('name')}-${session}; Path=/` }).end()
   }
   if (!isLoggedIn(request)) {
     if (pathname.startsWith('/api/')) return response.writeHead(401).end()
@@ -51,6 +54,7 @@ const app = createServer(async (request, response) => {
   let body = ''
   for await (const chunk of request) body += chunk
   asked.push(JSON.parse(body))
+  onAsked()
   const events = answers[JSON.parse(body).messages.at(-1).content]
   if (!events) return response.writeHead(500).end()
   response.writeHead(200, { 'content-type': 'text/event-stream' })
@@ -128,6 +132,36 @@ test('An error, a timeout or a cut answer is an error of that question, and the 
     'the app reported model_unavailable', 'the answer stopped before its end',
     'no complete answer within 0.3 seconds', 'the app answered 500',
   ])
+})
+
+test('A login that ends during the run is renewed, and the question is asked again', async () => {
+  onAsked = () => (session = 'two')
+  const { questions } = await saved(await run([good, { ...good, id: 'second' }]))
+  assert.deepEqual(questions.map(({ result }) => result), ['needs_mark', 'needs_mark'])
+})
+
+test('A change of the model or the documents during the run is in the score', async () => {
+  const parking = { id: 'parking', kind: 'unanswerable', question: 'none?' }
+  assert.doesNotMatch(await scoreTheRun(await run([parking])), /changed during the run/)
+  onAsked = () => (models.current = 'Other')
+  assert.match(await scoreTheRun(await run([parking])), /changed during the run/)
+  models.current = 'Small'
+  onAsked = () => (library = [])
+  assert.match(await scoreTheRun(await run([parking])), /changed during the run/)
+})
+
+test('A save that fails does not end the run', async () => {
+  const results = join(folder, 'blocked')
+  let path
+  onAsked = () => {
+    // A folder with the name of the file makes the save fail, until the second question.
+    path ??= join(results, readdirSync(results)[0], 'answers.json')
+    if (asked.length === 1) mkdirSync(join(path, 'in-use'), { recursive: true })
+    else rmSync(path, { recursive: true })
+  }
+  const { questions } = await saved(await run([good, { ...good, id: 'second' }], { results }))
+  assert.equal(questions.length, 2)
+  assert(lines.some((line) => line.includes('could not be saved')))
 })
 
 test('What was answered is kept when the run is stopped in the middle', async () => {

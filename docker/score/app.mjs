@@ -91,6 +91,19 @@ export async function findDocuments(browser, listed) {
 
 /** Asks one question in a new chat. A failure is a part of the outcome, so that the other questions still run. */
 export async function ask(browser, question, documents, timeout) {
+  const outcome = await askOnce(browser, question, documents, timeout)
+  if (outcome.error !== LOGGED_OUT) return outcome
+  try {
+    Object.assign(browser, await logIn())
+  } catch {
+    return outcome // the next question tries to log in again
+  }
+  return askOnce(browser, question, documents, timeout)
+}
+
+const LOGGED_OUT = 'the app answered 401'
+
+async function askOnce(browser, question, documents, timeout) {
   const outcome = { status: 'error', answer: '', citations: [], firstWordMs: null, totalMs: 0 }
   const names = new Map(documents.map(({ id, name }) => [id, name]))
   const signal = AbortSignal.timeout(timeout)
@@ -124,6 +137,7 @@ export async function ask(browser, question, documents, timeout) {
       }
     }
   } catch (error) {
+    if (error.cause?.code === 'UND_ERR_BODY_TIMEOUT') return fail('nothing arrived for 5 minutes')
     if (!signal.aborted) return fail(`the connection failed: ${error.cause?.message || error.message}`)
   }
   return fail(signal.aborted ? `no complete answer within ${timeout / 1000} seconds` : 'the answer stopped before its end')

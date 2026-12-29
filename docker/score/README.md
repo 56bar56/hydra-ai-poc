@@ -26,7 +26,9 @@ It needs Node 24 on the computer, and the app with the [demo documents](../READM
    node docker/score/score.mjs docker/score/results/<run>
    ```
 
-During a run, do not use the app, change its model or change its documents. Otherwise the times and the answers are not comparable.
+During a run, do not use the app, change its model or change its documents. Otherwise the times and the answers are not comparable. Do not run other containers either: with 8 GB for Docker, the model can be stopped, and then a question ends with the error `model_unavailable`. The score has a warning if the model or the documents were different at the end.
+
+A run that was stopped cannot continue or be scored, so start it again. Its answers so far are in `answers.json`.
 
 ## What counts as correct
 
@@ -37,7 +39,8 @@ During a run, do not use the app, change its model or change its documents. Othe
 
 - "Not found" fails an answerable question, and an answer fails an unanswerable one.
 - An error is counted apart from the failures, and is never correct. A question ends with an error after 10 minutes, or after 5 minutes in which nothing arrives. The other questions still run.
-- The time to the first word is what a person waits for. For "not found" without a text, it is the time until the app says so. The median leaves out questions with an error.
+- A person can also see a text before "not found". For an unanswerable question this is still correct, and the score says so.
+- The time to the first word is what a person waits for. For "not found" without a text, it is the time until the app says so. The median leaves out questions with an error. The number of questions with a first word within 15 seconds counts them as slow.
 - The first question can be slower, because the model may have to load.
 
 Each question is asked in a new chat, one at a time, and searches only the demo documents. The run stops before the first question when a demo document is missing or has other content, when the model in use is an online one, or when a test question has a mistake.
@@ -92,7 +95,7 @@ Each type of document has its own kind of location, with the same value that the
 ## Test the script
 
 ```
-node --test docker/score/
+node --test "docker/score/*.test.mjs"
 ```
 
 This needs no model and no Docker.
