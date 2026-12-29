@@ -20,6 +20,8 @@ export type HitsView = ReturnType<typeof presentHits>;
 export class FakeEmbedder implements Embedder {
   readonly model: string;
   isDown = false;
+  /** The texts of documents that got a vector, without searches. */
+  readonly embedded: string[] = [];
   #gate: Promise<void> = Promise.resolve();
 
   constructor(model = 'fake') {
@@ -42,6 +44,7 @@ export class FakeEmbedder implements Embedder {
       ]);
     }
     if (this.isDown) throw new LibraryError('EMBEDDING_UNAVAILABLE', 'Start Ollama');
+    if (signal) this.embedded.push(...texts);
     return texts.map(toVector);
   }
 }

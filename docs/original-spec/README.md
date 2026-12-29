@@ -9,7 +9,7 @@ The product spec and design files that Knowledge AI started from, dated 22 Decem
 | Hosting | Public cloud (Render, Supabase) | Closed network, started with Docker Compose |
 | Chat model | Claude through the Claude API | Any OpenAI-compatible server, chosen in a config file |
 | Backend | Python with FastAPI | NestJS for the MCP server |
-| Login | Email link | None in the POC |
+| Login | Email link | The organisation's login system, see [ADR 2](../adr/0002-organisation-login.md) |
 | File types | PDF, DOCX, PPTX, XLSX, TXT, MD | The same, without TXT |
 
 ## What's here

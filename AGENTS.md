@@ -5,6 +5,7 @@ This repo is public: treat every push, issue and PR as published.
 - `PROJECT_GUIDE.md`: decisions, open questions and what each part must do. Read it before planning or scoping work. It wins over every other doc here.
 - `docs/original-spec/spec.md`: the original product spec, in Hebrew, with requirements F-01 to F-22 and their phases. Read it when asked what a feature should do or what is left to build. `docs/original-spec/README.md` lists where it is overruled.
 - `docs/original-spec/design-slides/source-slides/`: one design slide per screen. Read the matching slide before building or changing UI.
+- `CODING_STANDARDS.md`: the rules for reviewing a change. Read it when you review, and give it to every reviewer agent you start.
 - `MCP-server/docs/spec.md` and `MCP-server/docs/tickets.md`: the spec and ticket status for the MCP server only.
 - `barbot/README.md` and `barbot/src/api/types.ts`: the API contract between the UI, the agent and the MCP server. Change both, and `barbot/mock/`, together with any API change.
 

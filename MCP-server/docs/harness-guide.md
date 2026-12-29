@@ -151,7 +151,7 @@ All codes are in [api.md](api.md#error-codes).
 
 ## Good to know
 
-- **The library stays after a restart**, and file IDs stay the same. Files that were still being indexed go back to `processing` and are indexed again. With `"store": "memory"` the library is empty after every restart.
+- **The library stays after a restart**, and file IDs stay the same. Files that were still being indexed stay `processing` and continue from their last saved progress. With `"store": "memory"` the library is empty after every restart.
 - **The first search after a long break can take several seconds**, while the model loads.
 - Deleting removes the file from the library for good. It never touches the user's original file.
 - `add_file` reads files from disk and only works in folders listed in `allowedFolders` in `library.config.json`. The list starts empty. Uploads do not need it.

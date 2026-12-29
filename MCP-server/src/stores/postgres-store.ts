@@ -115,7 +115,18 @@ export class PostgresStore implements LibraryStore {
   }
 
   async updateFile(id: string, changes: Partial<Omit<FileRecord, 'id'>>): Promise<void> {
-    if (Object.keys(changes).length > 0) await this.#hold.write((client) => updateRow(client, id, changes));
+    if (Object.keys(changes).length === 0) return;
+    if (changes.sha256 === undefined) {
+      await this.#hold.write((client) => updateRow(client, id, changes));
+      return;
+    }
+    await this.#transaction(async (client) => {
+      await client.query(
+        'DELETE FROM saved_progress p USING files f WHERE p.file_id = $1 AND f.id = $1 AND f.sha256 <> $2',
+        [id, changes.sha256],
+      );
+      await updateRow(client, id, changes);
+    });
   }
 
   async getFile(id: string): Promise<FileRecord | null> {
@@ -166,7 +177,32 @@ export class PostgresStore implements LibraryStore {
       await deleteChunks(client, file.id);
       await insertSections(client, file.id, content.sections);
       await insertChunks(client, file.id, content.chunks);
+      await client.query('DELETE FROM saved_progress WHERE file_id = $1', [file.id]);
     });
+  }
+
+  async saveProgress(fileId: string, key: string, start: number, embeddings: number[][]): Promise<void> {
+    await this.#transaction(async (client) => {
+      await client.query('DELETE FROM saved_progress WHERE file_id = $1 AND key <> $2', [fileId, key]);
+      await client.query(
+        `INSERT INTO saved_progress (file_id, position, key, embedding)
+         SELECT f.id, saved.position, $2, saved.embedding
+         FROM files f, unnest($3::integer[], $4::vector[]) AS saved (position, embedding)
+         WHERE f.id = $1
+         ON CONFLICT (file_id, position) DO UPDATE SET embedding = excluded.embedding`,
+        [fileId, key, embeddings.map((_, i) => start + i), embeddings.map(toVector)],
+      );
+    });
+  }
+
+  async getProgress(fileId: string, key: string): Promise<number[][]> {
+    const { rows } = await this.#read<{ position: number; embedding: string }>(
+      'SELECT position, embedding::text FROM saved_progress WHERE file_id = $1 AND key = $2 ORDER BY position',
+      [fileId, key],
+    );
+    const missing = rows.findIndex(({ position }, i) => position !== i);
+    const usable = missing === -1 ? rows : rows.slice(0, missing);
+    return usable.map(({ embedding }) => JSON.parse(embedding) as number[]);
   }
 
   async getSections(fileId: string): Promise<Section[]> {

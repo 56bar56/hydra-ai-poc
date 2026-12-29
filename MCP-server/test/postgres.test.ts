@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/client';
 import { Client as DatabaseClient } from 'pg';
@@ -161,6 +161,21 @@ describe('the schema', () => {
       expect(await store.searchByWords(['נוהל'], 5)).toEqual(hits);
       expect(await store.searchByMeaning(embedding, 5)).toEqual(hits);
     });
+
+  it('is emptied by the command in the README', async () => {
+    await (await open()).close();
+    const readme = await readFile(join(import.meta.dirname, '../README.md'), 'utf8');
+    const command = /psql -U library -c "(DROP TABLE [^"]+)"/.exec(readme)?.[1];
+    const client = new DatabaseClient({ connectionString: database.url });
+    await client.connect();
+    try {
+      await client.query(command!);
+      const { rows } = await client.query(`SELECT tablename FROM pg_tables WHERE schemaname = 'public'`);
+      expect(rows).toEqual([]);
+    } finally {
+      await client.end();
+    }
+  });
 
   it('is updated on start without losing data', async () => {
     await addFile();
