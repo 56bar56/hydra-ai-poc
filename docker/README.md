@@ -28,6 +28,8 @@ A login server with two made-up people is included: `dana` and `omer`. Both have
 
 After changing `DEMO_PASSWORD`, `LOGIN_CLIENT_SECRET`, a port or [realm.json](login-server/realm.json), run `docker compose up -d --force-recreate login-server login`.
 
+The look of the login page is in [login-server/theme](login-server/theme/login/theme.properties), and its texts are in realm.json. A change of the look shows after reloading the page.
+
 ### Use the login system of the organisation
 
 It must support OpenID Connect. Register the app there as a confidential web client:
@@ -49,7 +51,7 @@ Then add these to `.env`, with the addresses from the login system's `/.well-kno
 | `LOGIN_LOGOUT_URL` | `end_session_endpoint`. Leave it empty if there is none |
 | `LOGIN_CLIENT_ID` and `LOGIN_CLIENT_SECRET` | They are given when you register the app |
 
-Everyone who can log in there can use the app. The test login server still runs, but is not used.
+Everyone who can log in there can use the app. The test login server still runs, but is not used. People then see the login page of that system, and not ours.
 
 This setup is for one computer. To open the app to other computers it needs HTTPS, and then `OAUTH2_PROXY_COOKIE_SECURE` must be `"true"`.
 

@@ -59,6 +59,10 @@ Short, warm and in the team's own voice, in Hebrew and English. Waiting can say 
 
 Two quick clicks on the logo, or Enter twice, open a night that measures today's luck. The record is kept in the browser. It is random, and does not touch chats or documents.
 
+## The login page
+
+The login pages come from the login server, and look like a new chat: the same sky, constellation, card and golden button. Their styles are in [docker/login-server/theme](../docker/login-server/theme/login/resources/css/mazal.css), with **copies** of the colours, fonts and stars from here. When you change one of them, change it there too. The page follows the light or dark setting of the computer, because it cannot see what was chosen in the app. While someone logs in, the stars light up as they do in a chat. Logging in is very fast, so the page waits 0.9 seconds to show it, but not with "reduce motion".
+
 ## Where things are
 
 | File in `src/` | What it is |

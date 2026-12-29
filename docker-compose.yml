@@ -75,6 +75,7 @@ services:
       - 127.0.0.1:${LOGIN_PORT:-8081}:8080
     volumes:
       - ./docker/login-server/realm.json:/opt/keycloak/data/import/realm.json:ro
+      - ./docker/login-server/theme:/opt/keycloak/themes/mazal:ro
     depends_on:
       # Checks .env first, so a missing password gives a clear message.
       models: { condition: service_completed_successfully }
