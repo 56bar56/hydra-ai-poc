@@ -16,6 +16,7 @@ let calls: string[]
 
 beforeEach(() => {
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true }
+  localStorage.clear()
   localStorage.setItem('barbot.language', 'en')
   person = dana
   calls = []

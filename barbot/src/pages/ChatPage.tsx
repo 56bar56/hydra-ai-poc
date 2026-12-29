@@ -29,7 +29,7 @@ interface ChatViewProps {
 function ChatView({ id, collectionId, draft }: ChatViewProps) {
   const { t } = usePreferences()
   const navigate = useNavigate()
-  const { chats, ask, answerAgain, setScope, rate, canChooseScope, stop } = useChats()
+  const { chats, loading, ask, answerAgain, setScope, rate, canChooseScope, stop } = useChats()
   const chat = chats.find((item) => item.id === id)
   const messages = chat?.messages
   const answering = isAnswering(chat)
@@ -75,8 +75,8 @@ function ChatView({ id, collectionId, draft }: ChatViewProps) {
     if (chatId !== id) navigate(`/chat/${chatId}`)
   }
 
-  // Chats are kept in memory, so an old address stops working after a page reload.
-  if (id && !chat) return <Navigate to="/" replace />
+  // The chat was deleted, or it is on another computer.
+  if (id && !chat) return loading ? <p className="table-message">{t('loading')}</p> : <Navigate to="/" replace />
 
   return (
     <div className="chat">

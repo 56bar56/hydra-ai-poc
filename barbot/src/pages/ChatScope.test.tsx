@@ -13,6 +13,7 @@ let handle: ReturnType<typeof createMockApi>
 
 beforeEach(() => {
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true }
+  localStorage.clear()
   localStorage.setItem('barbot.language', 'en')
   sent.length = 0
   handle = createMockApi(Date.now, 0)
