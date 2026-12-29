@@ -1,0 +1,21 @@
+[
+  {
+    "id": "oecd-survey-size",
+    "kind": "answerable",
+    "question": "כמה עובדים וכמה עסקים השתתפו בסקר שערך ה-OECD בינואר–פברואר 2022?",
+    "facts": ["כ-5,000 עובדים", "כ-2,000 עסקים"],
+    "locations": [{ "document": "בינה מלאכותית ושוק העבודה בישראל.pdf", "page": 5 }]
+  },
+  {
+    "id": "duty-ethics-philosopher",
+    "kind": "answerable",
+    "question": "Which philosopher championed duty ethics, and in which years was he born and did he die?",
+    "facts": ["Immanuel Kant", "Born in 1724, died in 1804"],
+    "locations": [{ "document": "Introduction to engineering ethics.pptx", "slide": 8 }]
+  },
+  {
+    "id": "unemployment-1985",
+    "kind": "unanswerable",
+    "question": "What was the unemployment rate in Spain in 1985?"
+  }
+]
