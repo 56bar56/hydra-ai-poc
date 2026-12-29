@@ -166,7 +166,8 @@ async function load() {
   const waiting = new Map()
   for (const document of documents) {
     try {
-      waiting.set(await upload(document.name, await getFile(document)), document.name)
+      const id = await upload(document.name, await getFile(document))
+      waiting.set(id, { name: document.name, start: Date.now() })
     } catch (error) {
       fail(document.name, error)
     }
@@ -175,11 +176,11 @@ async function load() {
   if (waiting.size > 0) console.log('Waiting until the documents are ready. The first time, this can take several minutes.')
   for (const end = Date.now() + READY_WITHIN; waiting.size > 0; await sleep(2000)) {
     const library = new Map((await api('/documents')).map((document) => [document.id, document]))
-    for (const [id, name] of waiting) {
+    for (const [id, { name, start }] of waiting) {
       const document = library.get(id)
       if (document?.status === 'processing' && Date.now() < end) continue
       waiting.delete(id)
-      if (document?.status === 'ready') console.log(`ready   "${name}"`)
+      if (document?.status === 'ready') console.log(`ready   "${name}" after ${Math.round((Date.now() - start) / 1000)} seconds`)
       else if (!document) fail(name, new Problem('it was deleted while it was loading'))
       else if (document.status === 'failed') fail(name, new Problem(REASONS[document.error] ?? document.error))
       else fail(name, new Problem('it is still not ready after an hour. It may finish later'))

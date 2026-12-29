@@ -2,15 +2,23 @@
 # Checks that `docker compose --profile demo up -d` loads the demo documents once, works without internet
 # after that, and fails with a clear message when something is wrong. It uses small stand-ins for the
 # documents and the models, and a separate project, so it does not touch your library.
+#
+# With --real it loads the documents of docker/demo/documents.json with the real models instead, and shows
+# how long each one took. This can take many minutes.
 set -eu
+case "${1:-}" in
+  "" | --real) mode="${1:-}" ;;
+  *) echo "Usage: docker/check-demo.sh [--real]"; exit 1 ;;
+esac
 cd "$(dirname "$0")/.."
 
 secret() { openssl rand -hex 16; }
 export COMPOSE_PROJECT_NAME=knowledge-ai-demo-check
 export COMPOSE_PATH_SEPARATOR=:
-export COMPOSE_FILE=docker-compose.yml:docker/test/compose.yml:docker/test/demo.yml
+export COMPOSE_FILE=docker-compose.yml
+[ "$mode" = --real ] || COMPOSE_FILE="$COMPOSE_FILE:docker/test/compose.yml:docker/test/demo.yml"
 export UI_PORT="${CHECK_UI_PORT:-8980}" LOGIN_PORT="${CHECK_LOGIN_PORT:-8981}" POSTGRES_PORT="${CHECK_POSTGRES_PORT:-5998}"
-export POSTGRES_PASSWORD=only-for-this-check LOGIN_ISSUER= COMPOSE_PROFILES=
+export POSTGRES_PASSWORD=only-for-this-check LOGIN_ISSUER='' COMPOSE_PROFILES=''
 LOGIN_CLIENT_SECRET=$(secret) LOGIN_COOKIE_SECRET=$(secret) DEMO_PASSWORD=$(secret)
 export LOGIN_CLIENT_SECRET LOGIN_COOKIE_SECRET DEMO_PASSWORD
 
@@ -57,6 +65,38 @@ expect_library() {
   [ "$names" = "$1" ] || fail "the library has \"$names\" and not \"$1\""
 }
 
+expect_no_secrets() {
+  docker compose --profile demo logs --no-color > "$work/all" 2>&1
+  [ -s "$work/all" ] || fail "there are no logs"
+  for value in "$DEMO_PASSWORD" "$LOGIN_CLIENT_SECRET" "$LOGIN_COOKIE_SECRET" 'eyJ[A-Za-z0-9_-]\{10,\}\.' '[?&]code='; do
+    if grep -q -- "$value" "$work/all"; then fail "a secret, a token or a login code is in the logs"; fi
+  done
+  echo "ok      No password or token is in the logs"
+}
+
+if [ "$mode" = --real ]; then
+  if docker volume inspect knowledge-ai_ollama > /dev/null 2>&1; then
+    echo "Copying the models of your project"
+    docker compose up --no-start ollama > /dev/null 2>&1
+    docker compose run --rm --no-deps --entrypoint cp -v knowledge-ai_ollama:/from:ro ollama -a /from/. /root/.ollama/
+  fi
+  echo "Loading the documents"
+  run 0
+  cat "$work/log"
+  count=$(grep -c '"sha256"' docker/demo/documents.json)
+  library="SELECT id, status FROM files ORDER BY id"
+  before=$(docker compose exec -T postgres psql -U library -d docker_library -tAc "$library")
+  [ "$(echo "$before" | grep -c '|ready$')" = "$count" ] || fail "not all $count documents are ready"
+  echo "ok      The $count documents are ready"
+  run 0
+  after=$(docker compose exec -T postgres psql -U library -d docker_library -tAc "$library")
+  [ "$before" = "$after" ] || fail "running it again changed the library"
+  if grep -q '^Downloading' "$work/log"; then fail "running it again downloaded a file"; fi
+  echo "ok      Running it again adds and downloads nothing"
+  expect_no_secrets
+  exit 0
+fi
+
 one=$(entry one.md /one.md 'Every employee gets 18 vacation days a year.')
 two=$(entry two.md /two.md 'The office opens at 8.')
 
@@ -91,9 +131,4 @@ expect '3 of 4 demo documents could not be loaded'
 expect_library "broken.pdf failed, one.md ready, two.md ready"
 echo "ok      A wrong checksum, a failed download and an unreadable document are reported by name"
 
-docker compose --profile demo logs --no-color > "$work/all" 2>&1
-[ -s "$work/all" ] || fail "there are no logs"
-for value in "$DEMO_PASSWORD" "$LOGIN_CLIENT_SECRET" "$LOGIN_COOKIE_SECRET" 'eyJ[A-Za-z0-9_-]\{10,\}\.' '[?&]code='; do
-  if grep -q -- "$value" "$work/all"; then fail "a secret, a token or a login code is in the logs"; fi
-done
-echo "ok      No password or token is in the logs"
+expect_no_secrets
