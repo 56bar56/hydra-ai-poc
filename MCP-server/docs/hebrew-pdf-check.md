@@ -2,16 +2,16 @@
 
 The 10 documents of [docker/demo/documents.json](../../docker/demo/documents.json), checked on 2026-12-29. This is ticket 13 and [issue #39](https://github.com/56bar56/hydra-ai-poc/issues/39). The links and licences are in the list.
 
-**Not done yet:** a person has to compare samples with the original pages.
+**A person compared** samples of the 6 PDFs with the original pages on 2026-12-29. Their verdict: the Hebrew is read well but not perfectly. What they found is below, as fixed or as left. **Not done yet:** the same for the Word, PowerPoint and Excel files, and for the pages that were fixed after it.
 
 | Document | Type | Length | Language | Topic | A person compared |
 |---|---|---|---|---|---|
-| AI and the labour market, Taub Center | PDF | 47 pages | Hebrew | Government | |
-| Housing defects index 2026 | PDF | 47 pages | Hebrew, 2 pages in English | Engineering | |
-| Air Navigation Law | PDF | 88 pages | Hebrew | Engineering | |
-| Natural Gas Market Law | PDF | 33 pages | Hebrew | Engineering | |
-| Construction in 2025, CBS | PDF | 11 pages | Hebrew | Government | |
-| A Picture of the Nation 2025, Taub Center | PDF | 117 pages | Hebrew | Government | |
+| AI and the labour market, Taub Center | PDF | 47 pages | Hebrew | Government | Yes, samples |
+| Housing defects index 2026 | PDF | 47 pages | Hebrew, 2 pages in English | Engineering | Yes, samples |
+| Air Navigation Law | PDF | 88 pages | Hebrew | Engineering | Yes, samples |
+| Natural Gas Market Law | PDF | 33 pages | Hebrew | Engineering | Yes, samples |
+| Construction in 2025, CBS | PDF | 11 pages | Hebrew | Government | Yes, samples |
+| A Picture of the Nation 2025, Taub Center | PDF | 117 pages | Hebrew | Government | Yes, samples |
 | Knesset protocol on building control | Word | 22 pages | Hebrew | Engineering | |
 | Psychology practicum paper | Word | 24 pages | Hebrew | Coursework | |
 | Introduction to engineering ethics | PowerPoint | 15 slides | English | Coursework | |
@@ -51,6 +51,10 @@ The text was compared with the pages and with the output of `pdftotext`. The tes
 - Brackets were the wrong way round, also around English and years.
 - In a Hebrew table, `-7.1` was read as `7.1-` and `-0.67***` as `***0.67-`.
 - A row with only numbers was read from the left and the Hebrew rows from the right, so values and years did not match.
+- Quotes in slanted letters had no spaces between the words, on 3 pages of the housing defects index.
+- Sideways labels of charts were jumbled, on 41 pages of A Picture of the Nation and 5 of the AI report.
+- Numbers of a chart that are drawn twice were doubled: 2024 was `22002244`.
+- The text of a button that floats over a line was mixed into that line, on many pages of the housing defects index.
 
 A document that was uploaded before this keeps its old text. Delete it and upload it again.
 
@@ -58,9 +62,11 @@ A document that was uploaded before this keeps its old text. Delete it and uploa
 
 Do not use these parts for test questions.
 
-- **A Picture of the Nation:** the sideways labels of charts are jumbled, on about 13 pages. Titles and sentences are right.
-- **Natural Gas Market Law:** its text comes from a scan. A few letters are wrong, notes from the margin are joined to lines, and 3 footnote numbers are part of a year (pages 2 and 29).
-- **Housing defects index:** some quotes in italics have no spaces between the words.
+- **Tables:** each row is right, but it does not say which column a number belongs to, and a heading of several lines is far from its column. Page 40 of the AI report is an example. The app also shows the signs of a number on the wrong side in a Hebrew row (`***0.67-`), although the saved text is right.
+- **Text inside pictures:** it is not read, and the document gets no warning when the page also has other text. Page 1 and most charts of the construction report are pictures. OCR is out of scope in the project guide.
+- **A Picture of the Nation:** the labels of a chart are read apart from its values. The title on pages 1 and 117 has no spaces.
+- **Natural Gas Market Law:** its text comes from a scan. A few letters are wrong, stains became dots and commas, notes from the margin come after the text or are joined to lines, and 3 footnote numbers are part of a year (pages 2 and 29).
+- **Housing defects index:** a floating button is still mixed into one line on pages 21, 23 and 37.
 - **Knesset protocol:** the file has internal tags, such as `<< נושא >>`, and they are in the text.
 - **Charts:** the numbers along an axis can be in the opposite order.
 - **Lines with only numbers on a Hebrew page:** they are read from the right, so `03 1234567` or `1 234 567` with spaces comes out in the opposite order. None was seen in these documents.

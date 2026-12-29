@@ -163,6 +163,54 @@ describe('PDF', () => {
     ]);
   });
 
+  it('keeps the spaces between slanted words', async () => {
+    // Letters that are slanted this much reach over the gap to the next word.
+    const slanted = (slant: number, y: number) =>
+      `BT /F1 12 Tf 1 0 ${slant} 1 72 ${y} Tm [(If the seller) -200 (proves it)] TJ ET`;
+    const draw = [slanted(0.25, 700), slanted(-0.25, 600)].join(' ');
+    const file = await app.addUpload('slanted.pdf', makePdf([{ draw }]));
+    expect((await app.readAll(file.id)).trim()).toBe('If the seller proves it\n\nIf the seller proves it');
+  });
+
+  it('reads sideways text, such as the labels of a chart', async () => {
+    const draw = [
+      'BT /F1 12 Tf 72 700 Td (Prices by month) Tj ET',
+      'BT /F1 6 Tf 0 1 -1 0 100 500 Tm (January 2023) Tj ET',
+      'BT /F1 6 Tf 0 1 -1 0 108 500 Tm (February) Tj ET',
+      'BT /F1 6 Tf 0 -1 1 0 300 560 Tm (In percent) Tj ET',
+      'BT /F1 12 Tf 72 400 Td (Source: the bank) Tj ET',
+    ].join(' ');
+    const file = await app.addUpload('chart.pdf', makePdf([{ draw }]));
+    expect((await app.readAll(file.id)).trim().split(/\n+/)).toEqual([
+      'Prices by month',
+      'Source: the bank',
+      'January 2023',
+      'February',
+      'In percent',
+    ]);
+  });
+
+  it('does not mix a line with the text of a button on top of it', async () => {
+    const at = (x: number, y: number, text: string) => `BT /F1 12 Tf ${x} ${y} Td (${text}) Tj ET`;
+    const draw = [
+      at(72, 100, 'The buyer keeps every right'),
+      at(72, 400, 'A line with a'),
+      at(180, 400, 'word'),
+      at(146, 400, 'bold'), // drawn later, in the gap that was left for it
+      at(100, 97, 'Get a price'),
+      at(72, 200, 'The seller must answer in time'),
+      at(100, 197, 'Call us now'), // directly after the line that it covers
+    ].join(' ');
+    const file = await app.addUpload('button.pdf', makePdf([{ draw }]));
+    expect((await app.readAll(file.id)).trim().split(/\n+/)).toEqual([
+      'The buyer keeps every right',
+      'A line with a bold word',
+      'Get a price',
+      'The seller must answer in time',
+      'Call us now',
+    ]);
+  });
+
   it('keeps the order of numbers on a page without words in an English document', async () => {
     const file = await app.addUpload('numbers.pdf', makePdf(['Sales by year', '2023 2024 2025']));
     expect(await app.readAll(file.id)).toContain('2023 2024 2025');
