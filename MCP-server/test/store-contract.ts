@@ -206,6 +206,15 @@ export const STORE_CHECKS: Record<string, (store: LibraryStore) => Promise<void>
     assert.deepEqual(await store.getProgress(other.id, 'a'), [vector(9)]);
   },
 
+  'returns saved progress only up to a gap': async (store) => {
+    const file = record({ status: 'processing' });
+    await store.createFile(file);
+    await store.saveProgress(file.id, 'a', 2, [vector(3)]);
+    assert.deepEqual(await store.getProgress(file.id, 'a'), []);
+    await store.saveProgress(file.id, 'a', 0, [vector(1)]);
+    assert.deepEqual(await store.getProgress(file.id, 'a'), [vector(1)]);
+  },
+
   'never mixes saved progress of different content': async (store) => {
     const file = record({ status: 'processing' });
     await store.createFile(file);
@@ -216,11 +225,13 @@ export const STORE_CHECKS: Record<string, (store: LibraryStore) => Promise<void>
     assert.deepEqual(await store.getProgress(file.id, 'a'), []);
   },
 
-  'removes saved progress, also with its file': async (store) => {
+  'removes saved progress with its content or its file': async (store) => {
     const file = record({ status: 'processing' });
     await store.createFile(file);
     await store.saveProgress(file.id, 'a', 0, [vector(1)]);
-    await store.deleteProgress(file.id);
+    await store.updateFile(file.id, { sha256: file.sha256, status: 'failed' }); // the same content
+    assert.deepEqual(await store.getProgress(file.id, 'a'), [vector(1)]);
+    await store.updateFile(file.id, { sha256: 'other' });
     assert.deepEqual(await store.getProgress(file.id, 'a'), []);
 
     await store.saveProgress(file.id, 'a', 0, [vector(1)]);

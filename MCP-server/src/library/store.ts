@@ -9,7 +9,10 @@ export interface LibraryStore {
    */
   whenWritable(): Promise<void>;
   createFile(file: FileRecord): Promise<void>;
-  /** Does nothing if the file no longer exists. */
+  /**
+   * Does nothing if the file no longer exists. Another `sha256` means other content, so in the same step it
+   * removes the saved progress.
+   */
   updateFile(id: string, changes: Partial<Omit<FileRecord, 'id'>>): Promise<void>;
   getFile(id: string): Promise<FileRecord | null>;
   findBySourcePath(path: string): Promise<FileRecord | null>;
@@ -31,15 +34,14 @@ export interface LibraryStore {
   commitContent(file: FileRecord, content: FileContent): Promise<void>;
 
   // Indexing saves its vectors as they are made, so it can continue after a restart. Until commitContent
-  // they are not content: no search or read finds them. commitContent and deleteFile remove them.
+  // they are not content: no search or read finds them. commitContent and deleteFile also remove them.
   /**
    * Saves the vectors of the chunks from position `start`. `key` stands for exactly what is being indexed,
    * so this removes progress that was saved with another key. Does nothing if the file no longer exists.
    */
   saveProgress(fileId: string, key: string, start: number, embeddings: number[][]): Promise<void>;
-  /** The vectors saved with this key, from position 0. */
+  /** The vectors saved with this key, from position 0 up to the first one that is missing. */
   getProgress(fileId: string, key: string): Promise<number[][]>;
-  deleteProgress(fileId: string): Promise<void>;
 
   getSections(fileId: string): Promise<Section[]>;
   /** Removes the record, sections and chunks, and takes the file out of its collections. Returns false if there was no such file. */

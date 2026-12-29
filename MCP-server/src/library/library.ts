@@ -534,7 +534,6 @@ Set "filesFolder" in library.config.json to a folder that this server may write 
           await this.#store.updateFile(newFile.id, { replacement });
           return { ...newFile, version: existing.version + 1 };
         }
-        if (existing && existing.sha256 !== newFile.sha256) await this.#store.deleteProgress(newFile.id);
         if (existing) await this.#store.updateFile(newFile.id, newFile);
         else await this.#store.createFile(newFile);
         return newFile;

@@ -115,7 +115,18 @@ export class PostgresStore implements LibraryStore {
   }
 
   async updateFile(id: string, changes: Partial<Omit<FileRecord, 'id'>>): Promise<void> {
-    if (Object.keys(changes).length > 0) await this.#hold.write((client) => updateRow(client, id, changes));
+    if (Object.keys(changes).length === 0) return;
+    if (changes.sha256 === undefined) {
+      await this.#hold.write((client) => updateRow(client, id, changes));
+      return;
+    }
+    await this.#transaction(async (client) => {
+      await client.query(
+        'DELETE FROM saved_progress p USING files f WHERE p.file_id = $1 AND f.id = $1 AND f.sha256 <> $2',
+        [id, changes.sha256],
+      );
+      await updateRow(client, id, changes);
+    });
   }
 
   async getFile(id: string): Promise<FileRecord | null> {
@@ -185,17 +196,13 @@ export class PostgresStore implements LibraryStore {
   }
 
   async getProgress(fileId: string, key: string): Promise<number[][]> {
-    const { rows } = await this.#read<{ embedding: string }>(
-      'SELECT embedding::text FROM saved_progress WHERE file_id = $1 AND key = $2 ORDER BY position',
+    const { rows } = await this.#read<{ position: number; embedding: string }>(
+      'SELECT position, embedding::text FROM saved_progress WHERE file_id = $1 AND key = $2 ORDER BY position',
       [fileId, key],
     );
-    return rows.map(({ embedding }) => JSON.parse(embedding) as number[]);
-  }
-
-  async deleteProgress(fileId: string): Promise<void> {
-    await this.#hold.write((client) =>
-      client.query('DELETE FROM saved_progress WHERE file_id = $1', [fileId]),
-    );
+    const missing = rows.findIndex(({ position }, i) => position !== i);
+    const usable = missing === -1 ? rows : rows.slice(0, missing);
+    return usable.map(({ embedding }) => JSON.parse(embedding) as number[]);
   }
 
   async getSections(fileId: string): Promise<Section[]> {

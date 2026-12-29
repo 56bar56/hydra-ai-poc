@@ -40,7 +40,9 @@ export class MemoryStore implements LibraryStore {
 
   async updateFile(id: string, changes: Partial<Omit<FileRecord, 'id'>>): Promise<void> {
     const file = this.#files.get(id);
-    if (file) file.record = structuredClone({ ...file.record, ...changes });
+    if (!file) return;
+    if (changes.sha256 !== undefined && changes.sha256 !== file.record.sha256) file.progress = null;
+    file.record = structuredClone({ ...file.record, ...changes });
   }
 
   async getFile(id: string): Promise<FileRecord | null> {
@@ -87,17 +89,14 @@ export class MemoryStore implements LibraryStore {
     const file = this.#files.get(fileId);
     if (!file) return;
     if (file.progress?.key !== key) file.progress = { key, embeddings: [] };
-    file.progress.embeddings.splice(start, embeddings.length, ...embeddings);
+    for (const [i, embedding] of embeddings.entries()) file.progress.embeddings[start + i] = embedding;
   }
 
   async getProgress(fileId: string, key: string): Promise<number[][]> {
     const progress = this.#files.get(fileId)?.progress;
-    return progress?.key === key ? [...progress.embeddings] : [];
-  }
-
-  async deleteProgress(fileId: string): Promise<void> {
-    const file = this.#files.get(fileId);
-    if (file) file.progress = null;
+    if (progress?.key !== key) return [];
+    const missing = progress.embeddings.findIndex((embedding) => embedding === undefined);
+    return missing === -1 ? [...progress.embeddings] : progress.embeddings.slice(0, missing);
   }
 
   async getSections(fileId: string): Promise<Section[]> {

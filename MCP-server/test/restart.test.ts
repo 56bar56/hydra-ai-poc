@@ -4,7 +4,9 @@ import { access, mkdir, readdir, rm, symlink, writeFile } from 'node:fs/promises
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { dirname, join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LibraryError } from '../src/library/errors.ts';
+import { PostgresStore } from '../src/stores/postgres-store.ts';
 import { FakeEmbedder, startApp, tempFolder, TOKEN, toVector, type TestApp } from './helpers/app.ts';
 import { createDatabase, SERVER_URL } from './helpers/database.ts';
 import { makePdf } from './helpers/pdf.ts';
@@ -308,16 +310,17 @@ describe('a long document after the server was killed', () => {
   it('shows progress that does not go back, and nothing of the content before it is complete', async () => {
     const embedder = new FakeEmbedder();
     const release = embedder.pause();
+    const saves = vi.spyOn(PostgresStore.prototype, 'updateFile');
     const { api, tool, waitFor } = await start(embedder);
-    const seen: { stage: string; percent: number }[] = [];
-    await expect
-      .poll(async () => {
-        seen.push((await api(`/api/files/${id}`)).body.progress);
-        return seen.at(-1)!.stage;
-      })
-      .toBe('embedding');
+    await expect.poll(async () => (await api(`/api/files/${id}`)).body.progress.stage).toBe('embedding');
     // 48 of 100 passages were done, and that part counts from 25 to 99 percent.
-    expect(Math.min(...seen.map(({ percent }) => percent))).toBe(60);
+    expect(saves.mock.calls.map(([, { progress }]) => progress)).toEqual([
+      { stage: 'embedding', percent: 60 }, // as the last run left it
+      { stage: 'extracting', percent: 60 },
+      { stage: 'chunking', percent: 60 },
+      { stage: 'embedding', percent: 60 },
+    ]);
+    saves.mockRestore();
 
     expect((await tool('search_files', { query: 'topic70' })).data.results).toEqual([]);
     expect((await tool('read_file', { file_id: id })).error).toContain('FILE_NOT_READY');
@@ -348,8 +351,8 @@ describe('a long document after the server was killed', () => {
 });
 
 describe('a long document that failed halfway', () => {
-  const pages = (last: string) =>
-    makePdf(Array.from({ length: 40 }, (_, i) => (i === 39 ? last : `Page ${i + 1}`)));
+  const pages = (last: string, count = 40) =>
+    makePdf(Array.from({ length: count }, (_, i) => (i === count - 1 ? last : `Page ${i + 1}`)));
 
   /** The model stops after two batches of 16. */
   class FailingEmbedder extends FakeEmbedder {
@@ -388,6 +391,59 @@ describe('a long document that failed halfway', () => {
     expect(retry.status).toBe(202);
     expect(await app.waitFor(id)).toMatchObject({ status: 'ready' });
     expect(embedder.embedded).toHaveLength(8);
+  });
+
+  it('keeps its saved progress when the library is lost while its content is replaced', async () => {
+    /** Stands still after a number of texts. */
+    class HaltingEmbedder extends FakeEmbedder {
+      haltsAfter = 32;
+      override async embed(texts: string[], signal?: AbortSignal) {
+        if (signal && this.embedded.length === this.haltsAfter) this.resume = this.pause();
+        return super.embed(texts, signal);
+      }
+      resume?: () => void;
+    }
+    const database = await createDatabase();
+    const files = await tempFolder();
+    const settings = { store: 'postgres', filesFolder: files.path, allowedFolders: [docs.path] };
+    const halting = new HaltingEmbedder();
+    let server = await startApp(settings, halting, database.url);
+    try {
+      const path = join(docs.path, 'long.pdf');
+      await writeFile(path, pages('the end', 60));
+      void server.tool('add_file', { path }).catch(() => undefined);
+      await expect.poll(() => halting.resume).toBeDefined();
+      const { id } = (await server.api('/api/files')).body.files[0];
+
+      const updateFile = PostgresStore.prototype.updateFile;
+      const update = vi.spyOn(PostgresStore.prototype, 'updateFile');
+      update.mockImplementation(async function (this: PostgresStore, fileId, changes) {
+        if (changes.sha256) throw new LibraryError('LIBRARY_UNAVAILABLE', 'lost');
+        await updateFile.call(this, fileId, changes);
+      });
+      await writeFile(path, pages('a new end', 60));
+      expect((await server.tool('add_file', { path })).error).toContain('LIBRARY_UNAVAILABLE');
+      update.mockRestore();
+
+      // The first job was not replaced, so it goes on. It stops again after one more batch.
+      const resume = halting.resume!;
+      halting.resume = undefined;
+      halting.haltsAfter = 48;
+      resume();
+      await expect.poll(() => halting.resume).toBeDefined();
+      await server.close();
+
+      const again = new FakeEmbedder();
+      server = await startApp(settings, again, database.url);
+      expect(await server.waitFor(id)).toMatchObject({ status: 'ready' });
+      expect(again.embedded).toHaveLength(12);
+      expect(again.embedded[0]).toContain('Page 49');
+    } finally {
+      vi.restoreAllMocks();
+      await server.close();
+      await files.remove();
+      await database.drop();
+    }
   });
 
   it('starts from the beginning when its content has changed', async () => {
