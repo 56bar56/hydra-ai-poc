@@ -123,4 +123,9 @@ body:has(#kc-login:disabled) #kc-header-wrapper::before { background: url('../im
 }
 /* On a low window the form matters more than the picture. */
 @media (max-height: 640px) { #kc-header-wrapper::before { display: none; } }
+/* The high contrast mode of Windows takes away shadows and colours, so it needs lines. */
+@media (forced-colors: active) {
+  .pf-v5-c-form-control > :is(input, select):focus { outline: 2px solid Highlight; outline-offset: -2px; }
+  .pf-v5-c-button:not(.pf-m-control) { border: 1px solid ButtonText; }
+}
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

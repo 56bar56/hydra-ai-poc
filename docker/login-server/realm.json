@@ -42,6 +42,7 @@
       "accountTemporarilyDisabledMessage": "שם המשתמש או הסיסמה לא נכונים.",
       "accountDisabledMessage": "החשבון לא פעיל. פנו למנהל המערכת.",
       "loginTimeout": "עבר זמן רב מדי. ההתחברות מתחילה מחדש.",
+      "expiredActionMessage": "עבר זמן רב מדי. אפשר להמשיך בהתחברות.",
       "expiredCodeMessage": "עבר זמן רב מדי. התחברו שוב.",
       "cookieNotFoundMessage": "ההתחברות לא נמצאה. ודאו שהדפדפן מאפשר עוגיות, והתחברו שוב.",
       "alreadyLoggedIn": "אתם כבר מחוברים.",
