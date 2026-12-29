@@ -22,7 +22,7 @@ Fonts and icons are bundled, so the running app needs no internet access.
 
 ## API the UI expects
 
-Types are in [src/api/types.ts](src/api/types.ts). The [MCP server](../MCP-server/docs/api.md#calls-for-the-ui) implements all of it except `/api/chat`, `/api/models` and `/api/usage`, which are in the [agent](../agent/README.md). **It does not have the calls for collections yet.** They are described in [docs/collections-api.md](../docs/collections-api.md). Until then, the UI says that collections cannot be loaded, and everything else works. **It cannot replace documents yet either.** See [docs/document-versions-api.md](../docs/document-versions-api.md). The UI hides this feature until documents have a `version`.
+Types are in [src/api/types.ts](src/api/types.ts). The [MCP server](../MCP-server/docs/api.md#calls-for-the-ui) implements all of it except `/api/chat`, `/api/models` and `/api/usage`, which are in the [agent](../agent/README.md). More about [collections](../docs/collections-api.md) and [document versions](../docs/document-versions-api.md).
 
 | Request | Response |
 |---|---|

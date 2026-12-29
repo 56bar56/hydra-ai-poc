@@ -1,0 +1,26 @@
+[
+  {
+    "name": "בינה מלאכותית ושוק העבודה בישראל.pdf",
+    "url": "https://zenodo.org/api/records/13743024/files/AI%202024%20HEB.pdf/content",
+    "sha256": "3d475ffd0c0086c634394a3b5572a2da1e34439abf9a3df706ec2372a14cb742",
+    "licence": "CC BY 4.0",
+    "author": "Michael Debowy, Gil Epstein, Benjamin Bental, Avi Weiss and Alexander Weinreb, Taub Center",
+    "sourcePage": "https://zenodo.org/records/13743024"
+  },
+  {
+    "name": "Introduction to engineering ethics.pptx",
+    "url": "https://zenodo.org/api/records/3531585/files/Introduction%20to%20engineering%20ethics.pptx/content",
+    "sha256": "bffa9d2635ee46585b4320578fba616e56a013e910f71ade72aaff0d7b530271",
+    "licence": "CC BY 4.0",
+    "author": "Mohammad Hosseini",
+    "sourcePage": "https://zenodo.org/records/3531585"
+  },
+  {
+    "name": "Energy use and economic growth.xlsx",
+    "url": "https://zenodo.org/api/records/5005810/files/Data_Reassesing.xlsx/content",
+    "sha256": "cb2914225df7f402807600a20523fd5a9427540c3b99b592613054a9d649fac0",
+    "licence": "CC0 1.0",
+    "author": "Atanu Ghoshray, Yurena Mendoza, Mercedes Monfort and Javier Ordoñez",
+    "sourcePage": "https://zenodo.org/records/5005810"
+  }
+]

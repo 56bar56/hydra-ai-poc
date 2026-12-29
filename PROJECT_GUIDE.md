@@ -29,7 +29,7 @@ This is a POC for a local demo.
 | API for files, search and storage | Implemented in the MCP server |
 | API for chat and token usage | Implemented in the agent loop; needs team review |
 | Agent loop | First version works with a local model. Users can also choose other models |
-| Docker Compose | Works for the UI, agent, MCP server, PostgreSQL and model. No preloaded files. See [docker/README.md](docker/README.md) |
+| Docker Compose | Works for the UI, agent, MCP server, PostgreSQL and model. One extra command [loads demo documents](docker/README.md#load-the-demo-documents). See [docker/README.md](docker/README.md) |
 | DB | The PostgreSQL store works and is the default. Our copies of the original files are in a folder that belongs to the database |
 
 Owners are listed in the [README](README.md#parts). Add your name when you take a part.
@@ -49,7 +49,8 @@ Owners are listed in the [README](README.md#parts). Add your name when you take 
 - Supported files: `.docx`, `.xlsx`, `.pdf`, `.md`, `.pptx`.
 - Hebrew and English are both supported, in the interface and in the documents.
 - With Docker, people **log in with the organisation's login system**, through OpenID Connect. A test login server with made-up people is included. The login only says who someone is; roles and workspaces are planned in [issue #17](https://github.com/56bar56/hydra-ai-poc/issues/17). Development on one computer needs no login. See [the decision](docs/adr/0002-organisation-login.md).
-- Everything starts with one `docker compose` command, including a model and preloaded knowledge.
+- Everything starts with one `docker compose` command, including a model. This command loads no documents.
+- The **demo documents** are loaded with `docker compose --profile demo up -d`, through the normal login and upload. They are public documents whose licence allows it. The files are never committed: [docker/demo/documents.json](docker/demo/documents.json) has their links, checksums and licences.
 
 ## Proposed, not agreed yet
 
@@ -60,7 +61,7 @@ Owners are listed in the [README](README.md#parts). Add your name when you take 
 ## Open questions
 
 1. **Which computer runs the demo?** Until this is decided, assume a Mac with an M2 Pro and 32 GB. Docker on a Mac can't use the graphics chip, so answers are slower there. The computer limits which model we can use, and small models can be weak at Hebrew and at calling tools, so test this early.
-2. **Which files are preloaded?** They must not contain sensitive information.
+2. **Which other demo documents do we use?** The first 3 are chosen. The plan is 10, see [issue #37](https://github.com/56bar56/hydra-ai-poc/issues/37).
 
 ## How a question gets answered
 
