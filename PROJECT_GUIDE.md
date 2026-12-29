@@ -42,6 +42,10 @@ Owners are listed in the [README](README.md#parts). Add your name when you take 
 - The DB is **PostgreSQL with pgvector**, so document details, text and vectors live in one place. Search combines vectors with keywords, because names, numbers and abbreviations need exact matches. See [ADR 1](docs/adr/0001-postgres-with-pgvector.md).
 - Our copies of the original files are in a folder, not in the DB. The folder and the database **belong together**: back up, move and delete both together.
 - The chat model is chosen in a **config file**. Any server with an OpenAI-compatible completions API should work.
+- The **agent loop is its own service**, separate from the MCP server. It cannot run in the browser, which can't read the config file safely and would expose the model's API key.
+- The browser uses one address. The web server sends `/api/chat`, `/api/usage` and `/api/models` to the agent, and the rest of `/api` to the MCP server.
+- With Docker, the models run in **Ollama**, as part of Docker Compose.
+- The **MCP server reads the documents itself**, without a separate Python service. How it reads Hebrew PDFs is in [its spec](MCP-server/docs/spec.md#hebrew).
 - Supported files: `.docx`, `.xlsx`, `.pdf`, `.md`, `.pptx`.
 - Hebrew and English are both supported, in the interface and in the documents.
 - With Docker, people **log in with the organisation's login system**, through OpenID Connect. A test login server with made-up people is included. The login only says who someone is; roles and workspaces are planned in [issue #17](https://github.com/56bar56/hydra-ai-poc/issues/17). Development on one computer needs no login. See [the decision](docs/adr/0002-organisation-login.md).
@@ -51,17 +55,13 @@ Owners are listed in the [README](README.md#parts). Add your name when you take 
 ## Proposed, not agreed yet
 
 - **Embedding model:** a local multilingual one, such as BGE-M3. Changing it later means re-indexing every file.
-- **Text extraction:** a small internal Python service, because Python has the stronger document libraries.
 - **Search speed:** the target of 300 ms with 200,000 chunks is [not met](MCP-server/docs/search-benchmark.md). Word search meets it, search by meaning does not. Decide about an HNSW index for search by meaning.
-- **Model server:** Ollama in Docker Compose.
 - **Limits:** 50 MB per file. Excel files are searched as text, with no calculations. Scanned files (OCR) are out of scope.
 
 ## Open questions
 
-1. **Who owns the agent loop, and where does it run?** It cannot run in the browser, which can't read the config file safely and would expose the model's API key.
-2. **How do requests reach the right server?** The UI sends everything to `/api` on one address. If the agent loop and the MCP server are separate, something has to route `/api/chat` to one and the rest to the other.
-3. **Which computer runs the demo?** Its graphics memory limits which model we can use. Small models can be weak at Hebrew and at calling tools, so test this early.
-4. **Which other demo documents do we use?** The first 3 are chosen. The plan is 10, see [issue #37](https://github.com/56bar56/hydra-ai-poc/issues/37).
+1. **Which computer runs the demo?** Until this is decided, assume a Mac with an M2 Pro and 32 GB. Docker on a Mac can't use the graphics chip, so answers are slower there. The computer limits which model we can use, and small models can be weak at Hebrew and at calling tools, so test this early.
+2. **Which other demo documents do we use?** The first 3 are chosen. The plan is 10, see [issue #37](https://github.com/56bar56/hydra-ai-poc/issues/37).
 
 ## How a question gets answered
 

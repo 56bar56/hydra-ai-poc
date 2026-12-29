@@ -12,6 +12,10 @@ _Avoid_: File, library file
 The `.pdf`, `.docx` or other file on disk that a document is made from.
 _Avoid_: Document, when you mean the file on disk
 
+**Test question**:
+A question with a known result, used to score the assistant. It is either answerable, with the facts and locations that a correct answer must have, or unanswerable, where the only correct result is "not found".
+_Avoid_: Benchmark, which measures the speed of search
+
 ## Where "file" still means document
 
 Existing names stay as they are. Read "file" as **document** in:

@@ -1,6 +1,6 @@
 # Document versions API: what the MCP server needs to add
 
-For Bar, and for the coding agent that builds this. The UI side is finished and in `main`. The server side below is built too. [server-work-for-bar.md](server-work-for-bar.md) has an overview of everything the UI needs.
+For Bar, and for the coding agent that builds this. The UI side is finished and in `main`. The server side below is built too.
 
 **Goal (F-05):** a user replaces a document with a new version, and the old version leaves search and answers. The document keeps its ID, so its collections and links still work.
 
