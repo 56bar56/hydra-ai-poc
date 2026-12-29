@@ -15,6 +15,7 @@ import { UploadList } from '../components/UploadList'
 import { VersionTag } from '../components/VersionTag'
 import { useDocuments } from '../documents'
 import { formatBytes } from '../format'
+import { useLogin } from '../login'
 import { usePreferences } from '../preferences'
 import { useDownload } from '../useDownload'
 
@@ -23,6 +24,7 @@ export function DocumentPage() {
   const { id = '' } = useParams()
   const { documents, failed, uploads } = useDocuments()
   const { collections } = useCollections()
+  const { can } = useLogin()
   const [grouping, setGrouping] = useState(false)
   const { download, error: downloadError } = useDownload()
   const document = documents?.find((candidate) => candidate.id === id)
@@ -64,10 +66,12 @@ export function DocumentPage() {
             {collections && (
               <>
                 <CollectionTags documentId={id} />
-                <button className="small-button" onClick={() => setGrouping(true)}>
-                  <Layers size={15} />
-                  {t('chooseCollections')}
-                </button>
+                {can('manage') && (
+                  <button className="small-button" onClick={() => setGrouping(true)}>
+                    <Layers size={15} />
+                    {t('chooseCollections')}
+                  </button>
+                )}
               </>
             )}
             <ReplaceButton document={document} withLabel />

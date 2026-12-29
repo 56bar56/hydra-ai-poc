@@ -151,6 +151,26 @@ export interface SavedFeedback extends AnswerFeedback {
   savedAt: string
 }
 
+/** From most to least. What each one may do is in roles.ts. */
+export const ROLES = ['owner', 'admin', 'editor', 'member'] as const
+export type Role = (typeof ROLES)[number]
+export const MAX_EMAIL = 254
+
+export interface NewMember {
+  /** The address that the person logs in with. Upper and lower case are the same. */
+  email: string
+  role: Role
+}
+
+/** Someone who belongs to the workspace. */
+export interface Member extends NewMember {
+  id: string
+  /** null until the person logs in for the first time. */
+  name: string | null
+  /** True for the person who asks. */
+  isMe: boolean
+}
+
 /** The person who is logged in. */
 export interface Me {
   /** Never changes. */
@@ -159,6 +179,8 @@ export interface Me {
   email: string | null
   /** False on a developer's computer, where there is no login. */
   canLogOut: boolean
+  /** null when the person belongs to no workspace. Missing when the server has no roles: then everyone may do everything. */
+  role?: Role | null
 }
 
 export interface TokenUsage {

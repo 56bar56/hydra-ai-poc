@@ -23,6 +23,7 @@ This is a POC for a local demo.
 | UI: Choosing which documents a question searches | Working with the agent and the MCP server. See [docs/question-scope-api.md](docs/question-scope-api.md) |
 | UI: Search screen | Working with the MCP server |
 | Login | Works with Docker, see [docker/README.md](docker/README.md#log-in). Everyone who logs in can still do everything |
+| UI: Members and roles | The screen is built, but hidden until the server supports roles. See [docs/members-api.md](docs/members-api.md) |
 | Feedback on answers | Working with the MCP server, but always kept in memory. The table it needs is in [docs/answer-feedback.md](docs/answer-feedback.md) |
 | MCP server | Working; the library stays after a restart |
 | API for files, search and storage | Implemented in the MCP server |
