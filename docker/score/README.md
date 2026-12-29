@@ -26,7 +26,7 @@ It needs Node 24 on the computer, and the app with the [demo documents](../READM
    node docker/score/score.mjs docker/score/results/<run>
    ```
 
-During a run, do not use the app, change its model or change its documents. Otherwise the times and the answers are not comparable. Do not run other containers either: with 8 GB for Docker, the model can be stopped, and then a question ends with the error `model_unavailable`. The score has a warning if the model or the documents were different at the end.
+During a run, do not use the app, change its model or change its documents. Otherwise the times and the answers are not comparable. The score has a warning if the model or the documents were different at the end.
 
 A run that was stopped cannot continue or be scored, so start it again. Its answers so far are in `answers.json`.
 
@@ -39,6 +39,7 @@ A run that was stopped cannot continue or be scored, so start it again. Its answ
 
 - "Not found" fails an answerable question, and an answer fails an unanswerable one.
 - An error is counted apart from the failures, and is never correct. A question ends with an error after 10 minutes, or after 5 minutes in which nothing arrives. The other questions still run.
+- The error `model_unavailable` can mean that Docker has too little memory. With 8 GB the model was sometimes stopped during a run, also when nothing else was running. `docker compose logs ollama` then has `signal: killed`.
 - A person can also see a text before "not found". For an unanswerable question this is still correct, and the score says so.
 - The time to the first word is what a person waits for. For "not found" without a text, it is the time until the app says so. The median leaves out questions with an error. The number of questions with a first word within 15 seconds counts them as slow.
 - The first question can be slower, because the model may have to load.
