@@ -69,7 +69,7 @@ export interface UploadResult {
 
 export interface SourceLocation {
   kind: 'page' | 'slide' | 'sheet' | 'section' | 'lines'
-  /** Page or slide number, sheet name, heading, or line numbers such as "1-20". */
+  /** Page or slide number, sheet name, heading path such as "Travel > Overview", or line numbers such as "1-20". */
   value: string
 }
 

@@ -217,6 +217,45 @@ it('ends when the model keeps calling tools, and survives wrong calls', async ()
   expect(requests.map(({ tools }) => tools !== undefined)).toEqual([true, true, true, false]);
 });
 
+const searchAgain = { name: 'search_files', arguments: '{"query":"again"}' };
+
+it('says "not found" when the model gives up after it searched again', async () => {
+  replies = [{ text: ['Let me search', ' again.'], tool: searchAgain }, { text: ['NOT_', 'FOUND'] }];
+  const { answer, last } = await ask('How many vacation days?');
+  expect([answer, last.found]).toEqual(['Let me search again.', false]);
+});
+
+it('shows the answer when the model first said "not found" and searched again', async () => {
+  replies = [{ text: ['NOT_FOUND'], tool: searchAgain }, { text: ['You get 18 days [1].'] }];
+  const { events, answer, last } = await ask('How many vacation days?');
+  expect([answer, last.found]).toEqual(['You get 18 days [1].', true]);
+  expect(events.filter(({ type }) => type === 'citation')).toMatchObject([{ number: 1, documentId: 'd1' }]);
+});
+
+it('shows the text of all steps as paragraphs, and keeps counting the citations', async () => {
+  search = (query) => (query === 'again' ? [parking] : [vacation]);
+  replies = [
+    { text: ['You get 18 days [1].'], tool: searchAgain },
+    { text: ['Parking is free [2], and see [1].'] },
+  ];
+  const { events, answer, last } = await ask('Vacation and parking?');
+  expect(answer).toBe('You get 18 days [1].\n\nParking is free [2], and see [1].');
+  expect(events.flatMap(({ type, number }) => (type === 'citation' ? [number] : []))).toEqual([1, 2]);
+  expect(last.found).toBe(true);
+});
+
+it('keeps a real answer that ends with the word for "not found"', async () => {
+  replies = [{ text: ['You get 18 days [1]. NOT_', 'FOUND'] }];
+  const { answer, last } = await ask('How many vacation days?');
+  expect([answer.trim(), last.found]).toEqual(['You get 18 days [1].', true]);
+});
+
+it('gives the model its old code unchanged, without old source numbers', async () => {
+  replies = [{ text: ['Yes [1].'] }];
+  await ask('How?', 'Use `items[1]` [1].', 'And then?');
+  expect(requests[0]!.messages[2]!.content).toBe('Use `items[1]`.');
+});
+
 it('does not ask the model when there are no files', async () => {
   search = () => [];
   const { events } = await ask('Anything?');

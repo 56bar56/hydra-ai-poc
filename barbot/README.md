@@ -68,7 +68,7 @@ The response is a `text/event-stream`. Each event has a JSON `data` field:
 |---|---|---|
 | `delta` | `{ "text": "..." }` | The next piece of the answer. Citations appear in the text as `[1]`, `[2]` |
 | `citation` | `{ "number": 1, "documentId": "...", "documentName": "...", "location": { "kind": "page", "value": "7" }, "passage": "...", "quote": "..." }` | The source behind a number. `passage` is the text search returned, and `quote` is the exact words in it that support the claim. The UI highlights the quote inside the passage |
-| `done` | `{ "found": true, "inputTokens": 0, "outputTokens": 0 }` | The answer is complete. `found` is false when the documents have no answer |
+| `done` | `{ "found": true, "inputTokens": 0, "outputTokens": 0 }` | The answer is complete. `found` is false when the documents have no answer. The UI then says so itself. The text before it can be something the model wrote before it searched again |
 | `error` | `{ "code": "model_unavailable" }` or `{ "code": "internal" }` | The answer failed. No more events follow |
 
 When the user stops an answer, the UI closes the connection, and the server should stop the model. A stream that ends without `done` or `error` is shown as a failure. Answers are Markdown, but images and links are not shown, because the model may copy them from an untrusted document.

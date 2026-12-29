@@ -1,3 +1,4 @@
+import { CodeSplitter, type Piece } from './code-splitter.ts';
 import type { ChatEvent, Source } from './events.ts';
 
 export const NOT_FOUND = 'NOT_FOUND';
@@ -5,11 +6,18 @@ const MARKER = /\[(\d+(?:\s*,\s*\d+)*)\]/;
 
 /**
  * Turns the text of the model into events for the UI. Citations are numbered 1, 2, 3 in the order they
- * appear, and markers for sources that do not exist are removed.
+ * appear, and markers for sources that do not exist are removed. Code stays as it is.
+ *
+ * The model can take several steps, and only the last one decides whether an answer was found.
  */
 export class AnswerWriter {
   readonly #sources: Source[];
   readonly #numbers = new Map<Source, number>();
+  /** Anything was written, in any step. */
+  #hasStarted = false;
+
+  // These are about the current step.
+  #code = new CodeSplitter();
   #waiting = '';
   /** The text since the last line break, to find the words that support it. */
   #line = '';
@@ -21,12 +29,41 @@ export class AnswerWriter {
     this.#sources = sources;
   }
 
-  /** False when the model said that the sources have no answer, or said nothing. */
+  /** False when the model said in its last step that the sources have no answer, or said nothing. */
   get found(): boolean {
     return this.#hasText;
   }
 
+  /** Call it before each step of the model. */
+  startStep(): void {
+    this.#code = new CodeSplitter();
+    this.#waiting = '';
+    this.#line = '';
+    this.#hasText = false;
+    this.#isNotFound = false;
+  }
+
   push(text: string): ChatEvent[] {
+    return this.#pushPieces(this.#code.push(text));
+  }
+
+  /** Writes what is left. Call it at the end of each step. */
+  finishStep(): ChatEvent[] {
+    const events = this.#pushPieces(this.#code.finish());
+    // A model that is cut off can end with a part of the word.
+    if (!this.#hasText && NOT_FOUND.startsWith(this.#waiting.trim())) return events;
+    return [...events, ...this.#flush()];
+  }
+
+  #pushPieces(pieces: Piece[]): ChatEvent[] {
+    return pieces.flatMap(({ text, isCode }) => {
+      if (!isCode) return this.#pushText(text);
+      const before = this.#flush();
+      return this.#isNotFound ? [] : [...before, ...this.#emit([{ type: 'delta', text }])];
+    });
+  }
+
+  #pushText(text: string): ChatEvent[] {
     if (this.#isNotFound) return [];
     this.#waiting += text;
     if (!this.#hasText) {
@@ -41,31 +78,35 @@ export class AnswerWriter {
     return this.#write(ready);
   }
 
-  /** Writes what is left. Call it when the model has finished. */
-  finish(): ChatEvent[] {
-    if (this.#isNotFound || (!this.#hasText && NOT_FOUND.startsWith(this.#waiting.trim()))) return [];
+  /** Writes the text that was kept back, because nothing follows that could complete it. */
+  #flush(): ChatEvent[] {
+    if (this.#isNotFound) return [];
     const rest = this.#waiting;
     this.#waiting = '';
     return this.#write(rest);
   }
 
   #write(text: string): ChatEvent[] {
-    const events: ChatEvent[] = [];
     // Some models add the word after a real answer.
-    text
+    return text
       .replaceAll(NOT_FOUND, '')
       .split(MARKER)
-      .forEach((part, index) => {
-        if (index % 2 === 0) {
-          if (part === '') return;
-          this.#hasText = true;
-          this.#line = (this.#line + part).split('\n').at(-1)!;
-          events.push({ type: 'delta', text: part });
-          return;
-        }
-        for (const number of part.split(',')) events.push(...this.#cite(Number(number)));
+      .flatMap((part, index) => {
+        if (index % 2 === 0) return part === '' ? [] : this.#emit([{ type: 'delta', text: part }]);
+        return part.split(',').flatMap((number) => this.#emit(this.#cite(Number(number))));
       });
-    return events;
+  }
+
+  /** The first text of a step is a new paragraph, if an earlier step wrote something. */
+  #emit(events: ChatEvent[]): ChatEvent[] {
+    if (events.length === 0) return [];
+    const isNewParagraph = this.#hasStarted && !this.#hasText;
+    this.#hasStarted = true;
+    this.#hasText = true;
+    for (const event of events) {
+      if (event.type === 'delta') this.#line = (this.#line + event.text).split('\n').at(-1)!;
+    }
+    return isNewParagraph ? [{ type: 'delta', text: '\n\n' }, ...events] : events;
   }
 
   #cite(sourceNumber: number): ChatEvent[] {

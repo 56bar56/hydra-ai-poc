@@ -70,10 +70,21 @@ it('opens the document at the cited passage', async () => {
   expect((await screen.findByRole('heading', { name: 'Page 7' })).closest('section')?.className).toContain('passage-target')
 })
 
+it('says that nothing was found, also after the model wrote that it searches again', async () => {
+  scripted = [
+    { type: 'delta', text: 'Let me search again.' },
+    { type: 'done', found: false, inputTokens: 1, outputTokens: 1 },
+  ]
+  renderChat()
+  await ask('How does rollback work?')
+  expect(await screen.findByText('Let me search again.')).toBeTruthy()
+  expect(await screen.findByText(/I could not find this in your documents/)).toBeTruthy()
+})
+
 it('says when nothing was found', async () => {
   renderChat()
   await ask('Who won the football?')
-  expect(await screen.findByText('I could not find this in your documents.')).toBeTruthy()
+  expect(await screen.findByText(/^I could not find this in your documents\./)).toBeTruthy()
   expect(await screen.findByText(/Try other words/)).toBeTruthy()
   expect(screen.queryByText(/without a source/)).toBeNull()
 })

@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import OpenAI from 'openai';
 import { AnswerWriter, NOT_FOUND } from './answer-writer.ts';
+import { mapOutsideCode } from './code-splitter.ts';
 import type { Config } from './config.ts';
 import type { ChatEvent, ChatTurn, Source } from './events.ts';
 import type { ToolCall } from './model.ts';
@@ -78,9 +79,11 @@ export class Agent {
     const writer = new AnswerWriter(sources);
 
     for (let step = 1; step <= MAX_STEPS; step++) {
+      writer.startStep();
       const reply = conversation.next(step < MAX_STEPS, signal);
       let part = await reply.next();
       for (; !part.done; part = await reply.next()) yield* writer.push(part.value);
+      yield* writer.finishStep();
       const { calls, isCutOff, inputTokens, outputTokens } = part.value;
       usage.inputTokens += inputTokens;
       usage.outputTokens += outputTokens;
@@ -96,7 +99,6 @@ export class Agent {
       }
       conversation.addResults(results);
     }
-    yield* writer.finish();
     yield { type: 'done', found: writer.found, ...usage };
   }
 }
@@ -121,7 +123,7 @@ function recentTurns(turns: ChatTurn[]): ChatTurn[] {
   for (let i = turns.length - 2; i >= 0; i -= 2) {
     const pair = turns.slice(i, i + 2).map(({ role, content }) => ({
       role,
-      content: content.replace(/\s*\[\d+\]/g, ''),
+      content: mapOutsideCode(content, (text) => text.replace(/\s*\[\d+\]/g, '')),
     }));
     size += pair[0]!.content.length + pair[1]!.content.length;
     if (size > MAX_HISTORY_CHARS) break;
