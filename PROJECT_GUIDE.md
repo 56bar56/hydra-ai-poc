@@ -103,7 +103,7 @@ The exact requests and responses are in [barbot/README.md](barbot/README.md), an
 
 ### UI
 
-Chats are kept in memory and disappear when the page reloads.
+Chats are saved only in the browser, separately for each person, and are deleted when the person logs out or is removed from the workspace. Someone who closes the browser without logging out leaves them on that computer. Saving them in the DB is for later, after workspaces ([#19](https://github.com/56bar56/hydra-ai-poc/issues/19)).
 
 ## Working on the UI
 
@@ -123,6 +123,7 @@ The folder is called `barbot`, the UI's earlier name.
 | `src/api/client.ts` | Every request the UI makes |
 | `src/documents.tsx` | The document list and running uploads |
 | `src/chats.tsx` | The chats and running answers |
+| `src/savedChats.ts` | Saving the chats in the browser |
 | `src/pages/` | One file per screen |
 | `src/components/` | Shared pieces of the interface |
 | `src/translations.ts` | All interface text; a missing translation fails the type check |

@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { api } from './api/client'
 import type { ChatErrorCode, ChatTurn, Citation, ModelList, Rating } from './api/types'
 import { useApi } from './api/useApi'
+import { useLogin } from './login'
+import { byLastUse, deleteSavedChat, loadChats, saveChat, watchChats } from './savedChats'
 import { ALL_DOCUMENTS, isSameScope, type ResolvedScope, type Scope } from './scope'
 
 export interface UserMessage {
@@ -31,16 +33,29 @@ export interface AssistantMessage {
 
 export type Message = UserMessage | AssistantMessage
 
+export const MAX_CHAT_TITLE = 200
+
 export interface Chat {
+  /** A UUID. */
   id: string
+  /** The first question, until the user renames the chat. */
   title: string
+  /** When the last question was asked, in milliseconds. */
+  usedAt: number
   /** What the next question searches. */
   scope: Scope
   messages: Message[]
 }
 
 interface Chats {
+  /** The last used one first. */
   chats: Chat[]
+  /** True until the saved chats are here. */
+  loading: boolean
+  /** True when the browser has no room, so the last change will be lost when the page reloads. */
+  notSaved: boolean
+  rename: (chatId: string, title: string) => void
+  remove: (chatId: string) => void
   /** Asks a question, in a new chat when `chatId` is null. Returns the chat's id. */
   ask: (chatId: string | null, question: string, scope: ResolvedScope) => string
   /** Replaces the last answer with a new one, from the given scope. */
@@ -110,9 +125,13 @@ export function toTurns(messages: Message[]): ChatTurn[] {
   return turns
 }
 
-/** Holds the chats, so an answer keeps arriving when the user changes screens. Chats are not saved. */
+/** Holds the chats, so an answer keeps arriving when the user changes screens. They are saved in this browser. */
 export function ChatsProvider({ children }: { children: ReactNode }) {
   const [chats, setChats] = useState<Chat[]>([])
+  const { me } = useLogin()
+  const personId = me?.id ?? null
+  const [loadedFor, setLoadedFor] = useState<string | null>(null)
+  const [notSaved, setNotSaved] = useState(false)
   const { data: models, update: updateModels } = useApi(api.listModels)
   const canChooseScope = models?.canLimitDocuments ?? false
   const currentModel = useRef<string | null>(null)
@@ -121,12 +140,69 @@ export function ChatsProvider({ children }: { children: ReactNode }) {
   }, [models])
   const latest = useRef(chats)
   const running = useRef(new Map<string, AbortController>())
-  const nextId = useRef(1)
+  const savedFor = useRef<string | null>(null)
 
-  const change = useCallback((next: Chat[]) => {
+  /** Shows the chats without saving them. */
+  const show = useCallback((next: Chat[]) => {
     latest.current = next
     setChats(next)
   }, [])
+
+  const unsaved = useRef(new Set<string>())
+  const save = useCallback((chat: Chat) => {
+    if (savedFor.current === null) return
+    if (saveChat(savedFor.current, chat)) unsaved.current.delete(chat.id)
+    else unsaved.current.add(chat.id)
+    setNotSaved(unsaved.current.size > 0)
+  }, [])
+
+  /** Shows the chats, and saves those that changed. An answer that is being written is saved at its start and end. */
+  const change = useCallback(
+    (next: Chat[]) => {
+      const before = new Map(latest.current.map((chat) => [chat.id, chat]))
+      show(next)
+      for (const chat of next) {
+        const old = before.get(chat.id)
+        const isNextPiece = isAnswering(chat) && isAnswering(old) && old?.messages.length === chat.messages.length
+        if (chat !== old && !isNextPiece) save(chat)
+      }
+    },
+    [save, show],
+  )
+
+  useEffect(() => {
+    if (personId === null) return
+    savedFor.current = personId
+    // A question may have been asked before it was known who asks.
+    const early = latest.current
+    show([...early, ...loadChats(personId).filter(({ id }) => !early.some((chat) => chat.id === id))])
+    early.forEach(save)
+    setLoadedFor(personId)
+
+    const onChange = (chatId: string, chat: Chat | null) => {
+      if (chat && running.current.has(chatId)) return // this tab saves its own answer when it ends
+      if (!chat) running.current.get(chatId)?.abort()
+      const others = latest.current.filter(({ id }) => id !== chatId)
+      show(chat ? [...others, chat].sort(byLastUse) : others)
+    }
+    const onForget = () => {
+      show([])
+      running.current.forEach((controller) => controller.abort())
+    }
+    // Keeps the part of an answer that has arrived when the page is reloaded or closed.
+    const onLeave = () => {
+      latest.current.filter(isAnswering).forEach(save)
+      // The browser cuts the connection now. Without this, that would be saved as a failure.
+      running.current.forEach((controller) => controller.abort())
+    }
+    window.addEventListener('pagehide', onLeave)
+    const stopWatching = watchChats(personId, onChange, onForget)
+    return () => {
+      window.removeEventListener('pagehide', onLeave)
+      stopWatching()
+      savedFor.current = null // an answer that is stopped now must not come back after the chats were deleted
+    }
+  }, [personId, save, show])
 
   const answer = useCallback(
     async (chatId: string, messages: Message[], documentIds: string[] | null) => {
@@ -168,10 +244,10 @@ export function ChatsProvider({ children }: { children: ReactNode }) {
       const existing = latest.current.find(({ id }) => id === chatId)
       if (existing && running.current.has(existing.id)) return existing.id
 
-      const chat = existing ?? { id: String(nextId.current++), title: question, scope, messages: [] }
+      const chat = existing ?? { id: newId(), title: question.slice(0, MAX_CHAT_TITLE), usedAt: 0, scope, messages: [] }
       const messages: Message[] = [...chat.messages, { role: 'user', content: question, scope, scopeName: name }]
       change([
-        { ...chat, scope, messages: [...messages, newAnswer(currentModel.current)] },
+        { ...chat, scope, usedAt: Date.now(), messages: [...messages, newAnswer(currentModel.current)] },
         ...latest.current.filter(({ id }) => id !== chat.id),
       ])
       void answer(chat.id, messages, documentIds)
@@ -216,16 +292,35 @@ export function ChatsProvider({ children }: { children: ReactNode }) {
         await api.deleteFeedback(rated.id)
       }
       // The chat may have changed while this was saved, so find the answer by its ID.
+      const isRated = (message: Message): message is AssistantMessage =>
+        message.role === 'assistant' && message.id === rated.id
       change(
-        latest.current.map((chat) => ({
-          ...chat,
-          messages: chat.messages.map((message) =>
-            message.role === 'assistant' && message.id === rated.id ? { ...message, rating } : message,
-          ),
-        })),
+        latest.current.map((chat) =>
+          chat.messages.some(isRated)
+            ? { ...chat, messages: chat.messages.map((message) => (isRated(message) ? { ...message, rating } : message)) }
+            : chat,
+        ),
       )
     },
     [change],
+  )
+
+  const rename = useCallback(
+    (chatId: string, title: string) => change(latest.current.map((chat) => (chat.id === chatId ? { ...chat, title } : chat))),
+    [change],
+  )
+
+  const remove = useCallback(
+    (chatId: string) => {
+      show(latest.current.filter(({ id }) => id !== chatId))
+      running.current.get(chatId)?.abort()
+      if (savedFor.current !== null) deleteSavedChat(savedFor.current, chatId)
+      unsaved.current.delete(chatId)
+      setNotSaved(unsaved.current.size > 0)
+      // There is more room now, so try again what did not fit before.
+      latest.current.filter(({ id }) => unsaved.current.has(id)).forEach(save)
+    },
+    [save, show],
   )
 
   const setModels = useCallback((next: ModelList) => updateModels(() => next), [updateModels])
@@ -238,8 +333,8 @@ export function ChatsProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo(
-    () => ({ chats, ask, answerAgain, setScope, rate, models, setModels, canChooseScope, stop }),
-    [chats, ask, answerAgain, setScope, rate, models, setModels, canChooseScope, stop],
+    () => ({ chats, loading: loadedFor === null, notSaved, ask, answerAgain, setScope, rename, remove, rate, models, setModels, canChooseScope, stop }),
+    [chats, loadedFor, notSaved, ask, answerAgain, setScope, rename, remove, rate, models, setModels, canChooseScope, stop],
   )
   return <ChatsContext value={value}>{children}</ChatsContext>
 }

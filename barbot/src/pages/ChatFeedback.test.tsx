@@ -11,6 +11,7 @@ import { PreferencesProvider } from '../preferences'
 let handle: ReturnType<typeof createMockApi>
 
 beforeEach(async () => {
+  localStorage.clear()
   localStorage.setItem('barbot.language', 'en')
   handle = createMockApi(Date.now, 0)
   vi.stubGlobal('fetch', (url: string, { method, headers, body }: RequestInit = {}) =>
