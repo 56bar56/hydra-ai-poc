@@ -3,6 +3,7 @@ import { memo, useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { documentTypeOf, type Rating } from '../api/types'
 import type { AssistantMessage, Message } from '../chats'
+import { useLogin } from '../login'
 import { usePreferences } from '../preferences'
 import { AnswerFeedback } from './AnswerFeedback'
 import { AnswerText } from './AnswerText'
@@ -52,6 +53,7 @@ interface AnswerProps extends Pick<Props, 'canAnswerAgain' | 'activeNumber' | 'o
 
 function Answer({ answer, canAnswerAgain, activeNumber, onCite, onAnswerAgain, onRate }: AnswerProps) {
   const { t, language } = usePreferences()
+  const { can } = useLogin()
   const { id, content, citations, status, error, found, tokens, rating } = answer
   const finished = status !== 'streaming'
 
@@ -68,7 +70,12 @@ function Answer({ answer, canAnswerAgain, activeNumber, onCite, onAnswerAgain, o
 
         {status === 'done' && !found && (
           <p className="answer-note">
-            {t('answerNotFound')} {t('notFoundHint')} <Link to="/documents">{t('documents')}</Link>
+            {t('answerNotFound')}{' '}
+            {can('documents') ? (
+              <>{t('notFoundHint')} <Link to="/documents">{t('documents')}</Link></>
+            ) : (
+              t('notFoundHintReadOnly')
+            )}
           </p>
         )}
         {status === 'done' && found && citations.length === 0 && <p className="answer-note caution">{t('noSources')}</p>}

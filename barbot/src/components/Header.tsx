@@ -9,6 +9,7 @@ const titles: Record<string, TranslationKey> = {
   documents: 'documents',
   collections: 'collections',
   search: 'search',
+  members: 'members',
   settings: 'settings',
 }
 

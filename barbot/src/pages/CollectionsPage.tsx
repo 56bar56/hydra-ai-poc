@@ -7,11 +7,13 @@ import { useCollections } from '../collections'
 import { CollectionDialog } from '../components/CollectionDialog'
 import { CollectionDot } from '../components/CollectionDot'
 import { DeleteDialog } from '../components/DeleteDialog'
+import { useLogin } from '../login'
 import { usePreferences } from '../preferences'
 
 export function CollectionsPage() {
   const { t } = usePreferences()
   const { collections, failed, remove } = useCollections()
+  const { can } = useLogin()
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<Collection | null>(null)
   const [deleting, setDeleting] = useState<Collection | null>(null)
@@ -19,11 +21,13 @@ export function CollectionsPage() {
   return (
     <div className="documents">
       <div className="documents-heading">
-        <p>{t('collectionsIntro')}</p>
-        <button className="button-primary" onClick={() => setCreating(true)} disabled={!collections}>
-          <Plus size={16} />
-          {t('newCollection')}
-        </button>
+        <p>{t(can('manage') ? 'collectionsIntro' : 'collectionsIntroReadOnly')}</p>
+        {can('manage') && (
+          <button className="button-primary" onClick={() => setCreating(true)} disabled={!collections}>
+            <Plus size={16} />
+            {t('newCollection')}
+          </button>
+        )}
       </div>
 
       {failed && <p className="alert" role="alert">{t('collectionsUnavailable')}</p>}
@@ -31,7 +35,7 @@ export function CollectionsPage() {
       {!collections ? (
         !failed && <p className="table-message">{t('loading')}</p>
       ) : collections.length === 0 ? (
-        <p className="table-message">{t('noCollections')}</p>
+        <p className="table-message">{t(can('manage') ? 'noCollections' : 'noCollectionsReadOnly')}</p>
       ) : (
         <ul className="collection-cards">
           {collections.map((collection) => (
@@ -70,6 +74,7 @@ interface CardProps {
 function CollectionCard({ collection, onEdit, onDelete }: CardProps) {
   const { t } = usePreferences()
   const { canChooseScope } = useChats()
+  const { can } = useLogin()
   const { id, name, description, documentIds } = collection
   const count = documentIds.length
 
@@ -99,12 +104,16 @@ function CollectionCard({ collection, onEdit, onDelete }: CardProps) {
             <MessageSquare size={16} />
           </Link>
         )}
-        <button className="icon-button" onClick={onEdit} aria-label={t('editCollectionNamed', { name })} title={t('editCollection')}>
-          <Pencil size={16} />
-        </button>
-        <button className="icon-button" onClick={onDelete} aria-label={t('deleteCollection', { name })} title={t('delete')}>
-          <Trash2 size={16} />
-        </button>
+        {can('manage') && (
+          <>
+            <button className="icon-button" onClick={onEdit} aria-label={t('editCollectionNamed', { name })} title={t('editCollection')}>
+              <Pencil size={16} />
+            </button>
+            <button className="icon-button" onClick={onDelete} aria-label={t('deleteCollection', { name })} title={t('delete')}>
+              <Trash2 size={16} />
+            </button>
+          </>
+        )}
       </div>
     </li>
   )
