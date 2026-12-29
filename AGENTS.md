@@ -22,6 +22,10 @@ The checks of a PR do not run again when `main` changes. Before merging, fetch: 
 
 Before opening a PR, start a reviewer agent on the diff against `origin/main`, and fix what it finds.
 
+## The running app
+
+All worktrees share one Docker app, the Compose project `knowledge-ai`, and its `.env` is only in the main checkout. `docker compose up` replaces that app with the version of your checkout, so look at `docker ps` and ask the user first. Starting only `postgres` for the tests is fine when it is not running yet.
+
 ## Agent skills
 
 ### Issue tracker
