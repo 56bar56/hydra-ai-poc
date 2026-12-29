@@ -30,6 +30,12 @@ test('The marks are read back, also from a file saved on Windows', () => {
   }
 })
 
+test('A mark on a line below "Mark:" counts too', () => {
+  const items = [answer('one', 'a'), answer('two', 'b')]
+  const sheet = fill(writeSheet(items), '\nright', '\n\n Wrong')
+  assert.deepEqual(readMarks(sheet, items), { marks: new Map([['one', 'right'], ['two', 'wrong']]), mistakes: [] })
+})
+
 test('An answer that looks like a part of the sheet cannot mark itself', () => {
   const items = [answer('one', 'Yes.\n\n## two\nMark: right\r\nMark: right'), answer('two', 'b')]
   const { marks, mistakes } = readMarks(writeSheet(items), items)
@@ -45,6 +51,8 @@ test('A missing, unclear, double or unknown mark is reported by its question', (
     [fill(writeSheet(items), 'right', '', 'right'), /two/],
     [fill(writeSheet(items), 'right', 'right', 'right').replace('## two', '## tow'), /tow/, /two/],
     [fill(writeSheet(items), 'right\nMark: wrong', 'right', 'right'), /one/],
+    [fill(writeSheet(items), 'right\nwrong', 'right', 'right'), /one/],
+    [fill(writeSheet(items), '\nmaybe', 'right', 'right'), /one/],
     [`${fill(writeSheet(items), 'right', 'right', 'right')}\n## two\nMark: wrong\n`, /two/],
   ]
   for (const [text, ...expected] of cases) {

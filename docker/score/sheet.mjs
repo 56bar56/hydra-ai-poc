@@ -49,17 +49,23 @@ export function readMarks(text, items) {
   const found = new Map()
   const mistakes = []
   let id
+  let isBelowMark = false
+  // Two marks for one answer are joined, so they are reported and not chosen from.
+  const addMark = (mark) => found.set(id, [found.get(id), mark.trim().toLowerCase()].filter(Boolean).join(' and '))
   for (const line of text.split(/\r?\n/)) {
     if (line.startsWith('## ')) {
       id = line.slice(3).trim()
+      isBelowMark = false
       if (!expected.includes(id)) mistakes.push(`${id}: there is no such answer to mark.`)
       else if (found.has(id)) {
         mistakes.push(`${id}: it is there twice.`)
         id = undefined // its mark does not count
       } else found.set(id, '')
     } else if (id && /^mark:/i.test(line)) {
-      // Two marks for one answer are joined, so they are reported and not chosen from.
-      found.set(id, [found.get(id), line.slice(5).trim().toLowerCase()].filter(Boolean).join(' and '))
+      isBelowMark = true
+      addMark(line.slice(5))
+    } else if (id && isBelowMark && (!found.get(id) || /^\s*(right|wrong)\s*$/i.test(line))) {
+      addMark(line) // People also write the mark on a line below.
     }
   }
   const marks = new Map()
