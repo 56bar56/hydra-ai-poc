@@ -16,6 +16,8 @@ This repo is public: treat every push, issue and PR as published.
 - `barbot/` (npm): `npm run build`, which includes the type check, and `npm test`
 - `docker-compose.yml`, `docker/` or a `Dockerfile`: `docker/check-restart.sh`, which needs Docker with buildx
 
+The checks of a PR do not run again when `main` changes. Before merging, fetch: if `origin/main` has commits that the branch does not, merge them into the branch and wait for the checks again.
+
 ## Agent skills
 
 ### Issue tracker
