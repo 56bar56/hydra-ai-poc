@@ -87,6 +87,7 @@ jobs:
       - name: Wait for the login page
         run: curl --silent --show-error --fail --output /dev/null --retry 60 --retry-delay 2 --retry-all-errors http://localhost:8080/
       - run: node --env-file=.env docker/test/login.mjs
+      - run: node --env-file=.env docker/test/keyboard.mjs
       # The project must also start and work on a closed network, once its images are there.
       - name: Cut the containers off from the internet and start again
         run: |

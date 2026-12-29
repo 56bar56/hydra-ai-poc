@@ -50,9 +50,10 @@ This setup is for one computer. To open the app to other computers it needs HTTP
 
 ```
 node --env-file=.env docker/test/login.mjs
+node --env-file=.env docker/test/keyboard.mjs
 ```
 
-It logs in like a browser and tries to get around the login. It needs Node 24 and the running project. GitHub runs it on every pull request, with small stand-ins for the models.
+The first one logs in like a browser and tries to get around the login. The second one uses the login with only the keyboard, in Chrome or Edge without a window. They need Node 24 and the running project. GitHub runs both on every pull request, with small stand-ins for the models.
 
 ## Every day
 
