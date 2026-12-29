@@ -1,6 +1,7 @@
 {
   "realm": "mazal",
   "displayName": "MAZAL AI",
+  "loginTheme": "mazal",
   "enabled": true,
   "registrationAllowed": false,
   "resetPasswordAllowed": false,
@@ -14,9 +15,9 @@
   "defaultLocale": "he",
   "localizationTexts": {
     "he": {
-      "loginAccountTitle": "התחברות ל-MAZAL AI",
+      "loginAccountTitle": "התחברות",
       "loginTitle": "התחברות ל-{0}",
-      "loginTitleHtml": "{0}",
+      "loginTitleHtml": "{0}<small>שאלו כל דבר על מאגר הידע שלכם</small>",
       "usernameOrEmail": "שם משתמש או מייל",
       "username": "שם משתמש",
       "email": "מייל",
@@ -56,7 +57,9 @@
       "doLogout": "התנתקות"
     },
     "en": {
-      "loginAccountTitle": "Log in to MAZAL AI",
+      "loginAccountTitle": "Log in",
+      "loginTitle": "Log in to {0}",
+      "loginTitleHtml": "{0}<small>Ask anything about your knowledge base</small>",
       "doLogIn": "Log in"
     }
   },
