@@ -75,7 +75,7 @@ interface HitRow {
 }
 const HIT_COLUMNS = 'c.id, c.file_id, c.position, c.text, c.search_text, c.location, f.name AS file_name';
 
-/** Keeps the library in PostgreSQL, with pgvector for meaning and pg_trgm for parts of words. */
+/** Keeps the library in PostgreSQL, with pgvector for meaning and pg_trgm to find words by a part of them. */
 export class PostgresStore implements LibraryStore {
   /** For reading. Changes go through the hold. */
   readonly #pool: Pool;
@@ -163,7 +163,7 @@ export class PostgresStore implements LibraryStore {
         content.embeddingModel,
       ]);
       await client.query('DELETE FROM sections WHERE file_id = $1', [file.id]);
-      await client.query('DELETE FROM chunks WHERE file_id = $1', [file.id]);
+      await deleteChunks(client, file.id);
       await insertSections(client, file.id, content.sections);
       await insertChunks(client, file.id, content.chunks);
     });
@@ -178,11 +178,12 @@ export class PostgresStore implements LibraryStore {
   }
 
   async deleteFile(id: string): Promise<boolean> {
-    // The sections, chunks and places in collections go with it, see ON DELETE CASCADE in the schema.
-    const { rowCount } = await this.#hold.write((client) =>
-      client.query('DELETE FROM files WHERE id = $1', [id]),
-    );
-    return rowCount === 1;
+    return this.#transaction(async (client) => {
+      await deleteChunks(client, id);
+      // The sections and places in collections go with it, see ON DELETE CASCADE in the schema.
+      const { rowCount } = await client.query('DELETE FROM files WHERE id = $1', [id]);
+      return rowCount === 1;
+    });
   }
 
   async listCollections(): Promise<CollectionRecord[]> {
@@ -260,41 +261,52 @@ export class PostgresStore implements LibraryStore {
 
   async searchByWords(terms: string[], limit: number, fileIds?: string[]): Promise<ChunkHit[]> {
     if (terms.length === 0) return [];
-    // One part per term, so PostgreSQL can decide for each whether the trigram index helps.
-    const matches = terms.map((_, i) => {
-      const term = `$${i * 2 + 3}::text`;
-      const pattern = `$${i * 2 + 4}::text`;
-      return `
-        SELECT ${i} AS term, c.id, f.added, c.position,
-          cardinality(array_positions(c.words, ${term})) AS exact,
-          (SELECT count(*) FROM unnest(c.words) word WHERE strpos(word, ${term}) > 0) AS partial
-        FROM chunks c JOIN files f ON f.id = c.file_id
-        WHERE f.status = 'ready' AND ${isIn('$2')} AND c.search_text LIKE ${pattern}`;
+    // One part per term, so PostgreSQL can decide for each whether the index on the words helps.
+    const matches = terms.map((term, i) => {
+      const [value, pattern] = [`$${i * 2 + 3}::text`, `$${i * 2 + 4}::text`];
+      // Text that contains a whole word always has it inside one of its own words. So the list of words is
+      // enough, and no text has to be read. See chunk_words in the schema.
+      return isWord(term)
+        ? `SELECT ${i} AS term, c.file, c.position,
+             count(*) FILTER (WHERE w.word = ${value}) AS exact, count(*) AS partial
+           FROM words w, chunks_with(w.key) c
+           WHERE w.word LIKE ${pattern} AND c.file IN (SELECT added FROM searched)
+           GROUP BY c.file, c.position`
+        : `SELECT ${i}, s.added, c.position, 0, (
+             SELECT count(*) FROM chunk_words cw JOIN words w ON w.key = ANY(cw.keys)
+             WHERE cw.file = s.added AND cw.position = c.position AND strpos(w.word, ${value}) > 0
+           )
+           FROM chunks c JOIN searched s ON s.id = c.file_id
+           WHERE c.search_text LIKE ${pattern}`;
     });
     // Rare terms count for more. More matches score higher, but with smaller and smaller steps.
     const { rows } = await this.#read<HitRow>(
-      `WITH matches AS MATERIALIZED (${matches.join(' UNION ALL ')}),
+      `WITH searched AS MATERIALIZED (
+         SELECT id, added FROM files f WHERE f.status = 'ready' AND ${isIn('$2')}
+       ),
+       matches (term, file, position, exact, partial) AS MATERIALIZED (${matches.join(' UNION ALL ')}),
        total AS (
-         SELECT count(*) AS chunks FROM chunks c JOIN files f ON f.id = c.file_id
-         WHERE f.status = 'ready' AND ${isIn('$2')}
+         SELECT count(*) AS chunks FROM chunk_words WHERE file IN (SELECT added FROM searched)
        ),
        weights AS (
          SELECT term, ln(1 + (SELECT chunks FROM total) / (count(*) + 0.5)::float8) AS weight
          FROM matches GROUP BY term
        ),
        best AS (
-         SELECT id, added, position, sum(weight * CASE
+         -- Always adds up in the same order, because rounding could otherwise change the order of equal scores.
+         SELECT file, position, sum(weight * CASE
              WHEN exact > 0 THEN exact / (exact + 1)::float8
              ELSE ${PARTIAL_WEIGHT} * greatest(partial, 1) / (greatest(partial, 1) + 1)::float8
-           END) AS score
+           END ORDER BY term) AS score
          FROM matches JOIN weights USING (term)
-         GROUP BY id, added, position
-         ORDER BY score DESC, added, position
+         GROUP BY file, position
+         ORDER BY score DESC, file, position
          LIMIT $1
        )
        SELECT ${HIT_COLUMNS}
-       FROM best JOIN chunks c ON c.id = best.id JOIN files f ON f.id = c.file_id
-       ORDER BY best.score DESC, best.added, best.position`,
+       FROM best JOIN files f ON f.added = best.file
+         JOIN chunks c ON c.file_id = f.id AND c.position = best.position
+       ORDER BY best.score DESC, best.file, best.position`,
       [limit, toIdList(fileIds), ...terms.flatMap((term) => [term, `%${escapeLike(term)}%`])],
     );
     return rows.map(toHit);
@@ -319,12 +331,13 @@ export class PostgresStore implements LibraryStore {
     return this.#pool.query<Row>(sql, values).catch(throwClearly);
   }
 
-  async #transaction(action: (client: Client) => Promise<void>): Promise<void> {
-    await this.#hold.write(async (client) => {
+  async #transaction<T>(action: (client: Client) => Promise<T>): Promise<T> {
+    return this.#hold.write(async (client) => {
       try {
         await client.query('BEGIN');
-        await action(client);
+        const result = await action(client);
         await client.query('COMMIT');
+        return result;
       } catch (error) {
         // PostgreSQL itself undoes the changes of a lost connection.
         if (!isConnectionProblem(error)) await client.query('ROLLBACK');
@@ -375,22 +388,66 @@ async function insertChunks(client: Client, fileId: string, chunks: Chunk[]): Pr
   for (let start = 0; start < chunks.length; start += INSERT_BATCH) {
     const batch = chunks.slice(start, start + INSERT_BATCH);
     await client.query(
-      `INSERT INTO chunks (file_id, id, position, text, search_text, words, location, embedding)
-       SELECT $1, id, position, text, search_text, string_to_array(words, ' '), location, embedding
-       FROM unnest($2::text[], $3::integer[], $4::text[], $5::text[], $6::text[], $7::json[], $8::vector[])
-         AS chunk (id, position, text, search_text, words, location, embedding)`,
+      `INSERT INTO chunks (file_id, id, position, text, search_text, location, embedding)
+       SELECT $1, * FROM unnest($2::text[], $3::integer[], $4::text[], $5::text[], $6::json[], $7::vector[])`,
       [
         fileId,
         batch.map(({ id }) => id),
         batch.map(({ position }) => position),
         batch.map(({ text }) => storableText(text)),
         batch.map(({ searchText }) => storableText(searchText)),
-        batch.map(({ searchText }) => splitWords(searchText).join(' ')), // a word never contains a space
         batch.map(({ location }) => JSON.stringify(location)),
         batch.map(({ embedding }) => toVector(embedding)),
       ],
     );
+    await insertWords(client, fileId, batch);
   }
+}
+
+/** Writes which words are in the chunks, for word search. The schema explains the keys. */
+async function insertWords(client: Client, fileId: string, chunks: Chunk[]): Promise<void> {
+  await client.query(
+    `WITH chunk AS (SELECT * FROM unnest($2::integer[], $3::text[]) AS chunk (position, words)),
+     keyed AS MATERIALIZED (
+       SELECT position, word, md5(nth || ' ' || word)::uuid AS key
+       FROM (
+         SELECT position, word, row_number() OVER (PARTITION BY position, word) AS nth
+         FROM chunk, unnest(string_to_array(words, ' ')) word
+       ) counted
+     ),
+     added_words AS (
+       INSERT INTO words (key, word, chunk_count) SELECT key, word, count(*) FROM keyed GROUP BY key, word
+       ON CONFLICT (key) DO UPDATE SET chunk_count = words.chunk_count + excluded.chunk_count
+     )
+     INSERT INTO chunk_words (file, position, keys)
+     SELECT (SELECT added FROM files WHERE id = $1), position,
+       coalesce(array_agg(key) FILTER (WHERE key IS NOT NULL), '{}')
+     FROM chunk LEFT JOIN keyed USING (position) GROUP BY position`,
+    [
+      fileId,
+      chunks.map(({ position }) => position),
+      chunks.map(({ searchText }) => splitWords(searchText).join(' ')), // a word never contains a space
+    ],
+  );
+}
+
+/** Also deletes the words that are then in no other chunk. */
+async function deleteChunks(client: Client, fileId: string): Promise<void> {
+  await client.query(
+    `WITH deleted AS (
+       DELETE FROM chunk_words WHERE file = (SELECT added FROM files WHERE id = $1) RETURNING keys
+     ),
+     lost AS (SELECT key, count(*) AS chunk_count FROM deleted, unnest(keys) key GROUP BY key)
+     MERGE INTO words w USING lost ON w.key = lost.key
+     WHEN MATCHED AND w.chunk_count <= lost.chunk_count THEN DELETE
+     WHEN MATCHED THEN UPDATE SET chunk_count = w.chunk_count - lost.chunk_count`,
+    [fileId],
+  );
+  await client.query('DELETE FROM chunks WHERE file_id = $1', [fileId]);
+}
+
+function isWord(term: string): boolean {
+  return splitWords(term)[0] === term;
 }
 
 /** Without a list, every file is in it. With an empty list, no file is. */
