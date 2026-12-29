@@ -3,7 +3,7 @@ name: Checks
 on:
   pull_request:
   push:
-    branches: [main, feat/organisation-login] # the second one only until it is merged
+    branches: [main]
 
 permissions:
   contents: read
