@@ -207,8 +207,8 @@ function readPage(pdfium: Pdfium, page: number): { text: string; letters: number
 
 /**
  * Some programs correct a page by drawing a box over the old text and writing the new text on top, so the
- * file has both. Only a box with new text on it counts, because the PDF does not always say when a box is
- * see-through or switched off.
+ * file has both. A box counts only when old and new letters are in the same place, because the PDF does not
+ * always say when a box is see-through or switched off.
  */
 function withoutHidden(glyphs: PlacedGlyph[], covers: Cover[]): PlacedGlyph[] {
   const isInside = (glyph: PlacedGlyph, cover: Cover) => {
@@ -216,9 +216,16 @@ function withoutHidden(glyphs: PlacedGlyph[], covers: Cover[]): PlacedGlyph[] {
     const [low, high] = glyph.middle;
     return x > cover.left && x < cover.right && low > cover.bottom && high < cover.top;
   };
-  const corrections = covers.filter((cover) =>
-    glyphs.some((glyph) => glyph.order > cover.order && glyph.char.trim() !== '' && isInside(glyph, cover)),
-  );
+  const corrections = covers.filter((cover) => {
+    const inside = glyphs.filter((glyph) => glyph.char.trim() !== '' && isInside(glyph, cover));
+    const placeOf = (glyph: PlacedGlyph) => {
+      const size = 4; // points, less than the width of most letters
+      const middle = (glyph.middle[0] + glyph.middle[1]) / 2;
+      return `${Math.round((glyph.left + glyph.right) / 2 / size)} ${Math.round(middle / size)}`;
+    };
+    const places = new Set(inside.filter((glyph) => glyph.order > cover.order).map(placeOf));
+    return places.size > 0 && inside.some((glyph) => glyph.order < cover.order && places.has(placeOf(glyph)));
+  });
   if (corrections.length === 0) return glyphs;
   return glyphs.filter(
     (glyph) => !corrections.some((cover) => glyph.order < cover.order && isInside(glyph, cover)),

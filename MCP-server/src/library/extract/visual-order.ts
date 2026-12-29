@@ -10,7 +10,7 @@ const LTR = /(?![\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC])\p{L}/u;
 const DIGIT = /\p{Nd}/u;
 const MARK = /\p{M}/u;
 const RAISED_DIGIT = /[⁰¹²³⁴-⁹]/;
-const RAISED_BEFORE_NUMBER = /([⁰¹²³⁴-⁹]+(?:[,\-–*]+[⁰¹²³⁴-⁹]+)*)(\d+)/g;
+const RAISED_BEFORE_NUMBER = /([⁰¹²³⁴-⁹]+(?:[,\-–*]+[⁰¹²³⁴-⁹]+)*)(\d+(?:[.,:/\-–]\d+)*)/g;
 const MAX_BRACKETS = 50; // in one line. A real line has far fewer
 const MIRROR: Record<string, string> = {
   '(': ')',
@@ -127,7 +127,8 @@ function fixBrackets(parts: string[]): string[] {
   if (parts.length === 1) return parts;
   if (unmatchedBrackets(parts) === 0 && !parts.join('').includes('()')) return parts;
   if (parts.filter((part) => part in MIRROR).length > MAX_BRACKETS) return parts;
-  return ['()', '[]', '{}'].reduce(turnBrackets, parts);
+  const turned = ['()', '[]', '{}'].reduce(turnBrackets, parts);
+  return unmatchedBrackets(turned) > unmatchedBrackets(parts) ? parts : turned;
 }
 
 /**
@@ -183,11 +184,11 @@ function leans(first: Side, second: Side): boolean {
 
 type Side = 'text' | 'sign' | 'space' | 'bracket';
 
-/** What is next to a bracket. Another bracket says nothing, because it may be turned too. */
+/** What is next to a bracket. Another bracket, which may be turned too, and an invisible mark say nothing. */
 function sideOf(char: string | undefined): Side {
   if (char === undefined || /\s/.test(char)) return 'space';
   if (/[.,:;!?\-–—־/]/.test(char)) return 'sign';
-  return /[()[\]{}]/.test(char) ? 'bracket' : 'text';
+  return /[()[\]{}\u200E\u200F]/.test(char) ? 'bracket' : 'text';
 }
 
 /** Where a run that is read left to right (English, or a number) ends, or `start` if none begins here. */

@@ -131,6 +131,7 @@ describe('PDF', () => {
       { draw: `${line(700, 'Struck out')} 60 703 300 0.6 re f ${line(650, 'Later')}` },
       { draw: `${line(700, 'Struck out')} 60 702 300 1.5 re f ${line(702, '.')}` },
       { draw: `${line(700, 'Not printed again')} ${box}` },
+      { draw: `${line(700, 'Beside new text')} ${box} BT /F1 12 Tf 250 700 Td (New) Tj ET` },
       { draw: `${line(700, 'Text of a scan', '3 Tr')} ${box} ${line(702, '.', '0 Tr')}` },
     ];
     const file = await app.addUpload('visible.pdf', makePdf(pages));
@@ -138,6 +139,7 @@ describe('PDF', () => {
     expect(text).toMatch(/^Struck out\n+Later\n/);
     expect(text.replaceAll('.', '').match(/Struck out/g)).toHaveLength(2);
     expect(text).toContain('Not printed again');
+    expect(text).toContain('Beside new text');
     expect(text.replaceAll('.', '')).toContain('Text of a scan');
   });
 
@@ -200,11 +202,22 @@ describe('PDF', () => {
       '(אורחים)", "שירות / כביסה").',
     );
     expect(read(')')).toBe(')');
+    expect(read(`${reversed('להלן')} () ${reversed('ראה')}`)).toBe('ראה () להלן');
+    expect(read(`,\u200f(${reversed('חוקר')})`)).toBe('(חוקר)\u200f,');
     expect(read(`${reversed('שדה')}) ${reversed('ומזהה')} )...P02) ${reversed('הזוג')}`)).toBe(
       'הזוג (P02...) ומזהה (שדה',
     );
     expect(read(`${reversed('א')})4 ${reversed('סעיף')} ${reversed('ראה')})`)).toBe('(ראה סעיף 4(א');
-    for (const code of ['main() {', '} else {', 'if (foo(bar) {', 'print(f(x', 'author={Hatam,']) {
+    for (const code of [
+      '()',
+      '(1) ()',
+      '})();',
+      'main() {',
+      '} else {',
+      'if (foo(bar) {',
+      'print(f(x',
+      'author={Hatam,',
+    ]) {
       expect(read(code)).toBe(code);
     }
     const many = `${reversed('א')}(`.repeat(2000);
@@ -216,7 +229,13 @@ describe('PDF', () => {
     // A raised number is a footnote of what comes before it, or a power.
     expect(read(`²⁷1968 ${reversed('משנת')}`)).toBe('משנת 1968²⁷');
     expect(read(`²⁷,²⁸1968 ${reversed('משנת')}`)).toBe('משנת 1968²⁷,²⁸');
-    expect(read('²⁷1968')).toBe('1968²⁷'); // the rest of a sentence, on its own line
+    // The rest of a sentence, on its own line.
+    expect(['²⁷1968', '²⁷1,968', '²⁷12.5', '.²⁷1965-1968'].map(read)).toEqual([
+      '1968²⁷',
+      '1,968²⁷',
+      '12.5²⁷',
+      '.1965-1968²⁷',
+    ]);
     expect(read(`10⁶ ${reversed('בערך')}`)).toBe('בערך 10⁶');
     expect(read('Plain English (v2)')).toBe('Plain English (v2)');
   });
