@@ -211,6 +211,29 @@ describe('PDF', () => {
     ]);
   });
 
+  it('reads text that is drawn twice only once', async () => {
+    const at = (x: number, y: number, text: string) => `BT /F1 12 Tf ${x} ${y} Td (${text}) Tj ET`;
+    const draw = [
+      at(72, 700, 'Year 2024'),
+      at(72, 600, '12'),
+      at(72, 500, '7'),
+      at(72, 400, 'A Bold book'),
+      at(98.7, 700.8, '2024'), // a little beside the first one, as a shadow
+      at(74.5, 601, '12'),
+      at(74.5, 501, '7'),
+      at(83.8, 400, 'Bold'),
+    ].join(' ');
+    const file = await app.addUpload('twice.pdf', makePdf([{ draw }]));
+    expect((await app.readAll(file.id)).trim().split(/\n+/)).toEqual(['Year 2024', '12', '7', 'A Bold book']);
+  });
+
+  it('keeps accents that are drawn after their letters, a little higher', async () => {
+    const accents = [80, 87, 93].map((x) => `BT /F2 12 Tf ${x} 701 Td (~) Tj ET`);
+    const draw = ['BT /F1 12 Tf 72 700 Td (resume) Tj ET', ...accents].join(' ');
+    const file = await app.addUpload('accents.pdf', makePdf([{ draw }]));
+    expect((await app.readAll(file.id)).match(/\u0301|[éśú]/g)).toHaveLength(3);
+  });
+
   it('keeps the order of numbers on a page without words in an English document', async () => {
     const file = await app.addUpload('numbers.pdf', makePdf(['Sales by year', '2023 2024 2025']));
     expect(await app.readAll(file.id)).toContain('2023 2024 2025');

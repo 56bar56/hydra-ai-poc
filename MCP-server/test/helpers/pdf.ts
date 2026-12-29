@@ -1,6 +1,6 @@
 /**
  * Builds a small PDF with one line of English text per page. An empty string makes a page without text.
- * A page can also be given as PDF drawing commands. Its font is F1.
+ * A page can also be given as PDF drawing commands. Its font is F1. In F2, "~" is the accent U+0301.
  */
 export function makePdf(pages: (string | { draw: string })[], options: { password?: boolean } = {}): Buffer {
   const objects = [
@@ -8,14 +8,20 @@ export function makePdf(pages: (string | { draw: string })[], options: { passwor
     `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${4 + i * 2} 0 R`).join(' ')}] >>`,
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
   ];
+  const accents = 4 + pages.length * 2;
   for (const [i, text] of pages.entries()) {
     const content =
       typeof text !== 'string' ? text.draw : text === '' ? '' : `BT /F1 12 Tf 72 700 Td (${text}) Tj ET`;
     objects.push(
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents ${5 + i * 2} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`,
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents ${5 + i * 2} 0 R /Resources << /Font << /F1 3 0 R /F2 ${accents} 0 R >> >> >>`,
       `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
     );
   }
+  const map = '1 begincodespacerange <00> <ff> endcodespacerange 1 beginbfchar <7e> <0301> endbfchar';
+  objects.push(
+    `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode ${accents + 1} 0 R >>`,
+    `<< /Length ${map.length} >>\nstream\n${map}\nendstream`,
+  );
   let encrypt = '';
   if (options.password) {
     const key = '41'.repeat(32); // fits no password

@@ -29,12 +29,12 @@ The app works on several documents at once, and they take turns with the embeddi
 
 | Document | Characters | Own time | For 50 pages at this rate |
 |---|---|---|---|
-| AI and the labour market | 72,978 | 2 min 31 s | 2 min 41 s |
-| Housing defects index 2026 | 74,352 | 2 min 22 s | 2 min 31 s |
+| AI and the labour market | 72,810 | 2 min 31 s | 2 min 41 s |
+| Housing defects index 2026 | 74,549 | 2 min 22 s | 2 min 31 s |
 | Air Navigation Law | 193,944 | 6 min 4 s | 3 min 27 s |
 | Natural Gas Market Law | 71,173 | 2 min 15 s | 3 min 25 s |
 | Construction in 2025 | 8,582 | 15 s | 1 min 8 s |
-| A Picture of the Nation 2025 | 118,303 | 3 min 20 s | 1 min 25 s |
+| A Picture of the Nation 2025 | 116,858 | 3 min 20 s | 1 min 25 s |
 | Knesset protocol | 138,074 | 4 min 57 s | |
 | Psychology practicum paper | 56,497 | 1 min 52 s | |
 | Introduction to engineering ethics | 6,146 | 9 s | |
@@ -53,7 +53,7 @@ The text was compared with the pages and with the output of `pdftotext`. The tes
 - A row with only numbers was read from the left and the Hebrew rows from the right, so values and years did not match.
 - Quotes in slanted letters had no spaces between the words, on 3 pages of the housing defects index.
 - Sideways labels of charts were jumbled, on 41 pages of A Picture of the Nation and 5 of the AI report.
-- Numbers of a chart that are drawn twice were doubled: 2024 was `22002244`.
+- Numbers and vowel points that are drawn twice were doubled: 2024 was `22002244`.
 - The text of a button that floats over a line was mixed into that line, on many pages of the housing defects index.
 
 A document that was uploaded before this keeps its old text. Delete it and upload it again.

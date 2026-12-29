@@ -161,12 +161,12 @@ function readPage(
       if (pdfium._FPDFText_GetMatrix(textPage, i, memory)) {
         const matrix = doubles();
         const [a, b, c, d] = [0, 4, 8, 12].map((offset) => matrix.getFloat32(offset, true)) as Matrix;
+        const isUp = b * fontSize > 0;
         fontSize *= Math.hypot(c, d);
         if (Math.abs(b) > Math.abs(a) * 50 && Math.abs(c) > Math.abs(d) * 50) {
-          sideways =
-            b > 0
-              ? { direction: 'up', left: low!, right: high!, baseline: -x }
-              : { direction: 'down', left: -high!, right: -low!, baseline: x };
+          sideways = isUp
+            ? { direction: 'up', left: low!, right: high!, baseline: -x }
+            : { direction: 'down', left: -high!, right: -low!, baseline: x };
         } else if (b === 0 && c !== 0 && d !== 0) {
           // The box of a slanted letter also covers its slant, which hides the gap between two words.
           const slant = c / d;
@@ -205,7 +205,9 @@ function readPage(
       glyph.sideways?.direction === direction ? [{ ...glyph, ...glyph.sideways }] : [],
     );
   // Sideways text, such as the labels of a chart, comes after the rest of the page.
-  const blocks = [upright, turned('up'), turned('down')].map((block) => mergeNeighbours(toLines(block)));
+  const blocks = [upright, turned('up'), turned('down')].map((block) =>
+    mergeNeighbours(toLines(withoutRepeats(block))),
+  );
   const words = countWords(
     blocks
       .flat()
@@ -216,6 +218,59 @@ function readPage(
   const pageIsRtl = words.rtl + words.ltr === 0 ? previousIsRtl : words.rtl >= words.ltr;
   const texts = blocks.map((lines) => linesToText(lines, pageIsRtl)).filter((text) => text !== '');
   return { text: texts.join('\n\n'), letters, unreadable, isRtl: pageIsRtl };
+}
+
+/**
+ * Drops words and numbers that are drawn again at almost the same place, as a shadow or to look bold.
+ * All letters of a word must repeat, because a button over a line can share one letter with it by chance.
+ */
+function withoutRepeats(glyphs: PlacedGlyph[]): PlacedGlyph[] {
+  const words: PlacedGlyph[][] = [];
+  let last: PlacedGlyph | undefined;
+  for (const glyph of glyphs) {
+    const gap = last ? Math.max(glyph.left - last.right, last.left - glyph.right) : Infinity;
+    const isSameWord =
+      last !== undefined &&
+      glyph.char.trim() !== '' &&
+      last.char.trim() !== '' &&
+      gap < glyph.fontSize * 0.2 &&
+      Math.abs(last.baseline - glyph.baseline) < 0.5;
+    if (isSameWord) words.at(-1)!.push(glyph);
+    else words.push([glyph]);
+    last = glyph;
+  }
+
+  const seen = new Map<string, PlacedGlyph[]>();
+  const placeOf = (glyph: PlacedGlyph, move = 0) => `${glyph.char} ${Math.round(glyph.baseline / 8) + move}`;
+  const isRepeat = (glyph: PlacedGlyph) =>
+    [-1, 0, 1].some((move) =>
+      seen
+        .get(placeOf(glyph, move))
+        ?.some(
+          (other) =>
+            Math.abs(other.fontSize - glyph.fontSize) < 0.5 &&
+            Math.abs(other.baseline - glyph.baseline) < glyph.fontSize * 0.25 &&
+            overlaps(glyph, other),
+        ),
+    );
+  const kept: PlacedGlyph[] = [];
+  for (const word of words) {
+    if (word.every(isRepeat)) continue;
+    for (const glyph of word) {
+      kept.push(glyph);
+      const place = placeOf(glyph);
+      const others = seen.get(place);
+      if (others) others.push(glyph);
+      else seen.set(place, [glyph]);
+    }
+  }
+  return kept;
+}
+
+/** Whether two letters lie on top of each other, and do not only touch. */
+function overlaps(a: PlacedGlyph, b: PlacedGlyph): boolean {
+  const width = Math.min(a.right - a.left, b.right - b.left);
+  return Math.min(a.right, b.right) - Math.max(a.left, b.left) > width * 0.45;
 }
 
 function toLines(glyphs: PlacedGlyph[]): Line[] {
@@ -243,14 +298,7 @@ function splitOverprinted(line: Line): Line[] {
   }
   if (levels.length === 1) return [line];
   const main = levels.reduce((longest, level) => (level.length > longest.length ? level : longest));
-  const covering = levels.filter(
-    (level) =>
-      level !== main &&
-      isOnTop(
-        level.filter((glyph) => glyph.char.trim() !== ''),
-        main,
-      ),
-  );
+  const covering = levels.filter((level) => level !== main && isOnTop(level, main));
   const rest = line.glyphs.filter((glyph) => !covering.some((level) => level.includes(glyph)));
   return [rest, ...covering].map((glyphs) => ({
     glyphs,
@@ -376,17 +424,14 @@ function markRaisedNumbers(line: Line): void {
 }
 
 /** Whether text is printed over other text, as a button that floats over the last line of a web page. */
-function isOnTop(letters: PlacedGlyph[], others: PlacedGlyph[]): boolean {
-  const width = (glyph: PlacedGlyph) => glyph.right - glyph.left;
+function isOnTop(glyphs: PlacedGlyph[], others: PlacedGlyph[]): boolean {
+  // Vowel points and accents are always on top of a letter.
+  const isLetter = (glyph: PlacedGlyph) => !/^[\s\p{M}]*$/u.test(glyph.char);
+  const letters = glyphs.filter(isLetter);
   const covered = letters.filter((letter) =>
-    others.some(
-      (other) =>
-        other.char.trim() !== '' &&
-        Math.min(letter.right, other.right) - Math.max(letter.left, other.left) >
-          Math.min(width(letter), width(other)) * 0.45,
-    ),
+    others.some((other) => isLetter(other) && overlaps(letter, other)),
   );
-  // One or two can be a vowel point or a sign that touches a letter.
+  // One or two can be a sign that touches a letter.
   return covered.length > 2 && covered.length > letters.length * 0.3;
 }
 
