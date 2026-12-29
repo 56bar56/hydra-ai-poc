@@ -4,7 +4,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { arch, cpus, platform, totalmem } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { ask, findDocuments, getModel, logIn, Problem } from './app.mjs'
+import { ask, findDocuments, getModel, logIn, NO_MODEL, Problem } from './app.mjs'
 import { describeLocation, FAST_MS, findMistakes, judge, summarise } from './rules.mjs'
 import { readMarks, writeSheet } from './sheet.mjs'
 
@@ -56,6 +56,7 @@ export async function askTheApp({ questions, listed, results, timeout, log }) {
   }
   log(`Asking ${questions.length} questions about ${documents.length} documents. Model: ${model}`)
   for (const [index, question] of questions.entries()) {
+    const askedAt = new Date().toISOString()
     const outcome = await ask(browser, question.question, documents, timeout)
     const judged = { ...question, outcome, ...judge(question, outcome) }
     run.questions.push(judged)
@@ -64,6 +65,7 @@ export async function askTheApp({ questions, listed, results, timeout, log }) {
     await save().catch((error) => log(`The answers could not be saved, which is tried again later: ${error.message}`))
     const times = `first word ${seconds(outcome.firstWordMs)}, total ${seconds(outcome.totalMs)}`
     log(`${index + 1}/${questions.length}  ${question.id}: ${describeResult(judged)} (${times})`)
+    if (outcome.error === NO_MODEL) log(`     To see why, run: docker compose logs --since ${askedAt} ollama`)
   }
   run.hasChanged = await hasChanged(browser, listed, run)
   if (run.hasChanged) log('The model or the demo documents changed during the run, so its score does not count.')
@@ -140,12 +142,12 @@ First word within ${FAST_MS / 1000} seconds: ${fast} of ${questions.length} ques
 |---|---|---|
 ${documents.map(({ name, version, sha256 }) => `| ${cell(name)} | ${version ?? '-'} | \`${sha256}\` |`).join('\n')}
 
-| Question | Kind | Result | Reason | Location | Cited | First word | Total |
-|---|---|---|---|---|---|---|---|
+| Question | Kind | Result | Reason | Location | Cited | First word | Total | Prompt tokens |
+|---|---|---|---|---|---|---|---|---|
 ${questions
   .map(({ id, kind, result, reasons, isLocationRight, outcome }) => {
     const cited = outcome.citations.map(describeLocation).join('; ') || '-'
-    const cells = [id, kind, result, reasons.join(', ') || '-', locationCell[isLocationRight], cited, seconds(outcome.firstWordMs), seconds(outcome.totalMs)]
+    const cells = [id, kind, result, reasons.join(', ') || '-', locationCell[isLocationRight], cited, seconds(outcome.firstWordMs), seconds(outcome.totalMs), outcome.promptTokens ?? '-']
     return `| ${cells.map(cell).join(' | ')} |`
   })
   .join('\n')}

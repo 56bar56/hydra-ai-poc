@@ -43,6 +43,7 @@ A run that was stopped cannot continue or be scored, so start it again. Its answ
 - A person can also see a text before "not found". For an unanswerable question this is still correct, and the score says so.
 - The time to the first word is what a person waits for. For "not found" without a text, it is the time until the app says so. The median leaves out questions with an error. The number of questions with a first word within 15 seconds counts them as slow.
 - The first question can be slower, because the model may have to load.
+- The prompt tokens are the text that the model got, for all its calls about one question together. Without a graphics card, reading them is most of the wait. A question with an error has no number.
 
 Each question is asked in a new chat, one at a time, and searches only the demo documents. The run stops before the first question when a demo document is missing or has other content, when the model in use is an online one, or when a test question has a mistake.
 
@@ -52,7 +53,7 @@ Each run has its own folder in `docker/score/results/`, which Git ignores, becau
 
 | File | What it has |
 |---|---|
-| `answers.json` | For each question: the answer, the citations, the check of the location and the times. Also the date, commit, model, computer and versions of the documents |
+| `answers.json` | For each question: the answer, the citations, the check of the location, the times and the prompt tokens. Also the date, commit, model, computer and versions of the documents |
 | `marks.md` | The sheet for the person |
 | `score.md` | The final score. It has no answers, so it can be copied into the repo |
 

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Checks that a document and its original survive when the MCP server is killed and its container is
 # replaced. Uses docker-compose.yml with one change, see docker/test/restart.yml. It is a separate project,
-# so it does not touch your library.
+# so it does not touch your library, and it is removed at the end.
 # Needs no models: without them the document is not indexed, but it is still saved.
 set -eu
 cd "$(dirname "$0")/.."
@@ -11,6 +11,10 @@ export COMPOSE_PATH_SEPARATOR=:
 export COMPOSE_FILE=docker-compose.yml:docker/test/restart.yml
 export POSTGRES_PORT="${CHECK_POSTGRES_PORT:-5999}"
 export POSTGRES_PASSWORD=only-for-this-check
+
+clean_up() { docker compose down -v --rmi local > /dev/null 2>&1 || true; }
+trap clean_up EXIT
+trap 'exit 1' INT TERM
 
 start_server() {
   docker compose up -d --no-deps --force-recreate --wait --wait-timeout 60 mcp-server && return
