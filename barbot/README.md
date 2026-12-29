@@ -16,7 +16,7 @@ The UI always uses the real [MCP server](../MCP-server/README.md), so start that
 
 The dev server adds the token to each request, so it never reaches the browser. It sends `/api/chat`, `/api/models` and `/api/usage` to the agent, and everything else to the MCP server.
 
-**There is no login in development.** Everyone is the same local person, and the UI shows no name. With [Docker](../docker/README.md#log-in), a login proxy answers `/oauth2/`. When any call returns `401`, the UI asks to log in again in a new tab and keeps the chats. If another person logs in, the page starts again.
+**There is no login in development.** Everyone is the same local person, and the UI shows no name. With [Docker](../docker/README.md#log-in), a login proxy answers `/oauth2/`. When any call returns `401`, the UI asks to log in again in a new tab and keeps the chats. If another person logs in, the page starts again. When a call returns `403`, the UI asks `/api/me` again, because the person's role may have changed. A `role` of `null` means that they belong to no workspace, and the UI then loads nothing else.
 
 Fonts and icons are bundled, so the running app needs no internet access.
 
@@ -44,6 +44,10 @@ Types are in [src/api/types.ts](src/api/types.ts). The [MCP server](../MCP-serve
 | `DELETE /api/feedback/:id` | `204`; takes a rating back |
 | `GET /api/feedback` | `SavedFeedback[]`, last saved first. The UI does not show them |
 | `GET /api/me` | `Me`, the person who is logged in |
+| `GET /api/members` | `Member[]`, first added first. **The server does not have the calls for members yet**, see [docs/members-api.md](../docs/members-api.md). The UI hides the screen until `Me` has a `role` |
+| `POST /api/members` | Takes `{ email, role }`. `201` `Member`; `409` if the address is already a member |
+| `PATCH /api/members/:id` | Takes `{ role }`. `Member`; `409` for the only Owner |
+| `DELETE /api/members/:id` | `204`; `409` for the only Owner |
 | `POST /api/logout` | `204`; ends the login in the login system. The UI then opens `/oauth2/sign_out`, where the login proxy forgets it |
 | `GET /api/usage` | `TokenUsage` |
 | `GET /api/models` | `ModelList` |
@@ -73,4 +77,4 @@ The response is a `text/event-stream`. Each event has a JSON `data` field:
 
 When the user stops an answer, the UI closes the connection, and the server should stop the model. A stream that ends without `done` or `error` is shown as a failure. Answers are Markdown, but images and links are not shown, because the model may copy them from an untrusted document.
 
-The folder `mock/` holds an in-memory backend with sample data. **Only the automated tests use it.** Files there take 4 seconds to process. A file with `fail` in its name fails once, then succeeds on retry. As a new version of a document, it always fails. A chat question with the word `fail` breaks midway.
+The folder `mock/` holds an in-memory backend with sample data. It checks roles as the real server should. **Only the automated tests use it.** Files there take 4 seconds to process. A file with `fail` in its name fails once, then succeeds on retry. As a new version of a document, it always fails. A chat question with the word `fail` breaks midway.

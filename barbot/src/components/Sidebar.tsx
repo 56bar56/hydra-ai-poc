@@ -1,8 +1,9 @@
-import { FileText, Layers, MessageSquare, PanelLeft, Plus, Search, Settings2 } from 'lucide-react'
+import { FileText, Layers, MessageSquare, PanelLeft, Plus, Search, Settings2, Users } from 'lucide-react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useChats } from '../chats'
 import { useCollections } from '../collections'
 import { useDocuments } from '../documents'
+import { useLogin } from '../login'
 import { usePreferences } from '../preferences'
 import { Brand } from './Brand'
 import { PersonRow } from './PersonRow'
@@ -19,6 +20,7 @@ export function Sidebar({ onClose, onNavigate }: Props) {
   const { documents } = useDocuments()
   const { collections } = useCollections()
   const { chats } = useChats()
+  const { me } = useLogin()
   const inChat = /^\/(chat\/|$)/.test(useLocation().pathname)
 
   return (
@@ -74,6 +76,12 @@ export function Sidebar({ onClose, onNavigate }: Props) {
 
       <div className="sidebar-bottom">
         <nav className="nav" aria-label={t('settings')}>
+          {me?.role && (
+            <NavLink to="/members" onClick={onNavigate}>
+              <Users size={17} />
+              {t('members')}
+            </NavLink>
+          )}
           <NavLink to="/settings" onClick={onNavigate}>
             <Settings2 size={17} />
             {t('settings')}

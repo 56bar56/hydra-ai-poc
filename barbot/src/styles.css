@@ -642,10 +642,50 @@ mark { border-radius: 3px; background: var(--hl); color: inherit; }
 
 /* The person who is logged in */
 .person { display: flex; align-items: center; gap: 10px; margin-top: 6px; padding: 8px 4px 0 10px; border-top: 1px solid var(--line); }
-.person-name { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35; }
+.person-name { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; line-height: 1.35; }
+.person-name bdi, .person-name small { max-width: 100%; }
 .person-name bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .person-name small { overflow: hidden; text-overflow: ellipsis; color: var(--fg3); font-size: 12px; }
 .logged-in { min-height: 100dvh; }
 .logged-in h1 { margin: 0; }
 .centered { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 48px 20px; text-align: center; color: var(--fg2); }
 .centered h1 { color: var(--fg); font-size: 26px; font-weight: 600; }
+
+/* Members */
+.initials { flex-shrink: 0; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-fg); font-size: 13px; font-weight: 600; }
+.initials.waiting { background: var(--hover); color: var(--fg3); }
+.member-name { min-width: 0; display: flex; flex-direction: column; color: var(--fg); font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.member-name small { color: var(--fg3); font-size: 12px; font-weight: 400; }
+.members-table .row-actions { min-height: 34px; }
+.role-select, .field select { height: 34px; padding: 0 10px; border: 1px solid var(--line2); border-radius: 8px; background: var(--surface); color: var(--fg); font: inherit; }
+.role-name { color: var(--fg); }
+.role-note { display: block; color: var(--fg3); font-size: 12px; }
+.field small { color: var(--fg3); font-size: 12px; font-weight: 400; }
+.role-table { margin-top: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--subtle); }
+.role-table h2 { margin-bottom: 8px; font-size: 14px; font-weight: 600; }
+.role-table table { width: 100%; border-collapse: collapse; }
+.role-table th, .role-table td { padding: 7px 8px; text-align: center; color: var(--fg3); }
+.role-table thead th { font-size: 12px; font-weight: 500; }
+.role-table tbody th { color: var(--fg); font-weight: 400; text-align: start; }
+.role-table tbody tr { border-top: 1px solid var(--line); }
+.role-table svg { color: var(--accent-fg); vertical-align: middle; }
+.refused-note {
+  position: fixed;
+  inset-block-end: 20px;
+  inset-inline: 16px;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  max-width: 520px;
+  margin-inline: auto;
+  padding: 10px 14px;
+  border: 1px solid var(--err);
+  border-radius: 12px;
+  background: var(--err-soft);
+  color: var(--err);
+  box-shadow: var(--shadow-lg);
+}
+.workspace-email { color: var(--fg); font-weight: 600; overflow-wrap: anywhere; }
+.model-button.fixed, .model-button.fixed:hover { background: none; cursor: default; }

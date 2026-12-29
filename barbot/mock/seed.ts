@@ -1,4 +1,4 @@
-import type { Collection, KnowledgeDocument, SearchHit } from '../src/api/types'
+import type { Collection, KnowledgeDocument, Member, SearchHit } from '../src/api/types'
 
 export const seedDocuments: KnowledgeDocument[] = [
   { id: 'doc-1', name: 'סקירת ארכיטקטורה.pptx', type: 'pptx', sizeBytes: 4_404_019, status: 'ready', error: null, uploadedAt: '2026-12-20T09:12:00Z' },
@@ -7,6 +7,14 @@ export const seedDocuments: KnowledgeDocument[] = [
   { id: 'doc-4', name: 'תקציב רבעון 4.xlsx', type: 'xlsx', sizeBytes: 419_430, status: 'ready', error: null, uploadedAt: '2026-12-23T14:30:00Z' },
   { id: 'doc-5', name: 'API Notes.md', type: 'md', sizeBytes: 18_432, status: 'ready', error: null, uploadedAt: '2026-12-24T07:55:00Z' },
   { id: 'doc-6', name: 'מדיניות סיסמאות.pdf', type: 'pdf', sizeBytes: 314_572, status: 'failed', error: 'password_protected', uploadedAt: '2026-12-24T10:20:00Z' },
+]
+
+export const seedMembers: Omit<Member, 'isMe'>[] = [
+  { id: 'mem-1', email: 'dana@example.org', name: 'דנה לוי', role: 'owner' },
+  { id: 'mem-2', email: 'omer@example.org', name: 'Omer Katz', role: 'admin' },
+  { id: 'mem-3', email: 'noa@example.org', name: 'נועה בן-דוד', role: 'editor' },
+  { id: 'mem-4', email: 'yossi@example.org', name: 'Yossi Mizrahi', role: 'member' },
+  { id: 'mem-5', email: 'maya@example.org', name: null, role: 'member' },
 ]
 
 export const seedCollections: Collection[] = [

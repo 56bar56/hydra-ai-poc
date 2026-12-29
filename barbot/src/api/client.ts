@@ -1,5 +1,5 @@
 import { readServerEvents } from './serverEvents'
-import type { AnswerFeedback, ChatEvent, ChatRequest, Collection, CollectionDetails, KnowledgeDocument, Me, ModelErrorCode, ModelList, Passage, SearchHit, StorageInfo, TokenUsage, UploadResult } from './types'
+import type { AnswerFeedback, ChatEvent, ChatRequest, Collection, CollectionDetails, KnowledgeDocument, Me, Member, ModelErrorCode, ModelList, NewMember, Passage, Role, SearchHit, StorageInfo, TokenUsage, UploadResult } from './types'
 
 /** The most that the server returns. */
 export const MAX_SEARCH_RESULTS = 20
@@ -17,16 +17,23 @@ export class ModelError extends Error {
   }
 }
 
-/** Sends "ended" when a call is refused because nobody is logged in. */
+/**
+ * Sends "ended" when a call is refused because nobody is logged in, and "forbidden" when the role does not allow it.
+ * The detail of "forbidden" is true when the user tried to change something.
+ */
 export const loginEvents = new EventTarget()
 
-function noticeLoginEnd(status: number) {
+function noticeRefusal(status: number, path: string, method = 'GET') {
   if (status === 401) loginEvents.dispatchEvent(new Event('ended'))
+  // "forbidden" makes the UI ask /me again, so /me itself must not send it.
+  if (status === 403 && path !== '/me') {
+    loginEvents.dispatchEvent(new CustomEvent('forbidden', { detail: method !== 'GET' && method !== 'HEAD' }))
+  }
 }
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(`/api${path}`, init)
-  noticeLoginEnd(response.status)
+  noticeRefusal(response.status, path, init?.method)
   if (!response.ok) throw new ApiError(response.status)
   return response
 }
@@ -36,6 +43,7 @@ async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
 }
 
 const documentPath = (id: string) => `/documents/${encodeURIComponent(id)}`
+const memberPath = (id: string) => `/members/${encodeURIComponent(id)}`
 const collectionPath = (id: string) => `/collections/${encodeURIComponent(id)}`
 
 const withJson = (method: string, body: unknown): RequestInit => ({
@@ -54,7 +62,7 @@ function sendFile<T>(path: string, field: string, file: File, onProgress: (fract
     xhr.responseType = 'json'
     xhr.upload.onprogress = ({ loaded, total }) => onProgress(total ? loaded / total : 0)
     xhr.onload = () => {
-      noticeLoginEnd(xhr.status)
+      noticeRefusal(xhr.status, path, 'POST')
       if (xhr.status === 202 && xhr.response) resolve(xhr.response)
       else reject(new ApiError(xhr.status))
     }
@@ -69,6 +77,21 @@ export const api = {
   /** Ends the login in the login system. The login proxy must still forget it, see leave() in login.tsx. */
   async logOut(): Promise<void> {
     await request('/logout', { method: 'POST' })
+  },
+
+  listMembers: (signal?: AbortSignal) => getJson<Member[]>('/members', signal),
+
+  /** Sends nothing to the person. They get in the next time they log in with this address. */
+  async addMember(member: NewMember): Promise<Member> {
+    return (await request('/members', withJson('POST', member))).json()
+  },
+
+  async changeRole(id: string, role: Role): Promise<Member> {
+    return (await request(memberPath(id), withJson('PATCH', { role }))).json()
+  },
+
+  async removeMember(id: string): Promise<void> {
+    await request(memberPath(id), { method: 'DELETE' })
   },
 
   listDocuments: (signal?: AbortSignal) => getJson<KnowledgeDocument[]>('/documents', signal),
@@ -143,7 +166,7 @@ export const api = {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ label, apiKey }),
     })
-    noticeLoginEnd(response.status)
+    noticeRefusal(response.status, '/models', 'PUT')
     if (response.status === 422) throw new ModelError((await response.json()).error.code)
     if (!response.ok) throw new ApiError(response.status)
     return response.json()
