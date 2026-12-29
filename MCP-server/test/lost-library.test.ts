@@ -1,5 +1,6 @@
 import { Client as DatabaseClient } from 'pg';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PostgresStore } from '../src/stores/postgres-store.ts';
 import { FakeEmbedder, startApp, type TestApp } from './helpers/app.ts';
 import { createDatabase } from './helpers/database.ts';
 
@@ -20,6 +21,7 @@ describe('a server that loses its PostgreSQL library', () => {
     await rival.connect();
   });
   afterEach(async () => {
+    vi.restoreAllMocks();
     await app.close();
     await rival.end();
     await database.drop();
@@ -45,12 +47,49 @@ describe('a server that loses its PostgreSQL library', () => {
   };
   const giveBack = () => rival.query('SELECT pg_advisory_unlock_all()');
 
+  /** Takes the library just after the next change checked that this server still has it. */
+  const takeOverAfterCheck = () => {
+    const whenWritable = PostgresStore.prototype.whenWritable;
+    vi.spyOn(PostgresStore.prototype, 'whenWritable').mockImplementationOnce(async function (
+      this: PostgresStore,
+    ) {
+      await whenWritable.call(this);
+      await takeOver();
+    });
+  };
+
+  const read = async (id: string) => (await app.api(`/api/files/${id}`)).body;
+  /** Pauses the embedder. `reached` waits until indexing stands still there. */
+  const pauseEmbedder = () => {
+    const release = embedder.pause();
+    const embed = vi.spyOn(embedder, 'embed');
+    return {
+      release,
+      reached: () => expect.poll(() => embed.mock.calls.length, { timeout: 10_000 }).toBe(1),
+    };
+  };
+
+  const replace = (id: string, name: string, text: string) => {
+    const form = new FormData();
+    form.append('file', new Blob([text]), name);
+    return app.api(`/api/documents/${id}/replacement`, { method: 'POST', body: form });
+  };
+
   it('carries on by itself after a short break', async () => {
     const release = embedder.pause();
     const { body } = await app.upload('long.md', 'a long document');
     await breakAllConnections();
     release();
-    expect((await app.addUpload('new.md', 'a new document')).status).toBe('ready');
+    // Until the server notices the break, it refuses a change and asks to repeat it.
+    const upload = await vi.waitUntil(
+      async () => {
+        const answer = await app.upload('new.md', 'a new document');
+        return answer.status !== 503 && answer;
+      },
+      { timeout: 10_000 },
+    );
+    expect(upload.status).toBe(202);
+    expect((await app.waitFor(upload.body.file.id)).status).toBe('ready');
     expect((await app.waitFor(body.file.id)).status).toBe('ready');
     expect((await rival.query(`SELECT 1 ${HOLDERS}`)).rowCount).toBe(1);
   });
@@ -116,16 +155,55 @@ describe('a server that loses its PostgreSQL library', () => {
     const release = embedder.pause();
     const { body } = await app.upload('long.md', 'a long document');
     await takeOver();
-    const form = new FormData();
-    form.append('file', new Blob(['another document']), 'long v2.md');
-    const replacement = await app.api(`/api/documents/${body.file.id}/replacement`, {
-      method: 'POST',
-      body: form,
-    });
-    expect(replacement.status).toBe(503);
+    expect((await replace(body.file.id, 'long v2.md', 'another document')).status).toBe(503);
     await giveBack();
     release();
     expect(await app.waitFor(body.file.id)).toMatchObject({ name: 'long.md', status: 'ready' });
+  });
+
+  // The server notices a lost connection a moment later. Until then its check that it has the library passes.
+  describe('and has not noticed it yet', () => {
+    it('finishes a document whose replacement was refused', async () => {
+      const { release, reached } = pauseEmbedder();
+      const { body } = await app.upload('long.md', 'a long document');
+      await reached();
+      takeOverAfterCheck();
+      expect((await replace(body.file.id, 'long v2.md', 'another document')).status).toBe(503);
+      await giveBack();
+      release();
+      expect(await app.waitFor(body.file.id)).toMatchObject({ name: 'long.md', status: 'ready' });
+    });
+
+    it.each(['replace', 'cancel'])(
+      'finishes a new version when the request to %s it was refused',
+      async (what) => {
+        const { id } = await app.addUpload('plan.md', 'the plan');
+        const { release, reached } = pauseEmbedder();
+        expect((await replace(id, 'plan v2.md', 'the second plan')).status).toBe(202);
+        await reached();
+        takeOverAfterCheck();
+        const refused =
+          what === 'replace'
+            ? await replace(id, 'plan v3.md', 'the third plan')
+            : await app.api(`/api/documents/${id}/replacement`, { method: 'DELETE' });
+        expect(refused.status).toBe(503);
+        await giveBack();
+        release();
+        await expect.poll(async () => (await read(id)).name, { timeout: 10_000 }).toBe('plan v2.md');
+      },
+    );
+
+    it('finishes a saved text when saving over it was refused', async () => {
+      const { release, reached } = pauseEmbedder();
+      const first = app.tool('save_text', { name: 'note.md', text: 'a note' });
+      await reached();
+      takeOverAfterCheck();
+      const second = await app.tool('save_text', { name: 'note.md', text: 'another note', overwrite: true });
+      expect(second.error).toContain('LIBRARY_UNAVAILABLE');
+      await giveBack();
+      release();
+      expect(await first).toMatchObject({ error: null, data: { file: { status: 'ready' } } });
+    });
   });
 
   it('indexes a document again when its upload is repeated and nothing was indexing it', async () => {

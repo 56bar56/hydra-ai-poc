@@ -78,6 +78,8 @@ interface Job {
   done: Promise<FileRecord>;
   stop: AbortController;
   listeners: Set<ProgressListener>;
+  /** Runs a step alone: either the job saves something, or a change to its document does. */
+  inTurn: Turns;
 }
 
 /** The file library. It knows nothing about HTTP or MCP. */
@@ -297,7 +299,6 @@ Set "filesFolder" in library.config.json to a folder that this server may write 
         if (current.status === 'ready' && current.sha256 === sha256) {
           throw new LibraryError('SAME_CONTENT', `This file is identical to "${current.name}".`);
         }
-        await this.#stopJob(id, 'This file was replaced by a newer version.');
         const { createdAt } = current;
         const source = { id, name, type, origin: 'upload' as const, sourcePath: null, createdAt };
         await this.#start(newRecord({ ...source, sizeBytes, sha256 }), incoming);
@@ -312,8 +313,7 @@ Set "filesFolder" in library.config.json to a folder that this server may write 
   async cancelReplacement(id: string): Promise<void> {
     await this.#exclusive(async () => {
       if ((await this.getFile(id)).status !== 'ready') return; // there is no older version to go back to
-      await this.#stopJob(id, 'The new version was cancelled.');
-      await this.#store.updateFile(id, { replacement: null });
+      await this.#cancelNewVersion(id, 'The new version was cancelled.');
     });
   }
 
@@ -409,7 +409,6 @@ Set "filesFolder" in library.config.json to a folder that this server may write 
             `A saved text named "${existing.name}" already exists. Choose another name, or set overwrite to true to replace it.`,
           );
         }
-        if (existing) await this.#stopJob(existing.id, 'This text was replaced by a newer version.');
         const file = newRecord({
           id: existing?.id,
           name,
@@ -474,7 +473,6 @@ Set "filesFolder" in library.config.json to a folder that this server may write 
           // A job may already be replacing this file with the same new content.
           if (job?.file.sha256 === sha256) return { outcome: 'already_exists', file: samePath, job };
           if (samePath.sha256 !== sha256 || (await this.#needsRestart(samePath))) {
-            await this.#stopJob(samePath.id, 'This file was replaced by a newer version.');
             const file = newRecord({
               ...source,
               id: samePath.id,
@@ -485,8 +483,9 @@ Set "filesFolder" in library.config.json to a folder that this server may write 
             const started = await this.#start(file, incoming, { onProgress });
             return { outcome: 'updated', file: (await this.#store.getFile(file.id))!, job: started };
           }
-          if (job) await this.#stopJob(samePath.id, 'The original file was changed back.');
-          if (samePath.replacement) await this.#store.updateFile(samePath.id, { replacement: null });
+          if (samePath.replacement) {
+            await this.#cancelNewVersion(samePath.id, 'The original file was changed back.');
+          }
           return { outcome: 'already_exists', file: { ...samePath, replacement: null } };
         }
 
@@ -507,7 +506,10 @@ Set "filesFolder" in library.config.json to a folder that this server may write 
     }
   }
 
-  /** Stores the copy and starts indexing. While a ready file is replaced, its old version stays in use. */
+  /**
+   * Stores the copy and starts indexing, instead of any job that the file already has. While a ready file is
+   * replaced, its old version stays in use.
+   */
   async #start(
     newFile: FileRecord,
     incoming: string,
@@ -516,24 +518,33 @@ Set "filesFolder" in library.config.json to a folder that this server may write 
       modelDeadline = 0,
     }: { onProgress?: ProgressListener | undefined; modelDeadline?: number } = {},
   ): Promise<Job> {
-    const existing = await this.#store.getFile(newFile.id);
-    const isReplacement = existing?.status === 'ready';
-    const file = isReplacement ? { ...newFile, version: existing.version + 1 } : newFile;
-    const copy = this.#copyPath(file);
-    await mkdir(dirname(copy), { recursive: true });
-    if (incoming !== copy) await rename(incoming, copy);
+    const copy = this.#copyPath(newFile);
+    const what = newFile.origin === 'saved_text' ? 'text' : 'file';
+    const file = await this.#supersede(
+      newFile.id,
+      `This ${what} was replaced by a newer version.`,
+      async () => {
+        const existing = await this.#store.getFile(newFile.id);
+        await mkdir(dirname(copy), { recursive: true });
+        if (incoming !== copy) await rename(incoming, copy);
 
-    if (!existing) await this.#store.createFile(file);
-    else if (isReplacement) {
-      const replacement = { name: file.name, status: 'processing' as const, error: null };
-      await this.#store.updateFile(file.id, { replacement });
-    } else await this.#store.updateFile(file.id, file);
+        if (existing?.status === 'ready') {
+          const replacement = { name: newFile.name, status: 'processing' as const, error: null };
+          await this.#store.updateFile(newFile.id, { replacement });
+          return { ...newFile, version: existing.version + 1 };
+        }
+        if (existing) await this.#store.updateFile(newFile.id, newFile);
+        else await this.#store.createFile(newFile);
+        return newFile;
+      },
+    );
 
     const stop = new AbortController();
     // Listen from the start. A small file can be indexed before the caller gets the job.
     const listeners = new Set<ProgressListener>(onProgress ? [onProgress] : []);
-    const done = this.#index(file, copy, stop.signal, listeners, modelDeadline);
-    const job: Job = { file, stop, listeners, done };
+    const inTurn = takeTurns();
+    const done = this.#index(file, copy, stop.signal, listeners, inTurn, modelDeadline);
+    const job: Job = { file, stop, listeners, inTurn, done };
     this.#jobs.set(file.id, job);
     done
       .finally(() => {
@@ -548,11 +559,20 @@ Set "filesFolder" in library.config.json to a folder that this server may write 
     copy: string,
     signal: AbortSignal,
     listeners: Set<ProgressListener>,
+    inTurn: Turns,
     modelDeadline: number,
   ): Promise<FileRecord> {
     const { embedder } = this.#options;
     const order = ++this.#lastOrder;
     let chars = 0;
+    /** Saves something, unless this job was stopped. Tries again while the library is lost. */
+    const save = (step: () => Promise<void>) =>
+      this.#whenAvailable(signal, () =>
+        inTurn(async () => {
+          signal.throwIfAborted();
+          await step();
+        }),
+      );
     const isReplacement = async () => (await this.#store.getFile(file.id))?.status === 'ready';
     /** Another server may have changed the document while this one had lost the library. */
     const checkUnchanged = async () => {
@@ -563,7 +583,7 @@ Set "filesFolder" in library.config.json to a folder that this server may write 
       const report = async (stage: Progress['stage'], percent: number) => {
         signal.throwIfAborted();
         const progress = { stage, percent };
-        await this.#whenAvailable(signal, async () => {
+        await save(async () => {
           await checkUnchanged();
           if (!(await isReplacement())) await this.#store.updateFile(file.id, { progress });
         });
@@ -618,26 +638,22 @@ Set "filesFolder" in library.config.json to a folder that this server may write 
         warnings,
         updatedAt: new Date().toISOString(),
       };
-      await this.#whenAvailable(signal, async () => {
+      await save(async () => {
         await checkUnchanged();
         await this.#store.commitContent(ready, { sections, chunks, embeddingModel: embedder.model });
+        await this.#removeOtherCopies(copy);
       });
-      await this.#removeOtherCopies(copy);
       return ready;
     } catch (error) {
       const reason = signal.aborted ? signal.reason : error;
       const isStopped = signal.aborted || error instanceof SupersededError;
-      await this.#whenAvailable(signal, async () => {
-        // Keep the copy of a failed file, so it can be retried. Other copies are of no use.
-        // No newer job uses them yet, because it starts only after this one has ended.
-        if ((await this.#store.getFile(file.id))?.sha256 === file.sha256) await this.#removeOtherCopies(copy);
-        else await rm(copy, { force: true });
-      });
+      // Whoever stopped this job may need its copy, and removes the copies that are of no use.
+      if (!signal.aborted) await save(() => this.#removeUnusedCopies(file.id));
       if (!(reason instanceof LibraryError) || reason.cause) {
         this.#options.logError(`Indexing file ${file.id} failed`, reason);
       }
       if (!isStopped) {
-        await this.#whenAvailable(signal, async () => {
+        await save(async () => {
           const changes = (await isReplacement())
             ? { replacement: { name: file.name, status: 'failed' as const, error: describeError(reason) } }
             : failure(reason);
@@ -689,12 +705,44 @@ Set "filesFolder" in library.config.json to a folder that this server may write 
     }
   }
 
+  /** Keeps the copy of a failed file too, so it can be retried. */
+  async #removeUnusedCopies(id: string): Promise<void> {
+    const file = await this.#store.getFile(id);
+    if (file) await this.#removeOtherCopies(this.#copyPath(file));
+    else await rm(join(this.#options.filesDir, id), { recursive: true, force: true });
+  }
+
   /** Whether a file has no content, and nothing is indexing it. */
   async #needsRestart(file: FileRecord): Promise<boolean> {
     if (file.status !== 'processing') return file.status === 'failed';
     if (this.#jobs.has(file.id)) return false;
     // Its job may have ended after the file was read. Otherwise the connection broke before the job started.
     return (await this.#store.getFile(file.id))?.status !== 'ready';
+  }
+
+  /**
+   * Makes a change that a file's job is then no longer needed for. The job waits for it, and stops only when
+   * it worked. Otherwise a change that fails would leave a file that nothing is indexing.
+   */
+  async #supersede<T>(id: string, message: string, change: () => Promise<T>): Promise<T> {
+    const job = this.#jobs.get(id);
+    if (!job) return change();
+    const result = await job.inTurn(async () => {
+      const changed = await change();
+      job.stop.abort(new LibraryError('FILE_NOT_FOUND', message));
+      return changed;
+    });
+    await job.done.catch(() => undefined);
+    return result;
+  }
+
+  /** Keeps the version of a ready file that is in use. */
+  async #cancelNewVersion(id: string, message: string): Promise<void> {
+    await this.#supersede(id, message, () => this.#store.updateFile(id, { replacement: null }));
+    // It is cancelled, even when this fails. The next start removes copies that are left.
+    await this.#removeUnusedCopies(id).catch((error: unknown) => {
+      this.#options.logError('Some leftover copies could not be removed', error);
+    });
   }
 
   async #stopJob(id: string, message: string): Promise<void> {
@@ -713,6 +761,18 @@ Set "filesFolder" in library.config.json to a folder that this server may write 
     this.#lock = result.catch(() => undefined);
     return result;
   }
+}
+
+type Turns = <T>(step: () => Promise<T>) => Promise<T>;
+
+/** Runs steps one at a time, in the order they were asked for. */
+function takeTurns(): Turns {
+  let last: Promise<unknown> = Promise.resolve();
+  return (step) => {
+    const result = last.then(step);
+    last = result.catch(() => undefined);
+    return result;
+  };
 }
 
 /** Ends a job whose document was changed by another server. Not a failure of the document. */
