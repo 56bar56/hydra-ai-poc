@@ -31,7 +31,7 @@ What works today is in the [project guide](PROJECT_GUIDE.md#where-things-stand).
 
 ## Run everything
 
-With Docker, `docker compose up -d` starts all the parts. The first-time steps are in [docker/README.md](docker/README.md). `docker compose --profile demo up -d` also [loads public demo documents](docker/README.md#load-the-demo-documents).
+With Docker, `docker compose run --rm setup` prepares a computer once, and `docker compose up -d` starts all the parts. The first-time steps are in [docker/README.md](docker/README.md). `docker compose --profile demo up -d` also [loads public demo documents](docker/README.md#load-the-demo-documents).
 
 ## Run the UI for development
 
