@@ -94,12 +94,14 @@ export async function startApp(
 
   /** Polls like the harness does, until indexing ends. */
   const waitFor = async (id: string): Promise<FileView> => {
+    let last: unknown;
     for (let attempt = 0; attempt < 1000; attempt++) {
       const { body } = await api(`/api/files/${id}`);
       if (body.status !== 'processing') return body;
+      last = body;
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
-    throw new Error('Indexing did not finish');
+    throw new Error(`Indexing did not finish: ${JSON.stringify(last)}`);
   };
 
   const addUpload = async (name: string, data: string | Uint8Array): Promise<FileView> => {
