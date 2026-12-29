@@ -134,6 +134,8 @@ let failed = 0
 try {
   await send('Page.enable')
   await send('Network.enable')
+  // Wide enough to show the sidebar, with the person in it.
+  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false })
   await send('Network.setExtraHTTPHeaders', { headers: { 'accept-language': 'he' } })
   for (const [name, run] of checks) {
     try {
