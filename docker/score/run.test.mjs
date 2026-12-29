@@ -27,7 +27,7 @@ beforeEach(() => {
   ]
   const citation = { number: 1, documentId: 'rules', documentName: 'rules.pdf', location: { kind: 'page', value: '7' }, passage: RULES, quote: 'A long quote' }
   answers = {
-    'good?': [['delta', { text: ' ' }], ['delta', { text: '18 days ' }], ['citation', citation], ['delta', { text: '[1]' }], ['done', { found: true }]],
+    'good?': [['delta', { text: ' ' }], ['delta', { text: '18 days ' }], ['citation', citation], ['delta', { text: '[1]' }], ['done', { found: true, inputTokens: 3796, outputTokens: 27 }]],
     'none?': [['done', { found: false }]],
     'broken?': [['delta', { text: 'Hal' }], ['error', { code: 'model_unavailable' }]],
     'cut?': [['delta', { text: 'Hal' }]],
@@ -106,6 +106,7 @@ test('The result has the answer, the citations, the check of the location, the t
   assert.deepEqual(item.outcome.citations, [{ number: 1, document: 'rules.pdf', page: '7' }])
   assert.equal(item.isLocationRight, true)
   assert.equal(item.result, 'needs_mark')
+  assert.equal(item.outcome.promptTokens, 3796)
   assert(item.outcome.firstWordMs > 0 && item.outcome.firstWordMs <= item.outcome.totalMs)
   assert(Math.abs(Date.now() - new Date(result.date)) < 60_000)
   assert.match(result.commit, /^[0-9a-f]{40}$/)
@@ -132,6 +133,19 @@ test('An error, a timeout or a cut answer is an error of that question, and the 
     'the app reported model_unavailable', 'the answer stopped before its end',
     'no complete answer within 0.3 seconds', 'the app answered 500',
   ])
+})
+
+test('A model that stopped answering is explained with the command that shows its log', async () => {
+  lines.length = 0
+  await run([question('none', 'none?'), question('cut', 'cut?')])
+  assert(!lines.some((line) => line.includes('logs')))
+  const before = Date.now()
+  let askedAt
+  onAsked = () => (askedAt = Date.now())
+  await run([question('broken', 'broken?')])
+  const [, since] = /docker compose logs --since (\S+) ollama/.exec(lines.join('\n'))
+  // A fixed time, because the person can run the command long after the question.
+  assert(new Date(since) >= before && new Date(since) <= askedAt, since)
 })
 
 test('A login that ends during the run is renewed, and the question is asked again', async () => {
@@ -213,6 +227,9 @@ test('A wrong password or a mistake in a question stops the run', async () => {
 test('The marked sheet becomes the final score', async () => {
   const path = await run([good, question('none', 'none?'), { id: 'parking', kind: 'unanswerable', question: 'none?' }])
   await assert.rejects(scoreTheRun(path), /good/)
+  const old = await saved(path)
+  delete old.questions[2].outcome.promptTokens // as in runs from before it was recorded
+  await writeFile(join(path, 'answers.json'), JSON.stringify(old))
   const sheet = join(path, 'marks.md')
   await writeFile(sheet, (await readFile(sheet, 'utf8')).replace(/^Mark:$/m, 'Mark: right'))
   const score = await scoreTheRun(path)
@@ -220,5 +237,8 @@ test('The marked sheet becomes the final score', async () => {
   assert.match(score, /Answerable \| 1 of 2/)
   assert.match(score, /Unanswerable \| 1 of 1/)
   assert.match(score, /Small/)
+  assert.match(score, /\| Prompt tokens \|\n/)
+  assert.match(score, /\| good \|.*\| 3796 \|\n/)
+  assert.match(score, /\| parking \|.*\| - \|\n/, 'an old run has no number')
   assert.doesNotMatch(score, /18 days/, 'the score can be published, so it has no answers')
 })

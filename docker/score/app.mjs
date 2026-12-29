@@ -102,9 +102,10 @@ export async function ask(browser, question, documents, timeout) {
 }
 
 const LOGGED_OUT = 'the app answered 401'
+export const NO_MODEL = 'the app reported model_unavailable'
 
 async function askOnce(browser, question, documents, timeout) {
-  const outcome = { status: 'error', answer: '', citations: [], firstWordMs: null, totalMs: 0 }
+  const outcome = { status: 'error', answer: '', citations: [], firstWordMs: null, totalMs: 0, promptTokens: null }
   const names = new Map(documents.map(({ id, name }) => [id, name]))
   const signal = AbortSignal.timeout(timeout)
   const start = performance.now()
@@ -131,6 +132,7 @@ async function askOnce(browser, question, documents, timeout) {
         return fail(`the app reported ${value.code}`)
       } else if (event === 'done') {
         outcome.totalMs = passed()
+        outcome.promptTokens = value.inputTokens ?? null // of all model calls for this question
         // Without a text, the first thing that the person sees is that nothing was found.
         outcome.firstWordMs ??= outcome.totalMs
         return { ...outcome, answer: outcome.answer.trim(), status: value.found ? 'answered' : 'not_found' }

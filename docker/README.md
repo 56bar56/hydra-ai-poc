@@ -197,11 +197,7 @@ docker run --rm -v knowledge-ai_demo-files:/files -v "${PWD}:/in" node:24-alpine
 
 ## Check that the library stays
 
-`docker/check-restart.sh` adds a document, kills the MCP server, replaces its container and checks that the original is still there. CI runs it on every pull request. It uses its own Compose project, so your library is not touched. Afterwards that project keeps running. To remove it and its data:
-
-```
-docker compose -p knowledge-ai-check down -v
-```
+`docker/check-restart.sh` adds a document, kills the MCP server, replaces its container and checks that the original is still there. CI runs it on every pull request. It uses its own Compose project, so your library is not touched. It removes that project afterwards.
 
 ## Problems
 
