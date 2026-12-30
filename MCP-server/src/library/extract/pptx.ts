@@ -1,4 +1,5 @@
 import type { ExtractedSection } from '../chunker.ts';
+import { writeTable, type Table, type TableLine } from '../tables.ts';
 import type { Extraction } from './index.ts';
 import { OfficePackage } from './office.ts';
 import { warnAboutPictures, type Picture } from './pictures.ts';
@@ -33,9 +34,11 @@ export async function extractPptx(path: string): Promise<Extraction> {
       }
       const notes = [...parts.values()].find((part) => part.type === 'notesSlide');
       const noteLines = notes && office.has(notes.target) ? await readLines(office, notes.target) : [];
-      if (noteLines.length > 0) lines.push('', 'Speaker notes:', ...noteLines);
+      if (noteLines.length > 0) lines.push({ text: '\nSpeaker notes:\n' }, ...noteLines);
       if (lines.length === 0) continue;
-      sections.push({ text: `${lines.join('\n')}\n\n`, location: { kind: 'slide', slide: index + 1 } });
+      lines.push({ text: '\n' });
+      for (const line of joinText(lines))
+        sections.push({ ...line, location: { kind: 'slide', slide: index + 1 } });
     }
     return { sections, warnings: warnAboutPictures(pictures) };
   } finally {
@@ -43,8 +46,20 @@ export async function extractPptx(path: string): Promise<Extraction> {
   }
 }
 
-async function readLines(office: OfficePackage, part: string): Promise<string[]> {
-  const lines: string[] = [];
+/** A slide is one section, except for the rows of its tables. */
+function joinText(lines: TableLine[]): TableLine[] {
+  const joined: TableLine[] = [];
+  for (const line of lines) {
+    const last = joined.at(-1);
+    if (last && !last.row && !line.row) last.text += line.text;
+    else joined.push({ ...line });
+  }
+  return joined;
+}
+
+async function readLines(office: OfficePackage, part: string): Promise<TableLine[]> {
+  const lines: TableLine[] = [];
+  let table: Table | undefined;
   let row: string[] | undefined;
   let cell: string[] | undefined;
   let paragraph = '';
@@ -56,7 +71,11 @@ async function readLines(office: OfficePackage, part: string): Promise<string[]>
       if (name === 'sp') shapeIsDecoration = false;
       // Slide numbers, dates and footers repeat on every slide.
       else if (name === 'ph') shapeIsDecoration = /^(sldNum|dt|ftr|hdr)$/.test(attributes.type ?? '');
-      else if (name === 'tr') row = [];
+      else if (name === 'tbl') table = { rows: [], headerRows: 0, isRightToLeft: false };
+      else if (name === 'tblPr' && table) {
+        table.headerRows = isOn(attributes.firstRow) ? 1 : 0;
+        table.isRightToLeft = isOn(attributes.rtl);
+      } else if (name === 'tr') row = [];
       else if (name === 'tc') cell = [];
       else if (name === 'p') paragraph = '';
       else if (name === 'fld') inSlideNumber = attributes.type === 'slidenum';
@@ -71,19 +90,25 @@ async function readLines(office: OfficePackage, part: string): Promise<string[]>
       else if (name === 'fld') inSlideNumber = false;
       else if (name === 'sp') shapeIsDecoration = false;
       else if (name === 'p' && paragraph.trim() !== '') {
-        (cell ?? lines).push(paragraph.trim());
+        if (cell) cell.push(paragraph.trim());
+        else lines.push({ text: `${paragraph.trim()}\n` });
         paragraph = '';
       } else if (name === 'tc') {
         row?.push((cell ?? []).join(' '));
         cell = undefined;
       } else if (name === 'tr') {
-        if (row?.some((text) => text !== '')) lines.push(row.join(' | '));
+        if (row) table?.rows.push(row);
         row = undefined;
+      } else if (name === 'tbl' && table) {
+        for (const line of writeTable(table)) lines.push(line);
+        table = undefined;
       }
     },
   });
   return lines;
 }
+
+const isOn = (value: string | undefined) => value === '1' || value === 'true';
 
 interface Box {
   x: number;

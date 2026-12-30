@@ -367,7 +367,7 @@ button.button-primary:disabled { opacity: 0.6; cursor: default; }
 .document-note { margin-bottom: 16px; color: var(--fg3); font-size: 13px; }
 .passage { padding: 16px 0; border-top: 1px solid var(--line); }
 .passage h3 { margin: 0 0 6px; color: var(--fg3); font-size: 12px; font-weight: 500; }
-.passage p { font-size: 15px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.passage-text { font-size: 15px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (max-width: 767px) {
@@ -418,9 +418,11 @@ button.button-primary:disabled { opacity: 0.6; cursor: default; }
 .answer-text code { font-family: 'IBM Plex Mono', monospace; font-size: 13px; }
 .answer-text pre { padding: 12px 14px; overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--subtle); text-align: left; }
 .table-scroll { overflow-x: auto; }
-.answer-text table { border-collapse: collapse; font-size: 14px; }
-.answer-text :is(th, td) { padding: 6px 12px; border: 1px solid var(--line); text-align: start; }
-.answer-text th { background: var(--subtle); font-weight: 600; }
+.document-table { margin: 8px 0; white-space: normal; overflow-wrap: break-word; }
+:is(.answer-text, .document-table) table { border-collapse: collapse; font-size: 14px; }
+.document-table :is(th, td) { min-width: 60px; vertical-align: top; }
+:is(.answer-text, .document-table) :is(th, td) { padding: 6px 12px; border: 1px solid var(--line); text-align: start; }
+:is(.answer-text, .document-table) th { background: var(--subtle); font-weight: 600; }
 
 .citation {
   min-width: 18px;

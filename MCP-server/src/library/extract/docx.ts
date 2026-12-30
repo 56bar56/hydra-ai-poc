@@ -1,4 +1,5 @@
 import type { ExtractedSection } from '../chunker.ts';
+import { writeTable, type Table, type TableLine } from '../tables.ts';
 import type { Extraction } from './index.ts';
 import { OfficePackage } from './office.ts';
 import { warnAboutPictures } from './pictures.ts';
@@ -71,6 +72,8 @@ const A4 = 11_906 * 16_838;
 /** An object is, for example, a part of an Excel sheet. Word keeps a picture of it. */
 const PICTURES = new Set(['drawing', 'pict', 'object']);
 
+const OLD_SETTINGS = new Set(['tblPrChange', 'trPrChange', 'tcPrChange']);
+
 class BodyReader {
   readonly sections: ExtractedSection[] = [];
   headings: string[] = [];
@@ -80,11 +83,14 @@ class BodyReader {
   readonly #levels: Map<string, number>;
   #count = 0;
   #paragraphs: { text: string; level: number | undefined }[] = [];
-  #rows: string[][] = [];
-  #cells: string[][] = [];
+  /** The open tables. A table can be in a cell of another one. */
+  #tables: Table[] = [];
+  #cells: { texts: string[]; span: number }[] = [];
   #runDepth = 0;
   #inText = false;
   #moved = 0;
+  /** In settings from before a tracked change. */
+  #oldSettings = 0;
 
   constructor(levels: Map<string, number>) {
     this.#levels = levels;
@@ -98,11 +104,25 @@ class BodyReader {
   open(name: string, attributes: Record<string, string>): void {
     this.#openPicture(name, attributes);
     const paragraph = this.#paragraphs.at(-1);
+    const table = this.#tables.at(-1);
+    const cell = this.#cells.at(-1);
     // Text that was moved or deleted while changes were tracked.
+    if (OLD_SETTINGS.has(name)) this.#oldSettings++;
+    if (this.#oldSettings > 0) return;
     if (name === 'moveFrom') this.#moved++;
     else if (name === 'p') this.#paragraphs.push({ text: '', level: undefined });
-    else if (name === 'tr') this.#rows.push([]);
-    else if (name === 'tc') this.#cells.push([]);
+    else if (name === 'tbl') this.#tables.push({ rows: [], headerRows: 0, isRightToLeft: false });
+    else if (name === 'bidiVisual' && table) table.isRightToLeft = isOn(attributes);
+    else if (name === 'tr') table?.rows.push([]);
+    else if (name === 'tblHeader' && table && isOn(attributes)) {
+      // Only the rows at the top. Word ignores the mark on other rows.
+      if (table.headerRows === table.rows.length - 1) table.headerRows++;
+    }
+    // Columns that a row leaves empty at its start.
+    else if (name === 'gridBefore') this.#addEmptyCells(Number(attributes.val));
+    else if (name === 'tc') {
+      this.#cells.push({ texts: [], span: 1 });
+    } else if (name === 'gridSpan' && cell) cell.span = Number(attributes.val);
     else if (name === 'r') this.#runDepth++;
     else if (name === 't') this.#inText = true;
     else if (!paragraph) return;
@@ -121,13 +141,37 @@ class BodyReader {
   }
 
   close(name: string): void {
+    if (OLD_SETTINGS.has(name)) this.#oldSettings--;
     if (PICTURES.has(name)) this.#endPicture();
     if (name === 'moveFrom') this.#moved--;
     else if (name === 't') this.#inText = false;
     else if (name === 'r') this.#runDepth--;
     else if (name === 'p') this.#endParagraph();
-    else if (name === 'tc') this.#rows.at(-1)?.push((this.#cells.pop() ?? []).join(' '));
-    else if (name === 'tr') this.#add((this.#rows.pop() ?? []).join(' | '));
+    else if (name === 'tc') {
+      const { texts, span } = this.#cells.pop()!;
+      this.#tables.at(-1)?.rows.at(-1)?.push(texts.join(' '));
+      this.#addEmptyCells(span - 1);
+    } else if (name === 'tbl') this.#endTable();
+  }
+
+  #addEmptyCells(count: number): void {
+    // Word allows 63 columns.
+    const cells = Array.from({ length: Math.max(0, Math.min(count, 63)) || 0 }, () => '');
+    this.#tables
+      .at(-1)
+      ?.rows.at(-1)
+      ?.push(...cells);
+  }
+
+  #endTable(): void {
+    const table = this.#tables.pop()!;
+    const cell = this.#cells.at(-1);
+    if (!cell) {
+      for (const line of writeTable(table)) this.#addSection(line);
+      return;
+    }
+    // A table in a cell of another one becomes text.
+    for (const row of table.rows) this.#add(row.filter((text) => text !== '').join(' | '));
   }
 
   #openPicture(name: string, attributes: Record<string, string>): void {
@@ -154,7 +198,13 @@ class BodyReader {
     if (!picture || picture.isDecoration || this.#moved > 0) return;
     for (const relation of picture.relations) {
       const area = picture.area / picture.relations.length;
-      this.pictures.push({ relation, area, headings: this.headings, paragraph: this.#count + 1 });
+      this.pictures.push({
+        relation,
+        area,
+        headings: this.headings,
+        // The rows of an open table are not counted yet.
+        paragraph: this.#count + (this.#tables[0]?.rows.length || 1),
+      });
     }
   }
 
@@ -170,12 +220,16 @@ class BodyReader {
     if (text.replace(/[|\s]/g, '') === '') return;
     const cell = this.#cells.at(-1);
     if (cell) {
-      cell.push(text.trim());
+      cell.texts.push(text.trim());
       return;
     }
+    this.#addSection({ text: `${text}\n` });
+  }
+
+  #addSection(line: TableLine): void {
     this.#count++;
     this.sections.push({
-      text: `${text}\n`,
+      ...line,
       location: {
         kind: 'section',
         headings: this.headings,
@@ -185,6 +239,8 @@ class BodyReader {
     });
   }
 }
+
+const isOn = ({ val }: Record<string, string>) => !/^(0|false|off)$/.test(val ?? '');
 
 const EMU: Record<string, number> = { pt: 12_700, in: 914_400, cm: 360_000, mm: 36_000, px: 9_525 };
 

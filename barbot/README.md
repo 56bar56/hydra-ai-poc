@@ -33,7 +33,7 @@ Types are in [src/api/types.ts](src/api/types.ts). The [MCP server](../MCP-serve
 | `POST /api/documents/:id/replacement` (multipart, field `file`) | `202` `KnowledgeDocument`. Uploads a new version. The old one stays in use until the new one is ready |
 | `DELETE /api/documents/:id/replacement` | `204`; stops a new version, or forgets one that failed |
 | `GET /api/documents/:id/content` | The original file, sent as a download; `410` if it is gone. The UI sends `HEAD` first, to explain a failure |
-| `GET /api/documents/:id/passages` | `Passage[]`, the extracted text in document order; `409` if not ready |
+| `GET /api/documents/:id/passages` | `Passage[]`, the extracted text in document order, with [tables in Markdown](#tables); `409` if not ready |
 | `PUT /api/documents/:id/collections` | Takes `{ collectionIds }`, all the collections the document should be in. `204` |
 | `GET /api/collections` | `Collection[]`, oldest first |
 | `POST /api/collections` | Takes `{ name, description? }`. `201` `Collection`; `409` if the name is taken |
@@ -76,5 +76,23 @@ The response is a `text/event-stream`. Each event has a JSON `data` field:
 | `error` | `{ "code": "model_unavailable" }` or `{ "code": "internal" }` | The answer failed. No more events follow |
 
 When the user stops an answer, the UI closes the connection, and the server should stop the model. A stream that ends without `done` or `error` is shown as a failure. Answers are Markdown, but images and links are not shown, because the model may copy them from an untrusted document.
+
+#### Tables
+
+A table in a `text` or a `passage` has the form of a Markdown table. The line of dashes says that it is a table, so a text with only a `|` in it stays a text:
+
+```
+| Plan | Price |
+|---|---|
+| Basic \| small | ₪99 |
+```
+
+- The cells of the first row are empty when the header is not known. The UI then shows no header.
+- A `|` in a cell is written as `\|`. A row can have fewer or more cells than the first one.
+- The first column is the one that is read first. The UI puts it on the right when the table is in Hebrew.
+- A long table can be in several search results. Each of them starts with the header, if it is known. Of a header with more than 500 characters, only the first columns are repeated.
+- A `quote` can be a whole row, with its `|`. The UI then marks the text of each cell.
+
+The MCP server writes tables from Word, PowerPoint and Excel in this form. It does not find the tables in a PDF yet. A document that was uploaded before this has no tables: delete it and upload it again. The same file cannot be uploaded as a new version.
 
 The folder `mock/` holds an in-memory backend with sample data. It checks roles as the real server should. **Only the automated tests use it.** Files there take 4 seconds to process. A file with `fail` in its name fails once, then succeeds on retry. As a new version of a document, it always fails. A chat question with the word `fail` breaks midway.

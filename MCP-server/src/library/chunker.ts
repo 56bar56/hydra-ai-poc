@@ -1,10 +1,12 @@
 import { canMerge, locatePart, mergeLocations } from './locations.ts';
 import { findCut, safeCut } from './split-text.ts';
+import { DASHES, isEscaped, type TableLine } from './tables.ts';
 import type { Location, Section } from './types.ts';
 
 export const CHUNK_SIZE = 1800;
 export const CHUNK_OVERLAP = 250;
-const MAX_CONTEXT = 500;
+/** Of a chunk that ends early, before a row that does not fit. */
+const MIN_CHUNK_SIZE = CHUNK_SIZE / 4;
 const SEPARATORS = ['\n\n', '\n', '. ', ' '];
 
 export interface TextChunk {
@@ -12,10 +14,8 @@ export interface TextChunk {
   location: Location;
 }
 
-/** A section as read from a file. `context` (such as a table header) is repeated in every chunk. */
-export interface ExtractedSection extends Section {
-  context?: string;
-}
+/** A section as read from a file. Each row of a table is one section. */
+export type ExtractedSection = Section & TableLine;
 
 /** Splits sections into overlapping chunks. A chunk never crosses a page, slide, sheet or heading. */
 export function splitIntoChunks(sections: ExtractedSection[]): TextChunk[] {
@@ -47,10 +47,20 @@ function splitGroup(group: ExtractedSection[]): TextChunk[] {
   let known = { section: -1, offset: 0, line: 0 };
 
   for (let start = 0; start < text.length;) {
-    const end = findCut(text, start, CHUNK_SIZE, SEPARATORS);
+    let end = findCut(text, start, CHUNK_SIZE, SEPARATORS);
+    if (isEscaped(text, end)) end--;
     while (firstSection + 1 < starts.length && starts[firstSection + 1]! <= start) firstSection++;
     let lastSection = firstSection;
     while (lastSection + 1 < starts.length && starts[lastSection + 1]! < end) lastSection++;
+    // Leave a row whole for the next chunk, unless this one would be very short.
+    const rowStart = starts[lastSection]!;
+    const { row: lastRow, text: lastText } = group[lastSection]!;
+    const cutsRow = lastRow && end < rowStart + lastText.length;
+    const cutsHeader = cutsRow && lastRow.hasHeader && !text.slice(rowStart, end).includes(DASHES);
+    if (cutsRow && (rowStart - start >= MIN_CHUNK_SIZE || (cutsHeader && rowStart > start))) {
+      end = rowStart;
+      lastSection--;
+    }
 
     const body = text.slice(start, end);
     if (body.trim() !== '') {
@@ -70,15 +80,40 @@ function splitGroup(group: ExtractedSection[]): TextChunk[] {
       };
       const first = locate(firstSection);
       const location = lastSection === firstSection ? first : mergeLocations(first, locate(lastSection));
-      const context = group[firstSection]!.context?.slice(0, MAX_CONTEXT);
-      const needsContext = context !== undefined && !body.includes(context);
-      chunks.push({ text: needsContext ? `${context}\n${body}` : body, location });
+      const { text: section, row } = group[firstSection]!;
+      const cut = section.slice(0, start - starts[firstSection]!);
+      const header =
+        row && !(cut === '' && row.hasHeader && body.includes(DASHES))
+          ? `${row.header}${emptyCells(cut)}`
+          : '';
+      chunks.push({ text: `${header}${body}`, location });
     }
 
     if (end >= text.length) break;
-    start = overlapStart(text, start, end);
+    // A long header starts the next chunk, because text before it would cut it again.
+    let next = cutsHeader && end === rowStart ? end : overlapStart(text, start, end);
+    // The next chunk starts with a whole row. It starts inside one only if the row is too long for a chunk.
+    let section = lastSection;
+    while (starts[section]! > next) section--;
+    if (group[section]!.row && next > starts[section]!) {
+      if (section < lastSection) next = starts[section + 1]!;
+      else if (end === starts[section]! + group[section]!.text.length) next = end;
+      else if (starts[section]! > start) next = starts[section]!;
+      else if (isEscaped(text, next)) next--;
+    }
+    start = next;
   }
   return chunks;
+}
+
+/** Keeps the rest of a row in its column. */
+function emptyCells(before: string): string {
+  return '| '.repeat(
+    before
+      .split('\n')
+      .at(-1)!
+      .match(/(?<!\\)\|/g)?.length ?? 0,
+  );
 }
 
 /** Steps back from the end of a chunk to the start of a word, always moving forward overall. */

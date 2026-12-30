@@ -5,6 +5,7 @@ import { basename, dirname, extname, join } from 'node:path';
 import { setImmediate as nextTurn, setTimeout as sleep } from 'node:timers/promises';
 import { splitIntoChunks, type TextChunk } from './chunker.ts';
 import { cleanText, queryTerms, toSearchText } from './clean-text.ts';
+import { flattenTables } from './tables.ts';
 import type { Embedder } from './embedder.ts';
 import { ConfigError, describeError, LibraryError } from './errors.ts';
 import { extractFile } from './extract/index.ts';
@@ -608,7 +609,9 @@ Set "filesFolder" in library.config.json to a folder that this server may write 
       const sections: Section[] = extracted.map(({ text, location }) => ({ text, location }));
 
       const textsOf = (batch: TextChunk[]) =>
-        batch.map(({ location, text }) => cleanText([file.name, headingsOf(location), text].join('\n')));
+        batch.map(({ location, text }) =>
+          cleanText([file.name, headingsOf(location), flattenTables(text)].join('\n')),
+        );
       const key = await progressKey(embedder.model, pieces, textsOf);
       let saved: number[][] = [];
       await save(async () => {
@@ -642,7 +645,7 @@ Set "filesFolder" in library.config.json to a folder that this server may write 
             fileId: file.id,
             position: start + index,
             text: piece.text,
-            searchText: toSearchText(piece.text),
+            searchText: toSearchText(flattenTables(piece.text)),
             location: piece.location,
             embedding: vectors[index]!,
           });

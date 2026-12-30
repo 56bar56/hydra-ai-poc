@@ -134,7 +134,9 @@ export function findQuote(passage: string, claim: string): string {
       .at(-1)!,
   );
   let best = { sentence: passage, score: 0 };
-  for (const part of passage.split(/(?<=[.!?])\s+|\n+/)) {
+  // A row of a table starts with a |. It stays whole, because a cell can have a sentence.
+  const lines = passage.split(/\n+/);
+  for (const part of lines.flatMap((line) => (/^\s*\|/.test(line) ? line : line.split(/(?<=[.!?])\s+/)))) {
     const sentence = part.trim();
     const sentenceWords = wordsOf(sentence);
     const shared = [...words].filter((word) => sentenceWords.has(word)).length;

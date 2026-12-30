@@ -1,6 +1,7 @@
 import type { ExtractedSection } from '../chunker.ts';
 import type { Warning } from '../types.ts';
 import type { Extraction } from './index.ts';
+import { formatHeader, formatRow, isTitle } from '../tables.ts';
 import { OfficePackage } from './office.ts';
 
 const MAX_EMPTY_CELLS = 50;
@@ -68,7 +69,19 @@ async function readSheet(
   let cell = { style: 0, type: '', value: '', hasFormula: false };
   let reading = false;
   let phonetic = false;
-  let context: string | undefined;
+  let header: string | undefined;
+  type Row = { cells: string[]; location: ExtractedSection['location'] };
+  /** The last row above the table. The next row shows whether it is a title or the header. */
+  let waiting: Row | undefined;
+  const addTop = ({ cells, location }: Row, next?: string[]) => {
+    if (isTitle(cells, next)) {
+      sections.push({ text: `${cells.at(-1)}\n`, location });
+      return;
+    }
+    const { full, repeated } = formatHeader(cells);
+    sections.push({ text: full, location, row: { header: repeated, hasHeader: true } });
+    header = repeated;
+  };
   let missing = 0;
   await office.read(sheet.part, {
     open(name, attributes) {
@@ -99,16 +112,19 @@ async function readSheet(
       } else if (name === 'row') {
         while (cells.at(-1) === '') cells.pop();
         if (cells.length === 0) return;
-        const text = cells.join(' | ');
-        sections.push({
-          text: `${text}\n`,
-          location: { kind: 'sheet', sheet: sheet.name, fromRow: rowNumber, toRow: rowNumber },
-          context,
-        });
-        context ??= text; // the first row with values is the header
+        const location = { kind: 'sheet' as const, sheet: sheet.name, fromRow: rowNumber, toRow: rowNumber };
+        if (header === undefined) {
+          if (waiting) addTop(waiting, cells);
+          waiting = { cells, location };
+        }
+        if (header !== undefined) {
+          waiting = undefined;
+          sections.push({ text: `${formatRow(cells)}\n`, location, row: { header, hasHeader: false } });
+        }
       }
     },
   });
+  if (waiting) addTop(waiting);
   return missing;
 }
 
