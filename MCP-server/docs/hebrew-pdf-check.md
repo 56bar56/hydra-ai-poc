@@ -1,11 +1,11 @@
 # How well the demo documents are read
 
-The 10 documents of [docker/demo/documents.json](../../docker/demo/documents.json), checked on 2026-12-29. This is ticket 13 and [issue #39](https://github.com/56bar56/hydra-ai-poc/issues/39). The links and licences are in the list.
+The 10 documents of [docker/demo/documents.json](../../docker/demo/documents.json), checked on 2026-12-29 and 2026-12-30. This is ticket 13 and [issue #39](https://github.com/56bar56/hydra-ai-poc/issues/39). The links and licences are in the list.
 
 **A person looked at** samples next to the originals, in two rounds:
 
 - **2026-12-29, the 6 PDFs:** the Hebrew is read well but not perfectly. They reported faults in 5 of them, and none in the Air Navigation Law.
-- **2026-12-30, the parts that were fixed after that, 3 slides and the first Excel rows:** generally fine. The signs of bullets are missing, and charts are not useful yet.
+- **2026-12-30, 7 of the pages that were fixed after that, 3 slides and the first Excel rows:** generally fine, except that the signs of bullets are missing and graphs cannot be read. So the parts with images were not really useful.
 
 No person compared the two Word files. Their words are the same and in the same order as in a second program (`textutil`), except symbols in formulas, which that program leaves out. All words of the 15 slides and all 63 rows of the Excel file were also compared with the content of the files by a script, and they match.
 
@@ -73,7 +73,7 @@ Do not use these parts for test questions.
 - **Natural Gas Market Law:** its text comes from a scan. A few letters are wrong, stains became dots and commas, notes from the margin come after the text or are joined to lines, and 3 footnote numbers are part of a year (pages 2 and 29).
 - **Housing defects index:** a floating button is still mixed into one line on pages 21, 23 and 37.
 - **Knesset protocol:** the file has internal tags, such as `<< נושא >>`, and they are in the text.
-- **Charts:** the app does not know which value belongs to which label, so it cannot answer from a chart. The numbers along an axis can also be in the opposite order.
+- **Charts:** the app does not know which value belongs to which label, so an answer from a chart cannot be trusted. The numbers along an axis can also be in the opposite order.
 - **Lists in PowerPoint:** each item is a line of its own, without its bullet sign and without its level.
 - **Lines with only numbers on a Hebrew page:** they are read from the right, so `03 1234567` or `1 234 567` with spaces comes out in the opposite order. None was seen in these documents.
 - **No text:** pages 86 and 87 of the Air Navigation Law, page 33 of the Natural Gas Market Law, and 6 pages of A Picture of the Nation.
