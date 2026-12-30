@@ -10,7 +10,7 @@ UI ──> agent ⇄ model (Ollama)
 
 For each question, the agent:
 
-1. Searches the files through the MCP server. The model gets the best passages, at most 8, as long as they fit in its context.
+1. Searches the files through the MCP server. The model gets the 4 best passages, or fewer when they do not fit in its context. For a follow-up question, it searches twice.
 2. Gives the model the question and the text that was found, as numbered sources. The model can search again with other words.
 3. Streams the answer to the UI, and adds the source behind each `[1]`. Brackets inside code stay as they are. When the model searches again, only its last step decides whether an answer was found.
 

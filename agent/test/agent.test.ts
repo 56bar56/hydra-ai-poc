@@ -204,23 +204,17 @@ const given = () =>
     ([, name]) => name,
   );
 
-it('gives the model the 8 best passages when they are short', async () => {
+it('gives the model the 4 best passages', async () => {
   search = () => passages(12, 'Parking is free.');
   replies = [{ text: ['Parking is free [1].'] }];
   await ask('Parking?');
-  expect(given()).toEqual(['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8']);
+  expect(given()).toEqual(['p1', 'p2', 'p3', 'p4']);
 });
 
 it('leaves out passages that would not fit in the context of the model', async () => {
   // The size of a full passage. Hebrew takes about 800 tokens, and a table with numbers up to twice that.
-  search = () => passages(8, 'מילה '.repeat(360));
-  replies = [{ text: ['כן [1].'] }];
-  await ask('שאלה?');
-  expect(given()).toEqual(['p1', 'p2', 'p3', 'p4', 'p5', 'p6']);
-
   search = () => passages(8, '12.5 '.repeat(360));
   replies = [{ text: ['Yes [1].'] }];
-  requests = [];
   await ask('Numbers?');
   expect(given()).toEqual(['p1', 'p2', 'p3']);
 });
@@ -304,8 +298,8 @@ it('understands follow-up questions, without old source numbers', async () => {
   replies = [{ text: ['Yes [1].'] }];
   await ask('How many vacation days?', 'You get 18 [2].', 'And managers?');
   expect(called.slice(0, 2)).toEqual([
-    'search_files {"query":"And managers?","limit":8}',
-    'search_files {"query":"How many vacation days?\\nAnd managers?","limit":8}',
+    'search_files {"query":"And managers?","limit":4}',
+    'search_files {"query":"How many vacation days?\\nAnd managers?","limit":4}',
   ]);
   expect(requests[0]!.messages.slice(1, 3)).toEqual([
     { role: 'user', content: 'How many vacation days?' },
@@ -314,19 +308,18 @@ it('understands follow-up questions, without old source numbers', async () => {
 });
 
 it('finds a table with a later search, although the first one filled most of the context', async () => {
-  search = (query) =>
-    query === 'again' ? passages(3, '12.5 '.repeat(360), 'table') : passages(8, 'מילה '.repeat(360));
-  replies = [{ tool: searchAgain }, { tool: searchAgain }, { text: ['12.5 [7].'] }];
-  const { events } = await ask('שאלה?');
+  search = (query) => passages(4, '12.5 '.repeat(360), query === 'again' ? 'table' : 'p');
+  replies = [{ tool: searchAgain }, { tool: searchAgain }, { text: ['12.5 [4].'] }];
+  const { events } = await ask('Numbers?');
   expect(events.find(({ type }) => type === 'citation')).toMatchObject({ documentId: 'table1' });
   expect(requests[2]!.messages.at(-1)!.content).toContain('There is no room for more sources.');
 });
 
 it('gives fewer passages when the conversation already has long texts', async () => {
-  search = () => passages(8, 'מילה '.repeat(360));
+  search = (query) => passages(8, 'מילה '.repeat(360), query.includes('\n') ? 'both' : 'last');
   replies = [{ text: ['כן [1].'] }];
   await ask('שאלה?', 'מילה '.repeat(380), 'ועוד?');
-  expect(given()).toHaveLength(5); // and 6 after a short question
+  expect(given()).toHaveLength(5); // and 6 after a short answer, see below
 });
 
 it('still gives the best passages when the question itself fills the context', async () => {
@@ -345,10 +338,10 @@ it('gives both searches of a follow-up question their part of the sources', asyn
 
 it('keeps room for a passage that the model finds when it searches again', async () => {
   search = (query) => passages(8, 'מילה '.repeat(360), query === 'again' ? 'new' : 'p');
-  replies = [{ tool: searchAgain }, { text: ['כן [7].'] }];
+  replies = [{ tool: searchAgain }, { text: ['כן [5].'] }];
   const { events } = await ask('שאלה?');
   expect(events.find(({ type }) => type === 'citation')).toMatchObject({ documentId: 'new1' });
-  expect(requests[1]!.messages.at(-1)!.content).not.toContain('new3.pdf');
+  expect(requests[1]!.messages.at(-1)!.content).not.toContain('new4.pdf');
 });
 
 it('says when the model is not available', async () => {

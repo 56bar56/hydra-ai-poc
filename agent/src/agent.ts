@@ -10,7 +10,9 @@ import { limitTools, type FileList, type ToolResult, type Tools } from './tools.
 
 /** Model calls for one question. The last one gets no tools, so it has to answer. */
 const MAX_STEPS = 4;
-const FIRST_SOURCES = 8;
+// More is not better: with 5 or 8 the built-in model answered no more test questions correctly, and was slower.
+// See docker/score/scores/README.md.
+const SEARCH_LIMIT = 4;
 /** Together with what the model finds when it searches again. */
 const MAX_SOURCES = 10;
 // Ollama cuts a text that does not fit in the model's context, and does not say so. This part of the context is
@@ -68,11 +70,16 @@ export class Agent {
     // Always search first. Small models often skip it and answer from memory.
     const queries = firstQueries(turns);
     for (const [index, query] of queries.entries()) {
-      const result = await tools.call('search_files', { query, limit: FIRST_SOURCES }, signal);
+      const result = await tools.call('search_files', { query, limit: SEARCH_LIMIT }, signal);
       if (result.isError) throw new Error(`The first search failed. ${result.text}`);
-      // Each query gets an equal part, so that the first one cannot fill everything.
+      // Each query gets an equal part of the room, so that the first one cannot fill everything.
       const share = (index + 1) / queries.length;
-      addSources(sources, result.sources ?? [], FIRST_SOURCES * share, (room - NEXT_SEARCH_TOKENS) * share);
+      addSources(
+        sources,
+        result.sources ?? [],
+        SEARCH_LIMIT * (index + 1),
+        (room - NEXT_SEARCH_TOKENS) * share,
+      );
     }
     if (sources.length === 0) {
       yield { type: 'done', found: false, ...usage };
