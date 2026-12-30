@@ -9,8 +9,10 @@ const DEFAULT_MAX_TOKENS = 16_000;
 export class ClaudeModel implements ChatModel {
   readonly #config: ModelConfig;
   readonly #client: Anthropic;
+  readonly contextTokens: number;
 
   constructor(config: ModelConfig, apiKey: string) {
+    this.contextTokens = config.contextTokens;
     this.#config = config;
     this.#client = new Anthropic({ baseURL: config.baseUrl, apiKey, maxRetries: 0 });
   }

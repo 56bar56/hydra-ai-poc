@@ -27,6 +27,7 @@ export interface Conversation {
 }
 
 export interface ChatModel {
+  readonly contextTokens: number;
   start: (instructions: string, turns: ChatTurn[], tools: Tool[]) => Conversation;
 }
 
@@ -34,8 +35,10 @@ export interface ChatModel {
 export class OpenAiModel implements ChatModel {
   readonly #config: ModelConfig;
   readonly #client: OpenAI;
+  readonly contextTokens: number;
 
   constructor(config: ModelConfig, apiKey: string) {
+    this.contextTokens = config.contextTokens;
     this.#config = config;
     this.#client = new OpenAI({ baseURL: config.baseUrl, apiKey, maxRetries: 0 });
   }
