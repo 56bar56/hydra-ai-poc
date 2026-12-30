@@ -74,7 +74,7 @@ The address must be on this computer or its network. If it is wrong, only this m
 | `name` | The name of the model on that server |
 | `options` | Extra fields for each model call. `max_tokens` includes the model's thinking. An answer that reaches it fails with an error |
 | `tools` | Set it to `false` if the model can't use tools. It then answers from the first search only |
-| `contextTokens` | How much the model can read and write for one question, by default 8192. The agent gives it fewer passages to fit in this. A higher number needs a model with that context |
+| `contextTokens` | How much the model can read and write for one question, by default 8192, and never less. The agent gives it fewer passages to fit in this. A higher number needs a model with that context |
 | `api` | Only for online models: `claude`, or `openai` for every OpenAI-compatible API |
 
 - **Online models get the user's questions and parts of their files.** The UI says so before it connects. For a closed network, set `onlineModels` to `[]`.

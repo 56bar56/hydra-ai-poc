@@ -59,10 +59,14 @@ Before run 3, all 25 questions were asked with more passages from the first sear
 | 4 | New | 16 of 20 | 5 of 5 | 7.6 s | 25 of 25 |
 
 - More passages fixed `where-published` and `build-time-and-liability`. But the model then missed facts that it had before, for example in `repeat-violation` and `hitech-productivity`. So the app still passes on 4.
+- With 5 or 8, the answer to `defects-flooring` had both facts, but cited page 17. In the text that the app read, the cost is only on pages 3 and 18, so this counts as wrong.
+- `control-institute-height` failed with 8 too. Its passage is the 7th, and did not fit in the limit on the size of the prompt.
 - The new rule in `agent/instructions.md` says to use only the numbers of the sources, and the source that has the fact. With 4 passages, `aviation-investigation-evidence` then cited the right page.
 - One answer more or less is within the noise: small changes of the prompt changed answers to other questions too. Run 3 gave the same 25 answers as the run with 4 passages.
 
 **What still fails in run 3, by the same count:** `where-published` and `control-institute-height` (search did not pass on the passage), and `defects-flooring` and `build-time-and-liability` (a wrong number from the right page). Next is [reading tables with their columns](https://github.com/56bar56/hydra-ai-poc/issues/61), for `defects-flooring`.
+
+**Also known:** `aviation-investigation-evidence` is a question in Hebrew, and gets the answer "No" in English. This was already so in runs 1 and 2. The score does not count it as a failure.
 
 ## A limit of the location check
 

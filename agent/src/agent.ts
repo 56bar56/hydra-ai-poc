@@ -179,7 +179,7 @@ function hasSource(sources: Source[], { documentId, passage }: Source): boolean 
 
 /**
  * Adds the sources that are new and fit, and returns them. The limits are for all sources together. The best
- * one is also added when it is a little too large, or else a table could never be found by a later search.
+ * one is also added when it does not fit, as long as there is some room, or else a table could never be found by a later search.
  */
 function addSources(sources: Source[], found: Source[], maxSources: number, maxTokens: number): Source[] {
   const added: Source[] = [];

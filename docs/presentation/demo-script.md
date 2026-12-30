@@ -125,7 +125,7 @@ Earlier on 2026-12-30, the questions above were asked twice through the app's AP
 | 4 | 4.6 s | 0.3 to 0.4 s |
 | Spare | 3.9 s | 0.2 to 0.3 s |
 
-Expect the first column in the demo, up to about 10 seconds. A question is only fast again while the model still remembers it.
+In the demo, expect up to about 13 seconds, as in the newest test. A question is only fast again while the model still remembers it.
 
 ### The whole demo in the interface
 
