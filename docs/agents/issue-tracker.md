@@ -18,7 +18,7 @@ Infer the repo from `git remote -v`; `gh` does this automatically when run insid
 
 When a ticket has a **Human step**, prepare everything for it, then stop and ask. Only a person's answer completes that step and the acceptance criteria that depend on it. This also holds for tickets labelled `ready-for-agent`.
 
-Give the person one page. Each item has the original next to the result, one question, and known faults marked. Say how to reply, for example "all fine" or the numbers that look wrong.
+When the step is to check results, give the person one page. Each item has the original next to the result, one question, and known faults marked. Say how to reply, for example "all fine" or the numbers that look wrong.
 
 ## Pull requests as a triage surface
 
