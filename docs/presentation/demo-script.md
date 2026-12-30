@@ -102,7 +102,20 @@ It shows that the new document can already be used. Ask it if there is time:
 
 ## What the app answered
 
-On 2026-12-30, the questions above were asked twice through the app's API, with `Qwen3 4B (Mac GPU)`. Internet was on, the new document was already in the library, and so were documents that are not part of the demo. All five passed both times, with the sources above, and question 4 got "not found".
+**The newest test** was on 2026-12-30, on commit `a0f0b5b`, with `Qwen3 4B (Mac GPU)`. Each question was asked once through the app's API, with internet on, and the new document was already in the library. All five had the expected facts and sources, and question 4 got "not found".
+
+| Question | First word | Whole answer |
+|---|---|---|
+| 1 | 9.7 s | 9.9 s |
+| 2 | 13.0 s | 14.6 s |
+| 3 | 2.0 s | 3.0 s |
+| 4 | - | 6.6 s |
+| Spare | 4.9 s | 5.6 s |
+
+The tests below are older, from before the rule about citations and the limit on the size of the prompt changed.
+
+
+Earlier on 2026-12-30, the questions above were asked twice through the app's API, with `Qwen3 4B (Mac GPU)`. Internet was on, the new document was already in the library, and so were documents that are not part of the demo. All five passed both times, with the sources above, and question 4 got "not found".
 
 | Question | First word, asked for the first time | Asked again |
 |---|---|---|

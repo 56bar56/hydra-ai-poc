@@ -16,7 +16,7 @@ For the person who gives the presentation of [issue #44](https://github.com/56ba
 
 ## Before presenting
 
-- Slide 5 has the score of 2026-12-30: 15 of 20 and 5 of 5 from run 2, and 6.7 seconds to the first word from run 1. Run 2 repeated the questions of run 1, so its times are too good. If the model or the setup changes, run [the score](../../docker/score/README.md) again and change this slide.
+- Slide 5 has the score of 2026-12-30: 15 of 20 and 5 of 5 from run 2, and 6.7 seconds to the first word from run 1. Run 2 repeated the questions of run 1, so its times are too good. **Change it to [run 3](../../docker/score/scores/README.md) after a person has marked that run.** If the model or the setup changes, run [the score](../../docker/score/README.md) again and change this slide.
 - Give the demo with the model that was scored, `Qwen3 4B (Mac GPU)`.
 - Slides 5 and 6 name the model of the demo. Change them if it uses another one.
 - Check the figures on slide 6 again on the pages below.
