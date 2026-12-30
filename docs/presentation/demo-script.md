@@ -2,7 +2,7 @@
 
 For the person who gives the demo. It takes 5 minutes, in the middle of the 20-minute [presentation](slides.md). This is [issue #44](https://github.com/56bar56/hydra-ai-poc/issues/44).
 
-**Status: a draft that nobody has tried yet.** The expected answers were taken from the documents themselves on 2026-12-30, and not from the app. Run it from start to finish without internet, and fill in [the rehearsals](#rehearsals), before you rely on it.
+**Status: the questions work, but nobody has rehearsed the demo yet.** The expected answers were taken from the documents themselves. On 2026-12-30 the running app was asked the questions [through its API](#what-the-app-answered), with internet on. The upload, the citation clicks and the whole demo without internet are not tried. Run it from start to finish without internet, and fill in [the rehearsals](#rehearsals), before you rely on it.
 
 ## Before the demo
 
@@ -46,26 +46,28 @@ Wait up to a minute for `מוכן` before question 1, because the upload and the
 תוך כמה זמן צריך להודיע על אירוע בטיחותי לפי חוק הטיס?
 ```
 
-- **Must have:** within 24 hours. The law counts from the event or from the landing of the aircraft, the later of the two (section 106(א)).
+- **Must have:** within 24 hours. The law counts from the event or from the landing of the aircraft, the later of the two (section 106(א)). The app says only "from the event", so say the rest when the source is open.
 - **Source:** `חוק הטיס.pdf`, page 38. The printed page number is 866.
 
 ### Question 2
 
 ```
-ומה אם האירוע חמור?
+ואיך מודיעים אם האירוע חמור?
 ```
 
 - **Must have:** the person reports it orally, in person and without delay, to the chief investigator (section 106(ב)(1)).
 - **Source:** `חוק הטיס.pdf`, page 38.
+- **Do not shorten it** to `ומה אם האירוע חמור?`. That answer is also right, but it adds an unclear sentence from page 40.
 
 ### Question 3
 
 ```
-איזה פילוסוף מזוהה עם אתיקת החובה, ומתי הוא נולד ומת?
+איזה פילוסוף מזוהה עם Duty Ethics, ומתי הוא נולד ומת?
 ```
 
-- **Must have:** Immanuel Kant, 1724 to 1804.
+- **Must have:** Immanuel Kant, 1724 to 1804. The app writes the name with a dot on the capital I, `İmmanuel`.
 - **Source:** `Introduction to engineering ethics.pptx`, slide 8.
+- **Keep `Duty Ethics` in English**, as on the slide. With `אתיקת החובה` the app says that it did not find an answer, because the search puts the slide too low. If somebody asks, say so: it is a real limit of the search.
 
 ### Question 4
 
@@ -84,7 +86,7 @@ It shows that the new document can already be used. Ask it if there is time:
 כמה דירות החלה בנייתן בשנת 2025?
 ```
 
-- **Must have:** about 80,010, which is 14.6% more than in 2024.
+- **Must have:** about 80,010. The page also says that this is 14.6% more than in 2024, but the app leaves that out.
 - **Source:** `התחלות וגמר בנייה 2025.pdf`, page 3. The table on page 7 has the same number.
 
 ## If something goes wrong
@@ -97,6 +99,20 @@ It shows that the new document can already be used. Ask it if there is time:
 | The new document is not ready after a minute | Go on, and leave out the spare question |
 
 **With the built-in model in Docker on the Mac, this does not fit in 5 minutes.** The first words of the 3 sample questions took 67, 10 and 84 seconds ([issue #53](https://github.com/56bar56/hydra-ai-poc/issues/53)), and a follow-up searches twice. Use a model on the graphics chip, or show the video.
+
+## What the app answered
+
+On 2026-12-30, the questions above were asked twice through the app's API, with `Qwen3 4B (Mac GPU)`. Internet was on, the new document was already in the library, and so were documents that are not part of the demo. All five passed both times, with the sources above, and question 4 got "not found".
+
+| Question | First word, asked for the first time | Asked again |
+|---|---|---|
+| 1 | 7.8 s | 0.4 to 0.5 s |
+| 2 | 5.5 s | 0.4 to 0.6 s |
+| 3 | 1.6 s, right after a similar question. An earlier wording took 9.8 s | 0.3 to 1.1 s |
+| 4 | 4.6 s | 0.3 to 0.4 s |
+| Spare | 3.9 s | 0.2 to 0.3 s |
+
+Expect the first column in the demo, up to about 10 seconds. A question is only fast again while the model still remembers it.
 
 ## Rehearsals
 
