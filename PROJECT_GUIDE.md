@@ -45,7 +45,7 @@ Owners are listed in the [README](README.md#parts). Add your name when you take 
 - The chat model is chosen in a **config file**. Any server with an OpenAI-compatible completions API should work.
 - The **agent loop is its own service**, separate from the MCP server. It cannot run in the browser, which can't read the config file safely and would expose the model's API key.
 - The browser uses one address. The web server sends `/api/chat`, `/api/usage` and `/api/models` to the agent, and the rest of `/api` to the MCP server.
-- With Docker, the models run in **Ollama**, as part of Docker Compose.
+- With Docker, the models run in **Ollama**, as part of Docker Compose. On a Mac, one setting moves only the chat model to an Ollama on the Mac itself, because Docker cannot use the graphics chip. See [docker/README.md](docker/README.md#use-the-graphics-chip-of-a-mac).
 - The **MCP server reads the documents itself**, without a separate Python service. How it reads Hebrew PDFs is in [its spec](MCP-server/docs/spec.md#hebrew).
 - Supported files: `.docx`, `.xlsx`, `.pdf`, `.md`, `.pptx`.
 - Hebrew and English are both supported, in the interface and in the documents.
@@ -61,7 +61,7 @@ Owners are listed in the [README](README.md#parts). Add your name when you take 
 
 ## Open questions
 
-1. **Which computer runs the demo?** Until this is decided, assume a Mac with an M2 Pro and 32 GB. Docker on a Mac can't use the graphics chip, so answers are slower there. The computer limits which model we can use, and small models can be weak at Hebrew and at calling tools, so test this early.
+1. **Which computer runs the demo?** Until this is decided, assume a Mac with an M2 Pro and 32 GB. Docker on a Mac can't use the graphics chip, so the chat model runs outside Docker there. The computer limits which model we can use, and small models can be weak at Hebrew and at calling tools, so test this early.
 
 ## How a question gets answered
 

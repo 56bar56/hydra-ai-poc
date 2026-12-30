@@ -10,9 +10,13 @@ import { limitTools, type FileList, type ToolResult, type Tools } from './tools.
 
 /** Model calls for one question. The last one gets no tools, so it has to answer. */
 const MAX_STEPS = 4;
-const SEARCH_LIMIT = 4;
-// The question, the sources and the answer must fit in the model's context.
-const MAX_SOURCES = 8;
+// The instructions, the question, the sources and the answer must fit in the model's context, which is 8192
+// tokens for the built-in model. Ollama cuts a text that is too long, and does not say so.
+const FIRST_SOURCES = 8;
+const FIRST_SOURCE_TOKENS = 4800;
+/** Together with what the model finds when it searches again. */
+const MAX_SOURCES = 10;
+const MAX_SOURCE_TOKENS = 5800;
 const MAX_HISTORY_CHARS = 2000;
 const MAX_TOOL_CHARS = 4000;
 const MAX_FILE_NAMES = 30;
@@ -54,10 +58,17 @@ export class Agent {
     const usage = { inputTokens: 0, outputTokens: 0 };
 
     // Always search first. Small models often skip it and answer from memory.
-    for (const query of firstQueries(turns)) {
-      const result = await tools.call('search_files', { query, limit: SEARCH_LIMIT }, signal);
+    const queries = firstQueries(turns);
+    for (const [index, query] of queries.entries()) {
+      // Each query gets an equal part, so that the first one cannot fill everything.
+      const share = (index + 1) / queries.length;
+      const result = await tools.call(
+        'search_files',
+        { query, limit: FIRST_SOURCES / queries.length },
+        signal,
+      );
       if (result.isError) throw new Error(`The first search failed. ${result.text}`);
-      addSources(sources, result.sources ?? []);
+      addSources(sources, result.sources ?? [], FIRST_SOURCES * share, FIRST_SOURCE_TOKENS * share);
     }
     if (sources.length === 0) {
       yield { type: 'done', found: false, ...usage };
@@ -150,13 +161,33 @@ function readable({ text, sources: found }: ToolResult, sources: Source[]): stri
   return `No new sources. Answer from the sources you have, or reply ${NOT_FOUND}.`;
 }
 
-/** Adds the sources that are new, and returns them. */
-function addSources(sources: Source[], found: Source[]): Source[] {
-  const added = found
-    .filter((item) => !sources.some((s) => s.documentId === item.documentId && s.passage === item.passage))
-    .slice(0, MAX_SOURCES - sources.length);
-  sources.push(...added);
+/** Adds the sources that are new and fit, the best first, and returns them. The limits are for all sources. */
+function addSources(
+  sources: Source[],
+  found: Source[],
+  maxSources = MAX_SOURCES,
+  maxTokens = MAX_SOURCE_TOKENS,
+): Source[] {
+  const added: Source[] = [];
+  let tokens = sources.reduce((sum, { passage }) => sum + estimateTokens(passage), 0);
+  for (const item of found) {
+    if (sources.some((s) => s.documentId === item.documentId && s.passage === item.passage)) continue;
+    tokens += estimateTokens(item.passage);
+    if (sources.length >= maxSources || tokens > maxTokens) break;
+    sources.push(item);
+    added.push(item);
+  }
   return added;
+}
+
+/**
+ * The built-in model reads Hebrew as about one token for two letters, and numbers as one token for each digit
+ * or sign. On the demo documents this was at most 12% too low, for an Excel file. For English it is far too high.
+ */
+function estimateTokens(text: string): number {
+  const letters = text.match(/\p{L}/gu)?.length ?? 0;
+  const others = text.match(/[^\p{L}\s]/gu)?.length ?? 0;
+  return letters / 2 + others;
 }
 
 /** Says how many files there are, or else the model counts the sources. */

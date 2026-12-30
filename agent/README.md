@@ -10,7 +10,7 @@ UI ──> agent ⇄ model (Ollama)
 
 For each question, the agent:
 
-1. Searches the files through the MCP server.
+1. Searches the files through the MCP server. The model gets the best passages, at most 8, as long as they fit in its context. The limits are at the top of `src/agent.ts`.
 2. Gives the model the question and the text that was found, as numbered sources. The model can search again with other words.
 3. Streams the answer to the UI, and adds the source behind each `[1]`. Brackets inside code stay as they are. When the model searches again, only its last step decides whether an answer was found.
 
@@ -82,7 +82,7 @@ The address must be on this computer or its network. If it is wrong, only this m
 - ChatGPT has `"tools": false` because OpenAI's newest models can't use tools through this API.
 - Claude's `fallbacks` option lets another Claude model answer when the first one refuses. Remove it together with `betas` if you don't want that.
 
-**To replace the built-in model** with Docker, set `CHAT_MODEL` in `.env`, see [docker/README.md](../docker/README.md#change-the-model). Without Docker, change the `FROM` line in `Modelfile` and run `ollama create` again.
+**To replace the built-in model** with Docker, set `CHAT_MODEL` in `.env`, see [docker/README.md](../docker/README.md#change-the-model). On a Mac, it can [use the graphics chip](../docker/README.md#use-the-graphics-chip-of-a-mac). Without Docker, change the `FROM` line in `Modelfile` and run `ollama create` again.
 
 ## Good to know
 

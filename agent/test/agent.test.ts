@@ -104,7 +104,8 @@ beforeEach(async () => {
       called.push(`${name} ${JSON.stringify(input)}`);
       if (name === 'list_files') return { text: '', isError: false, library };
       if (name !== 'search_files') return { text: `There is no tool named ${name}.`, isError: true };
-      return { text: '', isError: false, sources: search(String(input.query)) };
+      const sources = search(String(input.query)).slice(0, Number(input.limit ?? 8));
+      return { text: '', isError: false, sources };
     },
     close: close as Tools['close'],
   };
@@ -186,6 +187,41 @@ it('answers from the files, with a citation and the token count', async () => {
 
   const usage = await fetch(`${url}/api/usage`, { headers });
   expect(await usage.json()).toEqual({ usedTokens: 110, limitTokens: 5000 });
+});
+
+/** Different passages, the best first. */
+const passages = (count: number, text: string, name = 'p') =>
+  Array.from({ length: count }, (_, i): Source => ({
+    ...vacation,
+    documentId: `${name}${i + 1}`,
+    documentName: `${name}${i + 1}.pdf`,
+    passage: text,
+  }));
+/** The names of the documents that the model got as sources in its first call. */
+const given = () =>
+  [...requests[0]!.messages.at(-1)!.content.matchAll(/\(a part of the file (\w+)\.pdf,/g)].map(
+    ([, name]) => name,
+  );
+
+it('gives the model the 8 best passages when they are short', async () => {
+  search = () => passages(12, 'Parking is free.');
+  replies = [{ text: ['Parking is free [1].'] }];
+  await ask('Parking?');
+  expect(given()).toEqual(['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8']);
+});
+
+it('leaves out passages that would not fit in the context of the model', async () => {
+  // The size of a full passage. Hebrew takes about 800 tokens, and a table with numbers up to twice that.
+  search = () => passages(8, 'מילה '.repeat(360));
+  replies = [{ text: ['כן [1].'] }];
+  await ask('שאלה?');
+  expect(given()).toEqual(['p1', 'p2', 'p3', 'p4', 'p5', 'p6']);
+
+  search = () => passages(8, '12.5 '.repeat(360));
+  replies = [{ text: ['Yes [1].'] }];
+  requests = [];
+  await ask('Numbers?');
+  expect(given()).toEqual(['p1', 'p2', 'p3']);
 });
 
 it('lets the model search again, and numbers the new sources', async () => {
@@ -274,6 +310,21 @@ it('understands follow-up questions, without old source numbers', async () => {
     { role: 'user', content: 'How many vacation days?' },
     { role: 'assistant', content: 'You get 18.' },
   ]);
+});
+
+it('gives both searches of a follow-up question their part of the sources', async () => {
+  search = (query) => passages(8, 'מילה '.repeat(360), query.includes('\n') ? 'both' : 'last');
+  replies = [{ text: ['כן [1].'] }];
+  await ask('ימי חופשה?', 'יש 18.', 'ולמנהלים?');
+  expect(given()).toEqual(['last1', 'last2', 'last3', 'both1', 'both2', 'both3']);
+});
+
+it('keeps room for a passage that the model finds when it searches again', async () => {
+  search = (query) => passages(8, 'מילה '.repeat(360), query === 'again' ? 'new' : 'p');
+  replies = [{ tool: searchAgain }, { text: ['כן [7].'] }];
+  const { events } = await ask('שאלה?');
+  expect(events.find(({ type }) => type === 'citation')).toMatchObject({ documentId: 'new1' });
+  expect(requests[1]!.messages.at(-1)!.content).not.toContain('new3.pdf');
 });
 
 it('says when the model is not available', async () => {

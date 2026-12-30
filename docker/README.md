@@ -143,7 +143,7 @@ The button at the top of the app then shows `Qwen3 4B (Mac GPU)`, also after a r
 
 ## Change the model
 
-The easiest way is the button at the top of the UI. You can add models to its list in `agent/agent.config.json`, see [agent/README.md](../agent/README.md#models). There, `localhost` means your computer, so models that run outside Docker work too.
+The easiest way is the button at the top of the UI. You can add models to its list in `agent/agent.config.json`, see [agent/README.md](../agent/README.md#models). There, `localhost` means your computer, so models that run outside Docker work too. To use the built-in model outside Docker on a Mac, use [the setting](#use-the-graphics-chip-of-a-mac) and not this list, because the list starts with the built-in model again after each restart.
 
 To replace the built-in model:
 
