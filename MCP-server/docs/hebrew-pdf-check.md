@@ -67,7 +67,7 @@ A document that was uploaded before this keeps its old text. Delete it and uploa
 
 Do not use these parts for test questions.
 
-- **Tables:** each row is right, but it does not say which column a number belongs to, and a heading of several lines is far from its column. Page 40 of the AI report is an example. The app also showed the signs of a number on the wrong side in a Hebrew row (`***0.67-`), although the saved text is right. That is fixed since #58.
+- **Tables in PDFs:** each row is right, but it does not say which column a number belongs to, and a heading of several lines is far from its column. Page 40 of the AI report is an example. The app also showed the signs of a number on the wrong side in a Hebrew row (`***0.67-`), although the saved text is right. That is fixed since #58.
 - **Text inside pictures:** it is not read. Page 1 and most charts of the construction report are pictures. Since #60 the document has a [warning](#warnings-about-pictures) that names the pages. OCR is out of scope in the project guide.
 - **A Picture of the Nation:** the labels of a chart are read apart from its values. On page 18 some numbers of the chart are still there twice, and one axis has `66` for 6. The title on pages 1 and 117 has no spaces.
 - **Natural Gas Market Law:** its text comes from a scan. A few letters are wrong, stains became dots and commas, notes from the margin come after the text or are joined to lines, and 3 footnote numbers are part of a year (pages 2 and 29).

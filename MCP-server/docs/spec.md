@@ -96,6 +96,10 @@ With the in-memory store, the library starts empty on every start. File copies a
 | Excel (`.xlsx`) | Sheet and row range |
 | PowerPoint (`.pptx`), including speaker notes | Slide |
 
+**Tables** from Word, Excel and PowerPoint are Markdown tables in the text, see [Tables](../../barbot/README.md#tables). PDFs do not have them yet. The header is known when the file marks it, when a table with 3 or more columns has a name above at least 3 numbers and nothing else, or, in Excel, when it is the first row with two values. Merged cells have their text in the first cell. A table inside a cell of another table, or with only one column, becomes lines of text. A Hebrew Word or PowerPoint table that is stored from left to right is turned around.
+
+Documents that were added before this keep their old text, with ` | ` between the cells. Delete them and upload them again. The same file is refused as a new version.
+
 Not read yet: text inside images, charts and SmartArt, and Word headers and footers. A large picture gives a [warning](hebrew-pdf-check.md#warnings-about-pictures).
 
 The list of code extensions is in the config. A file whose content does not match its extension is rejected.
@@ -215,8 +219,8 @@ The harness calls `GET /api/files/{id}` about once a second:
 ## 7. Search
 
 1. **Extract** the text with its locations.
-2. **Split** it at natural boundaries (heading, slide, sheet, paragraph) into chunks of about 1,800 characters with about 250 characters of overlap. A chunk never crosses a PDF page, slide or sheet.
-3. **Clean** a copy of each chunk for searching. Results always show the original text.
+2. **Split** it at natural boundaries (heading, slide, sheet, paragraph) into chunks of about 1,800 characters with about 250 characters of overlap. A chunk never crosses a PDF page, slide or sheet. A table is split between its rows, and each part starts with the header. Only a long row is cut, and the rest stays in its column.
+3. **Clean** a copy of each chunk for searching, without the signs of its tables. Results always show the original text.
 4. **Embed** each chunk together with its file name and heading.
 5. **Search** by meaning and by words, 40 results from each. Word search ignores very common words such as `the` and `את`.
 6. **Combine** the two lists with Reciprocal Rank Fusion (k = 60). The score is only for ordering results. It is not a percentage of confidence.

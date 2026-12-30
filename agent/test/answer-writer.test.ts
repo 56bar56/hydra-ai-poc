@@ -112,4 +112,7 @@ it('quotes the sentence that supports the claim', () => {
   expect(findQuote(passage, '???')).toBe(passage);
   // A footnote number is not part of the year.
   expect(findQuote('נוסד ב-1970.\nתוקן ב-1968²⁷.', 'It was 1968')).toBe('תוקן ב-1968²⁷.');
+  // A row of a table is one quote.
+  const table = '| Plan | Note |\n|---|---|\n| Free | Ask first. Then start. |\n| Basic | Pay 99. |';
+  expect(findQuote(table, 'With Free you ask first')).toBe('| Free | Ask first. Then start. |');
 });

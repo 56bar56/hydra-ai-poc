@@ -169,9 +169,9 @@ function DocumentResults({ hits, query }: { hits: SearchHit[]; query: string }) 
           <li key={index}>
             <Link to={passagePath(documentId, location)}>
               <span className="source-location"><LocationLabel location={location} /></span>
-              <span className="search-text" dir="auto">
-                <PassageText parts={excerpt(text, query)} />
-              </span>
+              <div className="search-text" dir="auto">
+                <PassageText parts={excerpt(text, query)} whole={text} />
+              </div>
             </Link>
           </li>
         ))}

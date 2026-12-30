@@ -163,7 +163,7 @@ Returns about 10,000 characters at a time. **`page` counts these pieces, not the
 }
 ```
 
-To get the whole text, call again with `next_page` until it is `null`, and join the `text` values.
+To get the whole text, call again with `next_page` until it is `null`, and join the `text` values. Tables from Word, Excel and PowerPoint are [Markdown tables](../../barbot/README.md#tables).
 
 **Errors:** `FILE_NOT_FOUND`, `FILE_NOT_READY`, `PAGE_OUT_OF_RANGE`, `INVALID_INPUT`
 
@@ -257,7 +257,7 @@ const hits = await api(`/api/search?q=${query}&limit=5`);
 ]
 ```
 
-`kind` is `page`, `slide`, `sheet` or `section`. `value` is the page or slide number, the sheet name, or all headings above the text, such as `Travel > Overview`. Text without a heading uses the file name. A search result and its passage in `/passages` have the same `location`.
+`kind` is `page`, `slide`, `sheet` or `section`. `value` is the page or slide number, the sheet name, or all headings above the text, such as `Travel > Overview`. Text without a heading uses the file name. A search result and its passage in `/passages` have the same `location`. Tables from Word, Excel and PowerPoint are [Markdown tables](../../barbot/README.md#tables) in `text`.
 
 `score` is from 0 to 1 and only orders the results. It is not a confidence. The closest parts are returned even when nothing answers the question. The list is empty when no file is ready.
 

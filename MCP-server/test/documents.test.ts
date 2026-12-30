@@ -384,7 +384,7 @@ describe('Word', () => {
     const file = await app.addUpload('policy.docx', new Uint8Array(data));
     expect(file).toMatchObject({ status: 'ready', type: 'docx' });
     expect(await app.readAll(file.id)).toBe(
-      'נוהל חופשות\nכל עובד זכאי ל-18 days\nApproval\nThe direct manager approves it.\nותק | ימים\nשנה ראשונה | 12\nTravel\nBook flights early.\n',
+      'נוהל חופשות\nכל עובד זכאי ל-18 days\nApproval\nThe direct manager approves it.\n|  |  |\n|---|---|\n| ותק | ימים |\n| שנה ראשונה | 12 |\n\nTravel\nBook flights early.\n',
     );
     expect((await search('manager', file.id))[0]!.location).toEqual({
       kind: 'section',
@@ -402,6 +402,28 @@ describe('Word', () => {
     expect(text).toContain('מספר הנוהל הוא HR-2041 (גרסה 3), והתקציב הוא 12,500 ש"ח.');
     expect(text).toContain('שנה ראשונה | 12');
     expect((await search('זכאי', file.id))[0]!.location.label).toContain('חופשה שנתית');
+  });
+
+  it('reads titles, headers, joined cells and columns from right to left', async () => {
+    const cell = (text: string, settings = '') =>
+      `<w:tc><w:tcPr>${settings}</w:tcPr><w:p><w:r><w:t>${text}</w:t></w:r></w:p></w:tc>`;
+    const row = (cells: string, settings = '') => `<w:tr><w:trPr>${settings}</w:trPr>${cells}</w:tr>`;
+    const xml = `<w:document xmlns:w="w"><w:body>
+      <w:tbl><w:tblPr><w:bidiVisual/></w:tblPr>
+      ${row(cell('Prices', '<w:gridSpan w:val="3"/>'), '<w:tblHeader/>')}
+      ${row(cell('Plan') + cell('A|B') + cell('Note'), '<w:tblHeader/>')}
+      ${row(cell('Both', '<w:gridSpan w:val="2"/>') + cell('x'))}
+      ${row(cell('Late'), '<w:gridBefore w:val="2"/><w:trPrChange><w:trPr><w:gridBefore w:val="1"/></w:trPr></w:trPrChange>')}</w:tbl>
+      <w:p/><w:tbl>${row(cell('one') + cell('two'))}</w:tbl>
+      <w:tbl>${row(cell('Only a frame'))}${row(`<w:tc><w:tbl>${row(cell('in') + cell('side'))}</w:tbl><w:p/></w:tc>`)}</w:tbl>
+      </w:body></w:document>`;
+    const file = await app.addUpload('tables.docx', zipSync({ 'word/document.xml': strToU8(xml) }));
+    expect(await app.readAll(file.id)).toBe(
+      'Prices\n| Plan | A\\|B | Note |\n|---|---|---|\n| Both |  | x |\n|  |  | Late |\n\n' +
+        '|  |  |\n|---|---|\n| one | two |\n\nOnly a frame\nin | side\n',
+    );
+    // The signs of a table are not in the way of a search.
+    expect(await search('A|B', file.id)).toHaveLength(1);
   });
 
   it('reads text boxes once and skips deleted text', async () => {
@@ -471,10 +493,10 @@ describe('Excel', () => {
     const file = await app.addUpload('staff.xlsx', data);
     expect(file).toMatchObject({ status: 'ready', warnings: [] });
     const text = await app.readAll(file.id);
-    expect(text).toContain('עובד מספר 32 | 2026-02-01 | 1032 | 2064\n');
+    expect(text).toContain('| עובד מספר 32 | 2026-02-01 | 1032 | 2064 |\n');
 
     const [hit] = await search('2600', file.id);
-    expect(hit!.text).toMatch(/^שם \| Start \| Salary \| Bonus\n/);
+    expect(hit!.text).toMatch(/^\| שם \| Start \| Salary \| Bonus \|\n\|---\|---\|---\|---\|\n\| עובד/);
     expect(hit!.text).toContain('עובד מספר 300');
     expect(hit!.location).toMatchObject({ kind: 'sheet', sheet: 'עובדים 2026', to_row: 301 });
     expect((await search('nothing', file.id))[0]!.location.label).toBe('sheet "Other", row 1');
@@ -491,8 +513,19 @@ describe('Excel', () => {
       sheet.getCell('E1').value = { formula: 'A1+1' } as ExcelJS.CellFormulaValue;
     });
     const file = await app.addUpload('times.xlsx', data);
-    expect(await app.readAll(file.id)).toBe('18:00:00 |  | TRUE | 0.5\n');
+    expect(await app.readAll(file.id)).toBe('| 18:00:00 |  | TRUE | 0.5 |\n|---|---|---|---|\n');
     expect(file.warnings[0]).toMatch(/^1 formula/);
+  });
+
+  it('finds the header below a title, also with an empty first cell', async () => {
+    const data = await toFile((book) => {
+      book.addWorksheet('A').addRows([['Sales'], [], [null, 'Total'], ['a|b', 5], [null, 6]]);
+      book.addWorksheet('B').addRows([['one'], ['two']]);
+    });
+    const file = await app.addUpload('titles.xlsx', data);
+    expect(await app.readAll(file.id)).toBe(
+      'Sales\n|  | Total |\n|---|---|\n| a\\|b | 5 |\n|  | 6 |\none\ntwo\n',
+    );
   });
 
   it('is quick when a sheet is nearly empty but very large', async () => {
@@ -505,8 +538,7 @@ describe('Excel', () => {
     const file = await app.addUpload('sparse.xlsx', data);
     expect(performance.now() - start).toBeLessThan(5000);
     const text = await app.readAll(file.id);
-    expect(text).toMatch(/^first\n[| ]+last\n$/);
-    expect(text.length).toBeLessThan(300);
+    expect(text).toBe('first\nlast\n');
   });
 });
 
@@ -537,7 +569,7 @@ describe('PowerPoint', () => {
     const file = await app.addUpload('deck.pptx', zipSync(parts));
     expect(file).toMatchObject({ status: 'ready', type: 'pptx' });
     expect(await app.readAll(file.id)).toBe(
-      'Questions\n\nמפת דרכים 2026\n\nSpeaker notes:\nלא לשכוח להזכיר את התקציב\n\nPricing\nPlan | Price\nBasic | ₪99\n\n',
+      'Questions\n\nמפת דרכים 2026\n\nSpeaker notes:\nלא לשכוח להזכיר את התקציב\n\nPricing\n|  |  |\n|---|---|\n| Plan | Price |\n| Basic | ₪99 |\n\n\n',
     );
     expect((await search('התקציב', file.id))[0]!.location).toEqual({
       kind: 'slide',
@@ -545,5 +577,16 @@ describe('PowerPoint', () => {
       slide: 2,
     });
     expect((await search('Basic', file.id))[0]!.location.label).toBe('slide 3');
+
+    // A header that PowerPoint marks, and columns from right to left.
+    const slides = Object.keys(parts).filter((name) => name.startsWith('ppt/slides/slide'));
+    for (const name of slides) {
+      const slide = strFromU8(parts[name]!).replace(/<a:tblPr[^>]*>/, (tag) =>
+        tag.replace('<a:tblPr', '<a:tblPr firstRow="1" rtl="1"'),
+      );
+      parts[name] = strToU8(slide);
+    }
+    const marked = await app.addUpload('marked.pptx', zipSync(parts));
+    expect(await app.readAll(marked.id)).toContain('Pricing\n| Plan | Price |\n|---|---|\n| Basic | ₪99 |\n');
   });
 });

@@ -91,6 +91,12 @@ export interface SourceLocation {
 /** A piece of a document's extracted text. */
 export interface Passage {
   location: SourceLocation
+  /**
+   * A table in it has the form of a Markdown table: a row such as `| Plan | Price |`, then `|---|---|`, then the
+   * other rows. The cells of the first row are empty when the header is not known. A | in a cell is `\|`, and a row
+   * can have fewer or more cells than the first one. The first column is the one that is read first, so it is on the
+   * right in a Hebrew table. A long table can be in several search results, and each of them has the header, or its first columns.
+   */
   text: string
 }
 

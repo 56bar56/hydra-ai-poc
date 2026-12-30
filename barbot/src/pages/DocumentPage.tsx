@@ -133,7 +133,7 @@ function DocumentText({ id }: { id: string }) {
           <h3>
             <LocationLabel location={location} />
           </h3>
-          <p dir="auto"><PassageText parts={text} /></p>
+          <div className="passage-text" dir="auto"><PassageText parts={text} /></div>
         </section>
       ))}
     </>
