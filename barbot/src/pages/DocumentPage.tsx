@@ -7,6 +7,7 @@ import { useCollections } from '../collections'
 import { CollectionPicker } from '../components/CollectionPicker'
 import { CollectionTags } from '../components/CollectionTags'
 import { LocationLabel } from '../components/LocationLabel'
+import { PassageText } from '../components/PassageText'
 import { ReplaceButton } from '../components/ReplaceButton'
 import { ReplacementNote } from '../components/ReplacementNote'
 import { StatusPill } from '../components/StatusPill'
@@ -130,7 +131,7 @@ function DocumentText({ id }: { id: string }) {
           <h3>
             <LocationLabel location={location} />
           </h3>
-          <p dir="auto">{text}</p>
+          <p dir="auto"><PassageText parts={text} /></p>
         </section>
       ))}
     </>
