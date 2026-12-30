@@ -2,27 +2,31 @@
 
 For the person who gives the presentation of [issue #44](https://github.com/56bar56/hydra-ai-poc/issues/44). The demo in the middle has its own [script](demo-script.md).
 
-12 slides in Hebrew, with what to say in the notes of each one. They are not in this repo. Planned times, 17 minutes and a half together:
+7 slides in Hebrew, each with one picture. The details are in the notes of each slide. They are not in this repo. Planned times, 14 minutes and a half together:
 
-| Slides | Minutes |
+| Slide | Minutes |
 |---|---|
-| 1 to 4: the problem, the idea and the source | 4.5 |
-| 5: the demo | 5 |
-| 6 and 7: how it works, and how we tested | 2.5 |
-| 8 to 10: the score, the failures and the limits | 3 |
-| 11 and 12: larger models, and what is next | 2.5 |
+| 1: cover | 0.5 |
+| 2: the problem and the idea | 2 |
+| 3: the demo. Its screenshot is the backup if the app fails | 5 |
+| 4: how it works | 1.5 |
+| 5: the score and the failures | 3 |
+| 6: larger models | 1.5 |
+| 7: the limits, what is next, and a question to the audience | 1 |
 
 ## Before presenting
 
-- Slides 7 to 9 have the score of 2026-12-30: 15 of 20 and 5 of 5 from run 2, and 6.7 seconds to the first word from run 1. Run 2 repeated the questions of run 1, so its times are too good. If the model or the setup changes, run [the score](../../docker/score/README.md) again and change these slides.
+- Slide 5 has the score of 2026-12-30: 15 of 20 and 5 of 5 from run 2, and 6.7 seconds to the first word from run 1. Run 2 repeated the questions of run 1, so its times are too good. If the model or the setup changes, run [the score](../../docker/score/README.md) again and change this slide.
 - Give the demo with the model that was scored, `Qwen3 4B (Mac GPU)`.
-- Slide 6 names the model. Change it if the demo uses another one.
-- Check the figures on slide 11 again on the pages below.
+- Slides 5 and 6 name the model of the demo. Change them if it uses another one.
+- Check the figures on slide 6 again on the pages below.
 - Export the slides to a file on the demo computer, and open it once without internet.
 
-## Where the figures of slide 11 are from
+## Where the figures of slide 6 are from
 
 Read on 2026-12-30. Nobody has tested these models with the app.
+
+The model of the demo, `Qwen3 4B`, has a file of 2.5 GB in Ollama. The area of each planet follows the memory.
 
 | Model | Parameters | Memory for the model | Licence |
 |---|---|---|---|

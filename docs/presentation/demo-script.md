@@ -1,6 +1,6 @@
 # Demo script
 
-For the person who gives the demo. It takes 5 minutes, in the middle of the 20-minute [presentation](slides.md). This is [issue #44](https://github.com/56bar56/hydra-ai-poc/issues/44).
+For the person who gives the demo. It takes 5 minutes, in the middle of the 15-minute [presentation](slides.md). This is [issue #44](https://github.com/56bar56/hydra-ai-poc/issues/44).
 
 **Status: the questions work, but nobody has rehearsed the demo yet.** The expected answers were taken from the documents themselves. On 2026-12-30 the running app was asked the questions [through its API](#what-the-app-answered), with internet on. A script then went through [the whole demo in the interface](#the-whole-demo-in-the-interface), also with internet on. No person has done it with a timer and without internet. Run it from start to finish without internet, and fill in [the rehearsals](#rehearsals), before you rely on it.
 
