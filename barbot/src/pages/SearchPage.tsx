@@ -7,6 +7,7 @@ import { useApi } from '../api/useApi'
 import { useChats } from '../chats'
 import { useCollections } from '../collections'
 import { LocationLabel } from '../components/LocationLabel'
+import { PassageText } from '../components/PassageText'
 import { TypeBadge } from '../components/TypeBadge'
 import { useDocuments } from '../documents'
 import { passagePath } from '../format'
@@ -169,7 +170,7 @@ function DocumentResults({ hits, query }: { hits: SearchHit[]; query: string }) 
             <Link to={passagePath(documentId, location)}>
               <span className="source-location"><LocationLabel location={location} /></span>
               <span className="search-text" dir="auto">
-                {excerpt(text, query).map((part, i) => (part.isMatch ? <mark key={i}>{part.text}</mark> : part.text))}
+                <PassageText parts={excerpt(text, query)} />
               </span>
             </Link>
           </li>
