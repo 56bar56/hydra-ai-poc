@@ -10,6 +10,9 @@ import { APP, Browser, LOGIN_SERVER } from '../browser.mjs'
 
 assert(process.env.DEMO_PASSWORD, 'Set DEMO_PASSWORD, for example with node --env-file=.env')
 
+/** Must not appear in any log. */
+const SECRET_WORD = `secret${Date.now()}`
+
 const checks = []
 const check = (name, run) => checks.push([name, run])
 
@@ -97,6 +100,16 @@ check('The person can add a document, and ask about it through the agent', async
   }
 })
 
+// The last check looks for the code and the question in the logs.
+check('A login that breaks off shows an error, and the browser then asks for the icon of the page', async () => {
+  const callback = `${APP}/oauth2/callback?state=made-up&code=${SECRET_WORD}`
+  assert((await dana.fetch(callback)).status >= 400)
+  // Browsers name the page they come from, with everything in its address.
+  assert.equal((await dana.fetch(`${APP}/favicon.ico`, { headers: { referer: callback } })).status, 200)
+  assert.equal((await dana.fetch(`${APP}/assets/missing.js`, { headers: { referer: callback } })).status, 404)
+  assert.equal((await dana.fetch(`${APP}/api/search?q=${SECRET_WORD}`)).status, 200)
+})
+
 check('A website cannot use the login', async () => {
   const response = await dana.fetch(`${APP}/api/logout`, { method: 'POST', headers: { origin: 'http://evil.example' } })
   assert.equal(response.status, 403)
@@ -116,6 +129,8 @@ check('No login token or secret is in the logs', async () => {
   // Tokens start with an encoded {" and have dots.
   assert.doesNotMatch(logs, /eyJ[\w-]{10,}\.[\w-]+/, 'A token is in the logs')
   assert.doesNotMatch(logs, /[?&]code=/, 'A one-time login code is in the logs')
+  assert(!logs.includes(SECRET_WORD), 'A login code or the words of a search are in the logs')
+  assert.match(logs, /GET \/api\/search\b/, 'The log no longer shows which addresses were called')
   for (const name of ['DEMO_PASSWORD', 'LOGIN_CLIENT_SECRET', 'LOGIN_COOKIE_SECRET']) {
     assert(!process.env[name] || !logs.includes(process.env[name]), `${name} is in the logs`)
   }

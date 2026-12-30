@@ -7,15 +7,27 @@ map "$http_origin|$http_host" $is_foreign {
   "~^http://(?<address>[^|]+)\|\k<address>$" 0;
 }
 
+# The usual log also has what comes after the "?", and the page that a request came from. These can be the words
+# of a search, or the one-time code of a login that broke off.
+map $request_uri $path_only {
+  "~^(?<path>[^?]*)" $path;
+}
+log_format without_private '$remote_addr [$time_iso8601] "$request_method $path_only" $status $body_bytes_sent $request_time';
+# Messages about errors have the full address too, and their form cannot be changed. So only the worst ones are
+# kept. The log above still shows that a request failed, and the logs of the other parts can say why.
+error_log /var/log/nginx/error.log crit;
+
 # Refuse other names. Otherwise a website could point its own name at this computer.
 server {
   listen 80 default_server;
+  access_log /var/log/nginx/access.log without_private; # here, because it replaces the usual log only inside a server
   return 403;
 }
 
 server {
   listen 80;
   server_name localhost 127.0.0.1;
+  access_log /var/log/nginx/access.log without_private;
   root /usr/share/nginx/html;
   server_tokens off;
 
