@@ -90,7 +90,7 @@ This starts the app and puts the public documents of [demo/documents.json](demo/
 This repo is public, so never commit the files. To choose a document:
 
 - **Source:** it must not change its files. [Zenodo](https://zenodo.org) does not. Files on data.gov.il are often replaced, and its website refuses downloads by a program.
-- **Amount of text:** look at this and not at the file size. Without a graphics card, every 1,800 characters take about 2 seconds. An Excel file of 657 KB with 37 sheets would have taken about 30 minutes.
+- **Amount of text:** look at this and not at the file size. Without a graphics card, every 1,800 characters take 3 to 4 seconds on 4 processors ([times](../MCP-server/docs/hebrew-pdf-check.md#how-long-they-take)). An Excel file of 657 KB with 37 sheets would have taken about 50 minutes.
 - **Searching with a program:** wait 10 seconds between requests to Zenodo, and send a `User-Agent` that names the program. It refuses the default one of Node.
 
 `docker/check-demo.sh` checks all this in a separate project, with small stand-ins for the documents and the models. It removes that project afterwards. After changing the list, run `docker/check-demo.sh --real`. It loads the real documents with the real embedding model, and shows how long each one took. It copies the models from your project if they are there, so it needs about 4 GB of free space.

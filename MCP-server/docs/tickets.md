@@ -164,12 +164,12 @@ Support `.pptx`.
 
 ## 13. Check real Hebrew PDFs
 
-Test 5 to 10 real, non-sensitive Hebrew PDFs. **Blocked until someone provides them.**
+Test 5 to 10 real, non-sensitive Hebrew PDFs. The 6 PDFs of the demo are used. The results are in [hebrew-pdf-check.md](hebrew-pdf-check.md). A person compared samples of them. **Still to do:** the three questions for each file, and another look at the pages that were fixed after the comparison.
 
 - [ ] For each file, a person confirms that the letters, words, numbers and mixed English are in the right order.
 - [ ] Reversed text is fixed, or the file fails with a clear error. It is never saved silently in the wrong order.
 - [ ] For each file, at least three real questions find the right page.
-- [ ] Results are written in `docs/hebrew-pdf-check.md`. The files are committed only if their owner agrees.
+- [x] Results are written in `docs/hebrew-pdf-check.md`. The files are committed only if their owner agrees.
 
 ## 14. Shared store tests for the DB worker
 

@@ -22,5 +22,61 @@
     "licence": "CC0 1.0",
     "author": "Atanu Ghoshray, Yurena Mendoza, Mercedes Monfort and Javier Ordoñez",
     "sourcePage": "https://zenodo.org/records/5005810"
+  },
+  {
+    "name": "מדד ליקויי הבנייה 2026.pdf",
+    "url": "https://zenodo.org/api/records/24080123/files/madad-v6-frozen-2026-11-09.pdf/content",
+    "sha256": "c3e71d3163c8381d1a6400370dc909c0e3ca6376816ce55db840b12896917cb7",
+    "licence": "CC BY 4.0",
+    "author": "Itai Hatam, Inspect",
+    "sourcePage": "https://zenodo.org/records/24080123"
+  },
+  {
+    "name": "חוק הטיס.pdf",
+    "url": "https://fs.knesset.gov.il/18/law/18_lsr_301172.pdf",
+    "sha256": "5227cc40e08f9518d9ae2f3b4b86be95927960f677c7b32b7532bc3c34506c89",
+    "licence": "Official text, no copyright",
+    "author": "The Knesset",
+    "sourcePage": "https://fs.knesset.gov.il/18/law/18_lsr_301172.pdf"
+  },
+  {
+    "name": "חוק משק הגז הטבעי.pdf",
+    "url": "https://fs.knesset.gov.il/15/law/15_lsr_300442.pdf",
+    "sha256": "55e81fc03f433752762e90d1b4e59689d3d595029e25e9cacd0a814f1258c154",
+    "licence": "Official text, no copyright",
+    "author": "The Knesset",
+    "sourcePage": "https://fs.knesset.gov.il/15/law/15_lsr_300442.pdf"
+  },
+  {
+    "name": "התחלות וגמר בנייה 2025.pdf",
+    "url": "https://www.cbs.gov.il/he/mediarelease/DocLib/2026/089/04_26_089b.pdf",
+    "sha256": "c5b7d297c9bd3bbe00d1e9e459fac8fc5e9ad116ccaa8f3b85d046000ba9fe6b",
+    "licence": "CBS open licence",
+    "author": "Central Bureau of Statistics, Israel",
+    "sourcePage": "https://www.cbs.gov.il/he/mediarelease/DocLib/2026/089/04_26_089b.pdf"
+  },
+  {
+    "name": "תמונת מצב המדינה 2025.pdf",
+    "url": "https://zenodo.org/api/records/15784924/files/HEB%20PON%202025.pdf/content",
+    "sha256": "db4377b30f2f035c5ad457b06752c5da17eae63935c88a5551d793519a04b142",
+    "licence": "CC BY 4.0",
+    "author": "Avi Weiss, Taub Center",
+    "sourcePage": "https://zenodo.org/records/15784924"
+  },
+  {
+    "name": "פרוטוקול ועדה - מכוני בקרת בנייה.docx",
+    "url": "https://fs.knesset.gov.il/25/Committees/25_ptv_5000584.doc",
+    "sha256": "64136285b9a55605a534c02733e76c5630ae63315d5fbb30378661b42fbd693a",
+    "licence": "Official text, no copyright",
+    "author": "The Knesset",
+    "sourcePage": "https://fs.knesset.gov.il/25/Committees/25_ptv_5000584.doc"
+  },
+  {
+    "name": "עבודת פרקטיקום בפסיכולוגיה.docx",
+    "url": "https://zenodo.org/api/records/17082388/files/%D7%A4%D7%A8%D7%A7%D7%98%D7%99%D7%A7%D7%95%D7%9D%20%D7%93%D7%9E%D7%99%D7%98%D7%A8%D7%99%20%D7%9E%D7%A2%D7%95%D7%93%D7%9B%D7%9F.docx/content",
+    "sha256": "7b360723ccb176151d970a10cb148c44bedc1b53992e9d68e4b8ec64e3a49af6",
+    "licence": "CC BY 4.0",
+    "author": "Dimitri Yermakov",
+    "sourcePage": "https://zenodo.org/records/17082388"
   }
 ]

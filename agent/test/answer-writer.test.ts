@@ -110,4 +110,6 @@ it('quotes the sentence that supports the claim', () => {
   expect(findQuote(passage, 'לעובדים יש 18 ימי חופשה')).toBe('כל עובד זכאי ל-18 ימי חופשה בשנה.');
   expect(findQuote(passage, 'Something else. The version is 2.5')).toBe('Version 2.5 is out.');
   expect(findQuote(passage, '???')).toBe(passage);
+  // A footnote number is not part of the year.
+  expect(findQuote('נוסד ב-1970.\nתוקן ב-1968²⁷.', 'It was 1968')).toBe('תוקן ב-1968²⁷.');
 });

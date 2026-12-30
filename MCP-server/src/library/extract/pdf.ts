@@ -21,10 +21,52 @@ interface Pdfium {
   _FPDFText_GetMatrix(textPage: number, index: number, matrix: number): number;
   _FPDFText_GetCharOrigin(textPage: number, index: number, x: number, y: number): number;
   _FPDFText_GetLooseCharBox(textPage: number, index: number, rect: number): number;
+  _FPDFText_GetTextObject(textPage: number, index: number): number;
+  _FPDFTextObj_GetTextRenderMode(textObject: number): number;
+  _FPDFPage_CountObjects(page: number): number;
+  _FPDFPage_GetObject(page: number, index: number): number;
+  _FPDFPageObj_GetType(object: number): number;
+  _FPDFPageObj_GetBounds(object: number, left: number, bottom: number, right: number, top: number): number;
+  _FPDFPageObj_GetMatrix(object: number, matrix: number): number;
+  _FPDFPageObj_GetFillColor(object: number, r: number, g: number, b: number, alpha: number): number;
+  _FPDFPageObj_HasTransparency(object: number): number;
+  _FPDFPageObj_GetClipPath(object: number): number;
+  _FPDFClipPath_CountPaths(clip: number): number;
+  _FPDFPath_GetDrawMode(path: number, fillMode: number, stroke: number): number;
+  _FPDFPath_CountSegments(path: number): number;
+  _FPDFPath_GetPathSegment(path: number, index: number): number;
+  _FPDFPathSegment_GetPoint(segment: number, x: number, y: number): number;
+}
+
+type Matrix = [a: number, b: number, c: number, d: number];
+
+const PATH_OBJECT = 2;
+const INVISIBLE_TEXT = 3; // how the text of a scan is stored
+const RAISED_DIGITS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+
+/** A letter with its height on the page. */
+interface PlacedGlyph extends Glyph {
+  baseline: number;
+  fontSize: number;
+  /** The middle part of the letter, from low to high. */
+  middle: [number, number];
+  /** Its place in the drawing order. NaN when it is not known, as inside a group. */
+  order: number;
+  /** Where the letter would be if the page were turned to read it. Only for sideways text. */
+  sideways?: { direction: 'up' | 'down'; left: number; right: number; baseline: number };
+}
+
+/** A solid rectangle. It hides what was drawn before it. */
+interface Cover {
+  order: number;
+  left: number;
+  bottom: number;
+  right: number;
+  top: number;
 }
 
 interface Line {
-  glyphs: Glyph[];
+  glyphs: PlacedGlyph[];
   baseline: number;
   fontSize: number;
 }
@@ -50,9 +92,11 @@ export async function extractPdf(path: string): Promise<Extraction> {
   const emptyPages: number[] = [];
   let letters = 0;
   let unreadable = 0;
+  let isRtl = false;
   for (let index = 0; index < document.getPageCount(); index++) {
     const page = document.getPage(index);
-    const result = readPage(module, (page as unknown as { pageIdx: number }).pageIdx);
+    const result = readPage(module, (page as unknown as { pageIdx: number }).pageIdx, isRtl);
+    isRtl = result.isRtl;
     letters += result.letters;
     unreadable += result.unreadable;
     if (result.text === '') emptyPages.push(index + 1);
@@ -73,16 +117,26 @@ export async function extractPdf(path: string): Promise<Extraction> {
   return { sections, warnings };
 }
 
-function readPage(pdfium: Pdfium, page: number): { text: string; letters: number; unreadable: number } {
+function readPage(
+  pdfium: Pdfium,
+  page: number,
+  previousIsRtl: boolean,
+): { text: string; letters: number; unreadable: number; isRtl: boolean } {
   const textPage = pdfium._FPDFText_LoadPage(page);
   const memory = pdfium._malloc(32);
   const doubles = () => new DataView(pdfium.HEAPU8.buffer, memory, 32);
-  const lines: Line[] = [];
+  const glyphs: PlacedGlyph[] = [];
+  let covers: Cover[];
   let letters = 0;
   let unreadable = 0;
   try {
+    covers = findCovers(pdfium, page, memory);
+    const orders = new Map<number, number>();
+    if (covers.length > 0) {
+      const objects = pdfium._FPDFPage_CountObjects(page);
+      for (let i = 0; i < objects; i++) orders.set(pdfium._FPDFPage_GetObject(page, i), i);
+    }
     const count = pdfium._FPDFText_CountChars(textPage);
-    let current: Line | undefined;
     for (let i = 0; i < count; i++) {
       // pdfium adds its own spaces and line breaks. They are worked out from the positions instead.
       if (pdfium._FPDFText_IsGenerated(textPage, i) === 1) continue;
@@ -99,35 +153,165 @@ function readPage(pdfium: Pdfium, page: number): { text: string; letters: number
       const y = doubles().getFloat64(8, true);
       if (!pdfium._FPDFText_GetLooseCharBox(textPage, i, memory)) continue;
       const box = doubles();
-      const left = box.getFloat32(0, true);
-      const right = box.getFloat32(8, true);
+      let left = box.getFloat32(0, true);
+      let right = box.getFloat32(8, true);
+      const [low, high] = [box.getFloat32(4, true), box.getFloat32(12, true)].sort((a, b) => a - b);
       let fontSize = pdfium._FPDFText_GetFontSize(textPage, i);
+      let sideways: PlacedGlyph['sideways'];
       if (pdfium._FPDFText_GetMatrix(textPage, i, memory)) {
         const matrix = doubles();
-        fontSize *= Math.hypot(matrix.getFloat32(8, true), matrix.getFloat32(12, true));
+        const [a, b, c, d] = [0, 4, 8, 12].map((offset) => matrix.getFloat32(offset, true)) as Matrix;
+        const isUp = b * fontSize > 0;
+        fontSize *= Math.hypot(c, d);
+        if (Math.abs(b) > Math.abs(a) * 50 && Math.abs(c) > Math.abs(d) * 50) {
+          sideways = isUp
+            ? { direction: 'up', left: low!, right: high!, baseline: -x }
+            : { direction: 'down', left: -high!, right: -low!, baseline: x };
+        } else if (b === 0 && c !== 0 && d !== 0) {
+          // The box of a slanted letter also covers its slant, which hides the gap between two words.
+          const slant = c / d;
+          left -= ((slant > 0 ? low! : high!) - y) * slant;
+          right -= ((slant > 0 ? high! : low!) - y) * slant;
+        }
       }
       fontSize = Math.abs(fontSize) || 10;
 
-      const char = isHyphen ? '-' : String.fromCodePoint(code);
-      const glyph = { char, left: Math.min(left, x), right: Math.max(right, left) };
-      if (!current || Math.abs(current.baseline - y) > Math.max(current.fontSize, fontSize) * 0.4) {
-        current = { glyphs: [], baseline: y, fontSize };
-        lines.push(current);
+      let order = NaN;
+      if (covers.length > 0) {
+        const object = pdfium._FPDFText_GetTextObject(textPage, i);
+        const isInvisible = pdfium._FPDFTextObj_GetTextRenderMode(object) === INVISIBLE_TEXT;
+        if (!isInvisible) order = orders.get(object) ?? NaN;
       }
-      current.glyphs.push(glyph);
-      current.fontSize = Math.max(current.fontSize, fontSize);
+      glyphs.push({
+        char: isHyphen ? '-' : String.fromCodePoint(code),
+        left: Math.min(left, x),
+        right: Math.max(right, left),
+        baseline: y,
+        fontSize,
+        middle: [low! + (high! - low!) * 0.25, low! + (high! - low!) * 0.65],
+        order,
+        sideways,
+      });
     }
   } finally {
     pdfium._free(memory);
     pdfium._FPDFText_ClosePage(textPage);
   }
 
-  const merged = mergeNeighbours(lines);
-  const words = countWords(merged.map((line) => line.glyphs.map((glyph) => glyph.char).join('')).join(' '));
-  const pageIsRtl = words.rtl >= words.ltr;
+  const visible = withoutHidden(glyphs, covers);
+  const upright = visible.filter((glyph) => !glyph.sideways);
+  const turned = (direction: 'up' | 'down') =>
+    visible.flatMap((glyph) =>
+      glyph.sideways?.direction === direction ? [{ ...glyph, ...glyph.sideways }] : [],
+    );
+  // Sideways text, such as the labels of a chart, comes after the rest of the page.
+  const blocks = [upright, turned('up'), turned('down')].map((block) =>
+    mergeNeighbours(toLines(withoutRepeats(block))),
+  );
+  const words = countWords(
+    blocks
+      .flat()
+      .map((line) => line.glyphs.map((glyph) => glyph.char).join(''))
+      .join(' '),
+  );
+  // A page with only numbers continues the page before it.
+  const pageIsRtl = words.rtl + words.ltr === 0 ? previousIsRtl : words.rtl >= words.ltr;
+  const texts = blocks.map((lines) => linesToText(lines, pageIsRtl)).filter((text) => text !== '');
+  return { text: texts.join('\n\n'), letters, unreadable, isRtl: pageIsRtl };
+}
+
+/**
+ * Drops words and numbers that are drawn again at almost the same place, as a shadow or to look bold.
+ * All letters of a word must repeat, because a button over a line can share one letter with it by chance.
+ */
+function withoutRepeats(glyphs: PlacedGlyph[]): PlacedGlyph[] {
+  const words: PlacedGlyph[][] = [];
+  let last: PlacedGlyph | undefined;
+  for (const glyph of glyphs) {
+    const gap = last ? Math.max(glyph.left - last.right, last.left - glyph.right) : Infinity;
+    const isSameWord =
+      last !== undefined &&
+      glyph.char.trim() !== '' &&
+      last.char.trim() !== '' &&
+      gap < glyph.fontSize * 0.2 &&
+      Math.abs(last.baseline - glyph.baseline) < 0.5;
+    if (isSameWord) words.at(-1)!.push(glyph);
+    else words.push([glyph]);
+    last = glyph;
+  }
+
+  const seen = new Map<string, PlacedGlyph[]>();
+  const placeOf = (glyph: PlacedGlyph, move = 0) => `${glyph.char} ${Math.round(glyph.baseline / 8) + move}`;
+  const isRepeat = (glyph: PlacedGlyph) =>
+    [-1, 0, 1].some((move) =>
+      seen
+        .get(placeOf(glyph, move))
+        ?.some(
+          (other) =>
+            Math.abs(other.fontSize - glyph.fontSize) < 0.5 &&
+            Math.abs(other.baseline - glyph.baseline) < glyph.fontSize * 0.25 &&
+            overlaps(glyph, other),
+        ),
+    );
+  const kept: PlacedGlyph[] = [];
+  for (const word of words) {
+    if (word.every(isRepeat)) continue;
+    for (const glyph of word) {
+      kept.push(glyph);
+      const place = placeOf(glyph);
+      const others = seen.get(place);
+      if (others) others.push(glyph);
+      else seen.set(place, [glyph]);
+    }
+  }
+  return kept;
+}
+
+/** Whether two letters lie on top of each other, and do not only touch. */
+function overlaps(a: PlacedGlyph, b: PlacedGlyph): boolean {
+  const width = Math.min(a.right - a.left, b.right - b.left);
+  return Math.min(a.right, b.right) - Math.max(a.left, b.left) > width * 0.45;
+}
+
+function toLines(glyphs: PlacedGlyph[]): Line[] {
+  const lines: Line[] = [];
+  let current: Line | undefined;
+  for (const glyph of glyphs) {
+    const { baseline, fontSize } = glyph;
+    if (!current || Math.abs(current.baseline - baseline) > Math.max(current.fontSize, fontSize) * 0.4) {
+      current = { glyphs: [], baseline, fontSize };
+      lines.push(current);
+    }
+    current.glyphs.push(glyph);
+    current.fontSize = Math.max(current.fontSize, fontSize);
+  }
+  return lines.flatMap(splitOverprinted);
+}
+
+/** Takes the text of a button out of the line that it covers. The two are almost at the same height. */
+function splitOverprinted(line: Line): Line[] {
+  const levels: PlacedGlyph[][] = [];
+  for (const glyph of line.glyphs) {
+    const level = levels.find(([first]) => Math.abs(first!.baseline - glyph.baseline) < 0.5);
+    if (level) level.push(glyph);
+    else levels.push([glyph]);
+  }
+  if (levels.length === 1) return [line];
+  const main = levels.reduce((longest, level) => (level.length > longest.length ? level : longest));
+  const covering = levels.filter((level) => level !== main && isOnTop(level, main));
+  const rest = line.glyphs.filter((glyph) => !covering.some((level) => level.includes(glyph)));
+  return [rest, ...covering].map((glyphs) => ({
+    glyphs,
+    baseline: glyphs[0]!.baseline,
+    fontSize: glyphs.reduce((max, glyph) => Math.max(max, glyph.fontSize), 0),
+  }));
+}
+
+function linesToText(lines: Line[], pageIsRtl: boolean): string {
   let text = '';
   let previous: Line | undefined;
-  for (const line of merged) {
+  for (const line of lines) {
+    markRaisedNumbers(line);
     const lineText = lineToText(line.glyphs, line.fontSize, pageIsRtl);
     if (lineText === '') continue;
     if (previous) {
@@ -137,7 +321,118 @@ function readPage(pdfium: Pdfium, page: number): { text: string; letters: number
     text += lineText;
     previous = line;
   }
-  return { text, letters, unreadable };
+  return text;
+}
+
+/**
+ * Some programs correct a page by drawing a box over the old text and writing the new text on top, so the
+ * file has both. A box counts only when old and new letters are in the same place, because the PDF does not
+ * always say when a box is see-through or switched off.
+ */
+function withoutHidden(glyphs: PlacedGlyph[], covers: Cover[]): PlacedGlyph[] {
+  const isInside = (glyph: PlacedGlyph, cover: Cover) => {
+    const x = (glyph.left + glyph.right) / 2;
+    const [low, high] = glyph.middle;
+    return x > cover.left && x < cover.right && low > cover.bottom && high < cover.top;
+  };
+  const corrections = covers.filter((cover) => {
+    const inside = glyphs.filter((glyph) => glyph.char.trim() !== '' && isInside(glyph, cover));
+    // Letters are compared by the square of 4 points that their middle is in, which is less than most letters.
+    const placeOf = (glyph: PlacedGlyph, move = 0) => {
+      const y = (glyph.middle[0] + glyph.middle[1]) / 2;
+      return `${Math.round((glyph.left + glyph.right) / 8) + move} ${Math.round(y / 4)}`;
+    };
+    const later = inside.filter((glyph) => glyph.order > cover.order);
+    const places = new Set(later.flatMap((glyph) => [-1, 0, 1].map((move) => placeOf(glyph, move))));
+    return places.size > 0 && inside.some((glyph) => glyph.order < cover.order && places.has(placeOf(glyph)));
+  });
+  if (corrections.length === 0) return glyphs;
+  return glyphs.filter(
+    (glyph) => !corrections.some((cover) => glyph.order < cover.order && isInside(glyph, cover)),
+  );
+}
+
+/** Finds the solid rectangles of a page. */
+function findCovers(pdfium: Pdfium, page: number, memory: number): Cover[] {
+  const covers: Cover[] = [];
+  const view = () => new DataView(pdfium.HEAPU8.buffer, memory, 32);
+  const count = pdfium._FPDFPage_CountObjects(page);
+  for (let order = 0; order < count; order++) {
+    const object = pdfium._FPDFPage_GetObject(page, order);
+    if (pdfium._FPDFPageObj_GetType(object) !== PATH_OBJECT) continue;
+    // A clipped rectangle may hide less than its size says, so it is not used.
+    const clip = pdfium._FPDFPageObj_GetClipPath(object);
+    if (clip !== 0 && pdfium._FPDFClipPath_CountPaths(clip) > 0) continue;
+    if (!pdfium._FPDFPath_GetDrawMode(object, memory, memory + 4)) continue;
+    if (view().getInt32(0, true) === 0) continue; // only an outline
+    if (!pdfium._FPDFPageObj_GetFillColor(object, memory, memory + 4, memory + 8, memory + 12)) continue;
+    if (view().getUint32(12, true) !== 255 || pdfium._FPDFPageObj_HasTransparency(object)) continue;
+    if (!isUprightRectangle(pdfium, object, memory)) continue;
+    if (!pdfium._FPDFPageObj_GetBounds(object, memory, memory + 4, memory + 8, memory + 12)) continue;
+    const [left, bottom, right, top] = [0, 4, 8, 12].map((offset) => view().getFloat32(offset, true));
+    covers.push({ order, left: left!, bottom: bottom!, right: right!, top: top! });
+  }
+  return covers;
+}
+
+function isUprightRectangle(pdfium: Pdfium, path: number, memory: number): boolean {
+  const segments = pdfium._FPDFPath_CountSegments(path);
+  if (segments < 4 || segments > 5) return false;
+  const view = () => new DataView(pdfium.HEAPU8.buffer, memory, 32);
+  if (!pdfium._FPDFPageObj_GetMatrix(path, memory)) return false;
+  if (view().getFloat32(4, true) !== 0 || view().getFloat32(8, true) !== 0) return false; // turned
+  const points: { x: number; y: number }[] = [];
+  for (let i = 0; i < segments; i++) {
+    pdfium._FPDFPathSegment_GetPoint(pdfium._FPDFPath_GetPathSegment(path, i), memory, memory + 4);
+    points.push({ x: view().getFloat32(0, true), y: view().getFloat32(4, true) });
+  }
+  // Each side is horizontal or vertical, and all four corners are there.
+  const corners = new Set(points.map(({ x, y }) => `${x} ${y}`));
+  const widths = new Set(points.map(({ x }) => x));
+  const heights = new Set(points.map(({ y }) => y));
+  const sides = points.slice(1).every(({ x, y }, i) => (x === points[i]!.x) !== (y === points[i]!.y));
+  return corners.size === 4 && widths.size === 2 && heights.size === 2 && sides;
+}
+
+/** Turns small raised numbers into raised digits (²⁷), so that a footnote does not become part of a year. */
+function markRaisedNumbers(line: Line): void {
+  const glyphs = line.glyphs.filter((glyph) => glyph.char.trim() !== '').sort((a, b) => a.left - b.left);
+  const isAlike = (a: PlacedGlyph, b: PlacedGlyph) =>
+    Math.abs(a.baseline - b.baseline) < 0.5 && Math.abs(a.fontSize - b.fontSize) < 0.5;
+
+  for (let start = 0, end; start < glyphs.length; start = end) {
+    const first = glyphs[start]!;
+    end = start + 1;
+    while (end < glyphs.length && isAlike(first, glyphs[end]!)) end++;
+    const run = glyphs.slice(start, end);
+    // Other raised text, such as "(1)" or "th", is clear as it is.
+    if (!/^[0-9]+(?:[,\-–*]+[0-9]+)*[,*]*$/.test(run.map((glyph) => glyph.char).join(''))) continue;
+
+    const isRaisedFrom = (neighbour: PlacedGlyph | undefined, gap: number) =>
+      neighbour !== undefined &&
+      gap < neighbour.fontSize * 0.2 &&
+      first.fontSize < neighbour.fontSize * 0.8 &&
+      first.baseline - neighbour.baseline > neighbour.fontSize * 0.15;
+    const [previous, next] = [glyphs[start - 1], glyphs[end]];
+    if (
+      isRaisedFrom(previous, first.left - (previous?.right ?? 0)) ||
+      isRaisedFrom(next, (next?.left ?? 0) - run.at(-1)!.right)
+    ) {
+      for (const glyph of run) glyph.char = RAISED_DIGITS[Number(glyph.char)] ?? glyph.char;
+    }
+  }
+}
+
+/** Whether text is printed over other text, as a button that floats over the last line of a web page. */
+function isOnTop(glyphs: PlacedGlyph[], others: PlacedGlyph[]): boolean {
+  // Vowel points and accents are always on top of a letter.
+  const isLetter = (glyph: PlacedGlyph) => !/^[\s\p{M}]*$/u.test(glyph.char);
+  const letters = glyphs.filter(isLetter);
+  const covered = letters.filter((letter) =>
+    others.some((other) => isLetter(other) && overlaps(letter, other)),
+  );
+  // One or two can be a sign that touches a letter.
+  return covered.length > 2 && covered.length > letters.length * 0.3;
 }
 
 /**
@@ -154,7 +449,8 @@ function mergeNeighbours(lines: Line[]): Line[] {
     const neighbour = result.find(
       (other) =>
         Math.abs(other.baseline - line.baseline) < Math.min(other.fontSize, line.fontSize) * 0.3 &&
-        Math.max(left - other.right, other.left - right) < Math.max(other.fontSize, line.fontSize) * 1.2,
+        Math.max(left - other.right, other.left - right) < Math.max(other.fontSize, line.fontSize) * 1.2 &&
+        !isOnTop(visible, other.glyphs),
     );
     if (neighbour) {
       neighbour.glyphs = neighbour.glyphs.concat(line.glyphs);

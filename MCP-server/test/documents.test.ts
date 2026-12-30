@@ -6,6 +6,7 @@ import ExcelJS from 'exceljs';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import pptxgenModule from 'pptxgenjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { splitWords, toSearchText } from '../src/library/clean-text.ts';
 import { extractFile } from '../src/library/extract/index.ts';
 import { lineToText } from '../src/library/extract/visual-order.ts';
 import { startApp, tempFolder, type HitsView, type TestApp } from './helpers/app.ts';
@@ -107,17 +108,251 @@ describe('PDF', () => {
     }
   });
 
+  it('skips text that a solid box hides', async () => {
+    const line = (x: number, text: string) => `BT /F1 12 Tf ${x} 700 Td (${text}) Tj ET`;
+    const box = '1 1 1 rg 60 690 300 30 re f 0 0 0 rg';
+    const pages = [
+      { draw: `${line(72, 'Old words')} ${box} ${line(90, 'New words')}` },
+      { draw: `${box} ${line(72, 'On top of a box')}` },
+      { draw: `${line(72, 'Inside a frame')} 60 690 300 30 re S` },
+      { draw: `${line(72, 'Beside a box')} 1 1 1 rg 60 600 300 30 re f` },
+      { draw: `${line(72, 'Under a clipped box')} q 60 600 300 30 re W n ${box} Q` },
+    ];
+    const file = await app.addUpload('covered.pdf', makePdf(pages));
+    expect(await app.readAll(file.id)).toBe(
+      'New words\n\nOn top of a box\n\nInside a frame\n\nBeside a box\n\nUnder a clipped box\n\n',
+    );
+  });
+
+  it('keeps text that is under a shape but still visible, or that is not printed again', async () => {
+    const line = (y: number, text: string, more = '') => `BT /F1 12 Tf ${more} 72 ${y} Td (${text}) Tj ET`;
+    const box = '1 1 1 rg 60 690 300 30 re f 0 0 0 rg';
+    const pages = [
+      { draw: `${line(700, 'Struck out')} 60 703 300 0.6 re f ${line(650, 'Later')}` },
+      { draw: `${line(700, 'Struck out')} 60 702 300 1.5 re f ${line(702, '.')}` },
+      { draw: `${line(700, 'Not printed again')} ${box}` },
+      { draw: `${line(700, 'Beside new text')} ${box} BT /F1 12 Tf 250 700 Td (New) Tj ET` },
+      { draw: `${line(700, 'Text of a scan', '3 Tr')} ${box} ${line(702, '.', '0 Tr')}` },
+    ];
+    const file = await app.addUpload('visible.pdf', makePdf(pages));
+    const text = await app.readAll(file.id);
+    expect(text).toMatch(/^Struck out\n+Later\n/);
+    expect(text.replaceAll('.', '').match(/Struck out/g)).toHaveLength(2);
+    expect(text).toContain('Not printed again');
+    expect(text).toContain('Beside new text');
+    expect(text.replaceAll('.', '')).toContain('Text of a scan');
+  });
+
+  it('changes only raised numbers that touch the text before them', async () => {
+    const show = (size: number, rise: number, text: string) => `/F1 ${size} Tf ${rise} Ts (${text}) Tj`;
+    const page = (...parts: string[]) => ({ draw: `BT 72 700 Td ${parts.join(' ')} ET` });
+    const pages = [
+      page(show(12, 0, 'Law of 1968'), show(7, 4, '27,28')),
+      page(show(12, 0, 'Law of 1968'), show(7, 4, '27, 28')),
+      page(show(24, 0, 'Year '), show(12, 5, '2024 1500')),
+      page(show(24, 0, 'Title '), show(12, 0, 'of 1968'), show(7, 4, '27')),
+      page(show(12, 0, 'Table'), show(7, 4, '\\(1\\)')),
+    ];
+    const file = await app.addUpload('raised.pdf', makePdf(pages));
+    expect((await app.readAll(file.id)).trim().split(/\n+/)).toEqual([
+      'Law of 1968²⁷,²⁸',
+      expect.stringMatching(/^Law of 1968²⁷, ?²⁸$/),
+      'Year 2024 1500',
+      'Title of 1968²⁷',
+      'Table(1)',
+    ]);
+  });
+
+  it('keeps the spaces between slanted words', async () => {
+    // Letters that are slanted this much reach over the gap to the next word.
+    const slanted = (slant: number, y: number) =>
+      `BT /F1 12 Tf 1 0 ${slant} 1 72 ${y} Tm [(If the seller) -200 (proves it)] TJ ET`;
+    const draw = [slanted(0.25, 700), slanted(-0.25, 600)].join(' ');
+    const file = await app.addUpload('slanted.pdf', makePdf([{ draw }]));
+    expect((await app.readAll(file.id)).trim()).toBe('If the seller proves it\n\nIf the seller proves it');
+  });
+
+  it('reads sideways text, such as the labels of a chart', async () => {
+    const draw = [
+      'BT /F1 12 Tf 72 700 Td (Prices by month) Tj ET',
+      'BT /F1 6 Tf 0 1 -1 0 100 500 Tm (January 2023) Tj ET',
+      'BT /F1 6 Tf 0 1 -1 0 108 500 Tm (February) Tj ET',
+      'BT /F1 6 Tf 0 -1 1 0 300 560 Tm (In percent) Tj ET',
+      'BT /F1 12 Tf 72 400 Td (Source: the bank) Tj ET',
+    ].join(' ');
+    const file = await app.addUpload('chart.pdf', makePdf([{ draw }]));
+    expect((await app.readAll(file.id)).trim().split(/\n+/)).toEqual([
+      'Prices by month',
+      'Source: the bank',
+      'January 2023',
+      'February',
+      'In percent',
+    ]);
+  });
+
+  it('does not mix a line with the text of a button on top of it', async () => {
+    const at = (x: number, y: number, text: string) => `BT /F1 12 Tf ${x} ${y} Td (${text}) Tj ET`;
+    const draw = [
+      at(72, 100, 'The buyer keeps every right'),
+      at(72, 400, 'A line with a'),
+      at(180, 400, 'word'),
+      at(146, 400, 'bold'), // drawn later, in the gap that was left for it
+      at(100, 97, 'Get a price'),
+      at(72, 200, 'The seller must answer in time'),
+      at(100, 197, 'Call us now'), // directly after the line that it covers
+    ].join(' ');
+    const file = await app.addUpload('button.pdf', makePdf([{ draw }]));
+    expect((await app.readAll(file.id)).trim().split(/\n+/)).toEqual([
+      'The buyer keeps every right',
+      'A line with a bold word',
+      'Get a price',
+      'The seller must answer in time',
+      'Call us now',
+    ]);
+  });
+
+  it('reads text that is drawn twice only once', async () => {
+    const at = (x: number, y: number, text: string) => `BT /F1 12 Tf ${x} ${y} Td (${text}) Tj ET`;
+    const draw = [
+      at(72, 700, 'Year 2024'),
+      at(72, 600, '12'),
+      at(72, 500, '7'),
+      at(72, 400, 'A Bold book'),
+      at(98.7, 700.8, '2024'), // a little beside the first one, as a shadow
+      at(74.5, 601, '12'),
+      at(74.5, 501, '7'),
+      at(83.8, 400, 'Bold'),
+    ].join(' ');
+    const file = await app.addUpload('twice.pdf', makePdf([{ draw }]));
+    expect((await app.readAll(file.id)).trim().split(/\n+/)).toEqual(['Year 2024', '12', '7', 'A Bold book']);
+  });
+
+  it('keeps accents that are drawn after their letters, a little higher', async () => {
+    const accents = [80, 87, 93].map((x) => `BT /F2 12 Tf ${x} 701 Td (~) Tj ET`);
+    const draw = ['BT /F1 12 Tf 72 700 Td (resume) Tj ET', ...accents].join(' ');
+    const file = await app.addUpload('accents.pdf', makePdf([{ draw }]));
+    expect((await app.readAll(file.id)).match(/\u0301|[éśú]/g)).toHaveLength(3);
+  });
+
+  it('keeps the order of numbers on a page without words in an English document', async () => {
+    const file = await app.addUpload('numbers.pdf', makePdf(['Sales by year', '2023 2024 2025']));
+    expect(await app.readAll(file.id)).toContain('2023 2024 2025');
+  });
+
+  it('keeps a small raised number apart from the number before it', async () => {
+    const draw = (raised: string, after = '') =>
+      `BT /F1 12 Tf 72 700 Td (Law of 1968) Tj /F1 7 Tf 4 Ts (${raised}) Tj /F1 12 Tf 0 Ts (${after}) Tj ET`;
+    const pages = [{ draw: draw('27', ', page 3') }, { draw: draw('th') }];
+    const file = await app.addUpload('footnote.pdf', makePdf(pages));
+    expect(await app.readAll(file.id)).toBe('Law of 1968²⁷, page 3\n\nLaw of 1968th\n\n');
+    // Word search sees two numbers too.
+    expect(splitWords(toSearchText('Law of 1968²⁷'))).toEqual(['law', 'of', '1968', '27']);
+    expect(splitWords(toSearchText('חוק²⁷ ²⁷1968 5 m²'))).toEqual(['חוק', '27', '27', '1968', '5', 'm2']);
+  });
+
   it('rebuilds reading order from letter positions', () => {
     const draw = (visual: string) => [...visual].map((char, i) => ({ char, left: i * 5, right: i * 5 + 5 }));
     const read = (visual: string) => lineToText(draw(visual), 10, true);
     const reversed = (text: string) => [...text].reverse().join('');
     expect(read(`2026-03-15 ${reversed('בתאריך')}`)).toBe('בתאריך 2026-03-15');
+    // English and numbers in brackets.
+    expect(read(`(AAA) 0.08 :${reversed('שווייץ')}`)).toBe('שווייץ: 0.08 (AAA)');
+    expect(read(`)AAA( 0.08 :${reversed('שווייץ')}`)).toBe('שווייץ: 0.08 (AAA)');
+    expect(read(`(AAA( 0.08 :${reversed('שווייץ')}`)).toBe('שווייץ: 0.08 (AAA)');
+    expect(read(`(Stress Scale) DASS ${reversed('מדד')}`)).toBe('מדד DASS (Stress Scale)');
+    expect(read(`${reversed('כלי')} ,(Anxiety and Stress Scale)`)).toBe('(Anxiety and Stress Scale), כלי');
+    expect(read(`Smith (2020) ${reversed('לפי')}`)).toBe('לפי Smith (2020)');
+    expect(read(`Smith )2020( ${reversed('לפי')}`)).toBe('לפי Smith (2020)');
+    expect(read('The Journal, 29)3(, 3–30.')).toBe('The Journal, 29(3), 3–30.');
+    for (const line of [
+      '$(this).find(',
+      'foo(a).bar(b,',
+      'log(x)+log(',
+      '(Smith, 2020),(Jones',
+      'y).find(',
+    ]) {
+      expect(lineToText(draw(line), 10, false)).toBe(line);
+    }
+    expect(read(`(Smith (2020)) ${reversed('לפי')}`)).toBe('לפי (Smith (2020))');
+    for (const english of ['(Smith (2020), p. 5)', '(see Smith (2020) and Jones)', '(f(x) = 5)']) {
+      expect(read(`${english} ${reversed('לפי')}`)).toBe(`לפי ${english}`);
+    }
+    expect(read('above) and (below')).toBe('above) and (below'); // two sentences that go on in other lines
+    // A row with only numbers has the same order as the Hebrew rows of its table, so a value keeps its year.
+    expect(read('2025 2024 2023')).toBe('2023 2024 2025');
+    expect(read('(0.103) -1.43*** 02-567-1818')).toBe('02-567-1818 -1.43*** (0.103)');
+    expect(lineToText(draw('2025 2024 2023'), 10, false)).toBe('2025 2024 2023');
+    // The sign and the stars of a number in a table stay on their side.
+    expect(read(`-7.1 2,921 ${reversed('לוד')}`)).toBe('לוד 2,921 -7.1');
+    expect(read(`-0.73*** 0.07* −5% ${reversed('כרייה')}`)).toBe('כרייה −5% 0.07* -0.73***');
+    // Here the sign belongs to the text.
+    expect(read(`2025 -2023 ${reversed('שנים')}`)).toBe('שנים 2023- 2025'); // a range over two lines
+    expect(read(`−2010 45 ${reversed('לפי')}`)).toBe('לפי 45 −2010');
+    expect(read(`(-2015) ${reversed('לפי')}`)).toBe('לפי (-2015)');
+    expect(read('2 + 3 = 5')).toBe('2 + 3 = 5');
+    expect(read(`${reversed('ימים')} 18-${reversed('ל')}`)).toBe('ל-18 ימים');
+    expect(read(`${reversed('ג')}-5 ${reversed('סעיף')}`)).toBe('סעיף 5-ג');
+    expect(read(`5555* ${reversed('חייגו')}`)).toBe('חייגו *5555');
+    expect(read(`5%–4% ${reversed('סביב')}`)).toBe('סביב 4%–5%');
+    expect(read(`20 - 10 ${reversed('גיל')}`)).toBe('גיל 10 - 20');
     expect(read(`.12.5% ${reversed('עלה ב')}`)).toBe('עלה ב 12.5%.');
     expect(read(`${reversed('שנים')} 7 ${reversed('עד')} 5 ${reversed('בין')}`)).toBe('בין 5 עד 7 שנים');
     expect(read(`Windows 11 ${reversed('מערכת')}`)).toBe('מערכת Windows 11');
     // Some programs store brackets as they look and some as they were typed.
     expect(read(`(${reversed('סוף')})`)).toBe('(סוף)');
     expect(read(`)${reversed('סוף')}(`)).toBe('(סוף)');
+    // Some use both ways in one line, so the text around each bracket decides.
+    expect(read(`(21.9%) ${reversed('ובצפון')} ,)26.0%( ${reversed('במרכז')}`)).toBe(
+      'במרכז (26.0%), ובצפון (21.9%)',
+    );
+    expect(read(`)14-83 ${reversed('טווח')} ;35 ${reversed('חציון')})`)).toBe('(חציון 35; טווח 14-83)');
+    expect(read(`)${reversed('ג')}(-${reversed('ו')} )${reversed('א')})4 ${reversed('סעיף')}`)).toBe(
+      'סעיף 4(א) ו-(ג)',
+    );
+    expect(read(`(2)(${reversed('א')})4 ${reversed('סעיף')}`)).toBe('סעיף 4(א)(2)');
+    expect(read(`(2()${reversed('א')})4 ${reversed('סעיף')}`)).toBe('סעיף 4(א)(2)');
+    expect(read(`()main ${reversed('הפונקציה')}`)).toBe('הפונקציה main()');
+    expect(read(')16%(')).toBe('(16%)');
+    // Lines that were right stay as they are.
+    expect(read(`.("${reversed('כביסה')} / ${reversed('שירות')}" ,"(${reversed('אורחים')})`)).toBe(
+      '(אורחים)", "שירות / כביסה").',
+    );
+    expect(read(')')).toBe(')');
+    expect(read(`${reversed('להלן')} () ${reversed('ראה')}`)).toBe('ראה () להלן');
+    expect(read(`,\u200f(${reversed('חוקר')})`)).toBe('(חוקר)\u200f,');
+    expect(read(`${reversed('שדה')}) ${reversed('ומזהה')} )...P02) ${reversed('הזוג')}`)).toBe(
+      'הזוג (P02...) ומזהה (שדה',
+    );
+    expect(read(`${reversed('א')})4 ${reversed('סעיף')} ${reversed('ראה')})`)).toBe('(ראה סעיף 4(א');
+    for (const code of [
+      '()',
+      'f(1) ()',
+      '})();',
+      'main() {',
+      '} else {',
+      'if (foo(bar) {',
+      'print(f(x',
+      'author={Hatam,',
+    ]) {
+      expect(read(code)).toBe(code);
+    }
+    const many = `${reversed('א')}(`.repeat(2000);
+    const start = performance.now();
+    read(many);
+    expect(performance.now() - start).toBeLessThan(500);
+    // A bracket whose pair is on another line stays as it is.
+    expect(read(`(${reversed('ג')}) ${reversed('או')} (${reversed('סוף')}`)).toBe('סוף) או (ג)');
+    // A raised number is a footnote of what comes before it, or a power.
+    expect(read(`²⁷1968 ${reversed('משנת')}`)).toBe('משנת 1968²⁷');
+    expect(read(`²⁷,²⁸1968 ${reversed('משנת')}`)).toBe('משנת 1968²⁷,²⁸');
+    // The rest of a sentence, on its own line.
+    expect(['²⁷1968', '²⁷1,968', '²⁷12.5', '.²⁷1965-1968'].map(read)).toEqual([
+      '1968²⁷',
+      '1,968²⁷',
+      '12.5²⁷',
+      '1965-1968²⁷.',
+    ]);
+    expect(read(`10⁶ ${reversed('בערך')}`)).toBe('בערך 10⁶');
     expect(read('Plain English (v2)')).toBe('Plain English (v2)');
   });
 });
