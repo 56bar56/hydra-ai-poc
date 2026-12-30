@@ -14,6 +14,7 @@
       "api": "claude",
       "baseUrl": "https://api.anthropic.com",
       "name": "claude-opus-5-6",
+      "contextTokens": 100000,
       "options": {
         "output_config": { "effort": "medium" },
         "betas": ["server-side-fallback-2026-07-01"],
@@ -25,13 +26,15 @@
       "api": "openai",
       "baseUrl": "https://api.openai.com/v1",
       "name": "gpt-6.3-astra",
+      "contextTokens": 100000,
       "tools": false
     },
     {
       "label": "Gemini",
       "api": "openai",
       "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
-      "name": "gemini-3.8-flash"
+      "name": "gemini-3.8-flash",
+      "contextTokens": 100000
     }
   ],
   "allowedTools": ["search_files", "list_files"],

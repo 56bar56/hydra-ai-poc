@@ -10,7 +10,7 @@ UI ──> agent ⇄ model (Ollama)
 
 For each question, the agent:
 
-1. Searches the files through the MCP server.
+1. Searches the files through the MCP server. The model gets the 4 best passages, or fewer when they do not fit in its context. For a follow-up question, it searches twice.
 2. Gives the model the question and the text that was found, as numbered sources. The model can search again with other words.
 3. Streams the answer to the UI, and adds the source behind each `[1]`. Brackets inside code stay as they are. When the model searches again, only its last step decides whether an answer was found.
 
@@ -74,6 +74,7 @@ The address must be on this computer or its network. If it is wrong, only this m
 | `name` | The name of the model on that server |
 | `options` | Extra fields for each model call. `max_tokens` includes the model's thinking. An answer that reaches it fails with an error |
 | `tools` | Set it to `false` if the model can't use tools. It then answers from the first search only |
+| `contextTokens` | How much the model can read and write for one question, by default 8192, and never less. The agent gives it fewer passages to fit in this. A higher number needs a model with that context |
 | `api` | Only for online models: `claude`, or `openai` for every OpenAI-compatible API |
 
 - **Online models get the user's questions and parts of their files.** The UI says so before it connects. For a closed network, set `onlineModels` to `[]`.
@@ -82,7 +83,7 @@ The address must be on this computer or its network. If it is wrong, only this m
 - ChatGPT has `"tools": false` because OpenAI's newest models can't use tools through this API.
 - Claude's `fallbacks` option lets another Claude model answer when the first one refuses. Remove it together with `betas` if you don't want that.
 
-**To replace the built-in model** with Docker, set `CHAT_MODEL` in `.env`, see [docker/README.md](../docker/README.md#change-the-model). Without Docker, change the `FROM` line in `Modelfile` and run `ollama create` again.
+**To replace the built-in model** with Docker, set `CHAT_MODEL` in `.env`, see [docker/README.md](../docker/README.md#change-the-model). On a Mac, it can [use the graphics chip](../docker/README.md#use-the-graphics-chip-of-a-mac). Without Docker, change the `FROM` line in `Modelfile` and run `ollama create` again.
 
 ## Good to know
 

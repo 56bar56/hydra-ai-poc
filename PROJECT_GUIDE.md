@@ -30,7 +30,7 @@ This is a POC for a local demo.
 | API for chat and token usage | Implemented in the agent loop; needs team review |
 | Agent loop | First version works with a local model. Users can also choose other models |
 | Docker Compose | Works for the UI, agent, MCP server, PostgreSQL and model. One extra command [loads demo documents](docker/README.md#load-the-demo-documents). See [docker/README.md](docker/README.md) |
-| Score with test questions | Works, with [25 questions](docker/score/README.md). On 30 December 2026, 13 of the 20 answerable ones were correct, and 15 in a second run, after a test question was corrected. The target is 16. All 5 unanswerable ones were correct both times. The model ran on the Mac outside Docker, and Claude wrote most of the marks after a person looked at the answers. See [the scores](docker/score/scores/README.md) |
+| Score with test questions | Works, with [25 questions](docker/score/README.md). On 30 December 2026, 13 of the 20 answerable ones were correct, and 15 in a second run, after a test question was corrected. The target is 16. All 5 unanswerable ones were correct both times. A third run, after a change to the app, had 16 and again all 5, so it reaches the target with nothing to spare. The model ran on the Mac outside Docker, and Claude wrote most of the marks after a person looked at the answers. See [the scores](docker/score/scores/README.md) |
 | DB | The PostgreSQL store works and is the default. Our copies of the original files are in a folder that belongs to the database |
 
 Owners are listed in the [README](README.md#parts). Add your name when you take a part.
@@ -45,7 +45,7 @@ Owners are listed in the [README](README.md#parts). Add your name when you take 
 - The chat model is chosen in a **config file**. Any server with an OpenAI-compatible completions API should work.
 - The **agent loop is its own service**, separate from the MCP server. It cannot run in the browser, which can't read the config file safely and would expose the model's API key.
 - The browser uses one address. The web server sends `/api/chat`, `/api/usage` and `/api/models` to the agent, and the rest of `/api` to the MCP server.
-- With Docker, the models run in **Ollama**, as part of Docker Compose.
+- With Docker, the models run in **Ollama**, as part of Docker Compose. On a Mac, one setting moves only the chat model to an Ollama on the Mac itself, because Docker cannot use the graphics chip. See [docker/README.md](docker/README.md#use-the-graphics-chip-of-a-mac).
 - The **MCP server reads the documents itself**, without a separate Python service. How it reads Hebrew PDFs is in [its spec](MCP-server/docs/spec.md#hebrew).
 - Supported files: `.docx`, `.xlsx`, `.pdf`, `.md`, `.pptx`.
 - Hebrew and English are both supported, in the interface and in the documents.
@@ -61,7 +61,7 @@ Owners are listed in the [README](README.md#parts). Add your name when you take 
 
 ## Open questions
 
-1. **Which computer runs the demo?** Until this is decided, assume a Mac with an M2 Pro and 32 GB. Docker on a Mac can't use the graphics chip, so answers are slower there. The computer limits which model we can use, and small models can be weak at Hebrew and at calling tools, so test this early.
+1. **Which computer runs the demo?** Until this is decided, assume a Mac with an M2 Pro and 32 GB. Docker on a Mac can't use the graphics chip, so the chat model runs outside Docker there. The computer limits which model we can use, and small models can be weak at Hebrew and at calling tools, so test this early.
 
 ## How a question gets answered
 
@@ -141,7 +141,7 @@ The UI has no fake data. Chat and token usage need the [agent](agent/README.md).
 
 ## The demo should show
 
-These targets are adapted from the [original spec](docs/original-spec/spec.md):
+The steps, the exact questions and the expected answers are in the [demo script](docs/presentation/demo-script.md). These targets are adapted from the [original spec](docs/original-spec/spec.md):
 
 - A 50-page PDF is ready within 2 minutes.
 - An answer starts within 3 seconds. This target assumed a cloud model, so check it against the local one.

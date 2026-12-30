@@ -1,0 +1,10 @@
+# Lets the chat model use the graphics chip of a Mac, which Docker cannot reach. The model then runs in an
+# Ollama on the Mac itself. To turn it on, set COMPOSE_FILE in .env. See docker/README.md.
+services:
+  agent:
+    environment:
+      AGENT_MODEL_URL: http://host.docker.internal:11434/v1
+      AGENT_MODEL_LABEL: ${CHAT_MODEL:-Qwen3 4B} (Mac GPU)
+  models:
+    environment:
+      CHAT_OLLAMA: host.docker.internal:11434
