@@ -2,7 +2,7 @@
 
 The 10 documents of [docker/demo/documents.json](../../docker/demo/documents.json), checked on 2026-12-29. This is ticket 13 and [issue #39](https://github.com/56bar56/hydra-ai-poc/issues/39). The links and licences are in the list.
 
-**A person compared** samples of the 6 PDFs with the original pages on 2026-12-29. Their verdict: the Hebrew is read well but not perfectly. What they found is below, as fixed or as left. **Not done yet:** the same for the Word, PowerPoint and Excel files, and for the pages that were fixed after it.
+**A person looked at** samples of the 6 PDFs next to the original pages on 2026-12-29, and reported faults in 5 of them. None was reported in the Air Navigation Law. Their verdict: the Hebrew is read well but not perfectly. What they found is below, as fixed or as left. **Not done yet:** the same for the PowerPoint and Excel files, and for the pages that were fixed after it. No person compared the two Word files, but their words are the same and in the same order as in a second program (`textutil`), except symbols in formulas, which that program leaves out.
 
 | Document | Type | Length | Language | Topic | A person compared |
 |---|---|---|---|---|---|
@@ -64,7 +64,7 @@ Do not use these parts for test questions.
 
 - **Tables:** each row is right, but it does not say which column a number belongs to, and a heading of several lines is far from its column. Page 40 of the AI report is an example. The app also shows the signs of a number on the wrong side in a Hebrew row (`***0.67-`), although the saved text is right.
 - **Text inside pictures:** it is not read, and the document gets no warning when the page also has other text. Page 1 and most charts of the construction report are pictures. OCR is out of scope in the project guide.
-- **A Picture of the Nation:** the labels of a chart are read apart from its values. The title on pages 1 and 117 has no spaces.
+- **A Picture of the Nation:** the labels of a chart are read apart from its values. On page 18 some numbers of the chart are still there twice, and one axis has `66` for 6. The title on pages 1 and 117 has no spaces.
 - **Natural Gas Market Law:** its text comes from a scan. A few letters are wrong, stains became dots and commas, notes from the margin come after the text or are joined to lines, and 3 footnote numbers are part of a year (pages 2 and 29).
 - **Housing defects index:** a floating button is still mixed into one line on pages 21, 23 and 37.
 - **Knesset protocol:** the file has internal tags, such as `<< נושא >>`, and they are in the text.
