@@ -2,7 +2,7 @@
 
 For the person who gives the demo. It takes 5 minutes, in the middle of the 20-minute [presentation](slides.md). This is [issue #44](https://github.com/56bar56/hydra-ai-poc/issues/44).
 
-**Status: the questions work, but nobody has rehearsed the demo yet.** The expected answers were taken from the documents themselves. On 2026-12-30 the running app was asked the questions [through its API](#what-the-app-answered), with internet on. The upload, the citation clicks and the whole demo without internet are not tried. Run it from start to finish without internet, and fill in [the rehearsals](#rehearsals), before you rely on it.
+**Status: the questions work, but nobody has rehearsed the demo yet.** The expected answers were taken from the documents themselves. On 2026-12-30 the running app was asked the questions [through its API](#what-the-app-answered), with internet on. A script then went through [the whole demo in the interface](#the-whole-demo-in-the-interface), also with internet on. No person has done it with a timer and without internet. Run it from start to finish without internet, and fill in [the rehearsals](#rehearsals), before you rely on it.
 
 ## Before the demo
 
@@ -11,9 +11,9 @@ The day before:
 1. Start the app from the version that you will show, and [load the demo documents](../../docker/README.md#load-the-demo-documents). Do this with internet, and wait until all 10 are `מוכן`.
 2. Look at the whole library on the **מסמכים** screen. It must have only the demo documents, because everything in it is on the screen and in the recording. Removing a document cannot be undone, so first check that you still have the original.
 3. Download `התחלות וגמר בנייה 2025.pdf` from that screen, with the arrow in its row. Then remove it from the library, because step 1 of the demo adds it live. Finish all scoring first: the score needs all 10 documents.
-4. Record the backup video, with the same questions.
+4. Rehearse the whole demo.
 
-The recording and every rehearsal add the document again. **Remove it from the library after each one**, or the app says that it is already there.
+Every rehearsal adds the document again. **Remove it from the library after each one**, or the app says that it is already there.
 
 10 minutes before:
 
@@ -22,7 +22,7 @@ The recording and every rehearsal add the document again. **Remove it from the l
 3. Choose the model that was scored, with the button at the top. The built-in model comes back after each restart of the agent.
 4. Ask one question that is not in the demo, because the first one also waits for the model to load. Then delete that chat.
 5. Check that `התחלות וגמר בנייה 2025.pdf` is not in the library.
-6. Open the folder with the downloaded PDF, the slides and the backup video.
+6. Open the folder with the downloaded PDF, and the slides.
 
 **Do not run `docker compose --profile demo up -d` after step 3 of the day before.** It brings the removed document back.
 
@@ -93,12 +93,12 @@ It shows that the new document can already be used. Ask it if there is time:
 
 | Problem | What to do |
 |---|---|
-| No first word after 60 seconds | Go to the backup video at that step. Do not repair on stage |
+| No first word after 60 seconds | Show the screenshot on the demo slide, and go on. Do not repair on stage |
 | The answer is wrong or has the wrong source | Say so and open the source. That is why it is there |
-| `מודל השפה לא זמין כרגע` | Ask once more. If it fails again, go to the video |
+| `מודל השפה לא זמין כרגע` | Ask once more. If it fails again, go on with the slides |
 | The new document is not ready after a minute | Go on, and leave out the spare question |
 
-**With the built-in model in Docker on the Mac, this does not fit in 5 minutes.** The first words of the 3 sample questions took 67, 10 and 84 seconds ([issue #53](https://github.com/56bar56/hydra-ai-poc/issues/53)), and a follow-up searches twice. Use a model on the graphics chip, or show the video.
+**With the built-in model in Docker on the Mac, this does not fit in 5 minutes.** The first words of the 3 sample questions took 67, 10 and 84 seconds ([issue #53](https://github.com/56bar56/hydra-ai-poc/issues/53)), and a follow-up searches twice. Use a model on the graphics chip.
 
 ## What the app answered
 
@@ -113,6 +113,21 @@ On 2026-12-30, the questions above were asked twice through the app's API, with 
 | Spare | 3.9 s | 0.2 to 0.3 s |
 
 Expect the first column in the demo, up to about 10 seconds. A question is only fast again while the model still remembers it.
+
+### The whole demo in the interface
+
+On 2026-12-30, on commit `51dafa9`, a script did every step in a real browser: the upload, the questions and the citations. The library had only the demo documents. All steps worked, with about 80 seconds of waiting together:
+
+| Step | Wait |
+|---|---|
+| Upload, until `מוכן` | 17 s |
+| Question 1, the whole answer | 8 s |
+| Question 2 | **27 s**. Talk about the follow-up while you wait |
+| Question 3 | 3 s |
+| Question 4 | 6 s |
+| Spare question | 5 s |
+
+The browser asked for nothing outside the computer. This is not a test with Wi-Fi off.
 
 ## Rehearsals
 
