@@ -2,7 +2,7 @@
 
 For the person who gives the presentation of [issue #44](https://github.com/56bar56/hydra-ai-poc/issues/44). The demo in the middle has its own [script](demo-script.md).
 
-10 slides in Hebrew. The details are in the notes of each slide. They are not in this repo. The times planned in the notes are 18 minutes together, 3 more than the 15 minutes of the talk, so something must be shortened:
+10 slides in Hebrew. The details are in the notes of each slide. They are not in this repo. The times planned in the notes are 18 minutes together. That fits the 15 to 20 minutes of the issue, but the notes of slide 1 promise a quarter of an hour, so shorten something or change that note:
 
 | Slide | Minutes |
 |---|---|
@@ -19,7 +19,7 @@ For the person who gives the presentation of [issue #44](https://github.com/56ba
 
 ## Before presenting
 
-- Slide 8 has the score of [run 3](../../docker/score/scores/2026-12-30-run-3.md): 16 of 20, 5 of 5, and 7.8 seconds to the first word. If the model or the setup changes, run [the score](../../docker/score/README.md) again and change this slide.
+- Slide 8 has the score of [run 3](../../docker/score/scores/2026-12-30-run-3.md): 16 of 20, 5 of 5, and 7.8 seconds to the first word. If the model or the setup changes, run [the score](../../docker/score/README.md) again, and change this slide and the notes of slide 9.
 - Slides 5 and 6 say that the model gets up to 10 passages. This is `MAX_SOURCES` in [`agent.ts`](../../agent/src/agent.ts). Change them together.
 - Give the demo with the model that was scored, `Qwen3 4B (Mac GPU)`.
 - Slides 6, 8 and 9 name the model of the demo. Change them if it uses another one.
