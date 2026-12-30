@@ -88,12 +88,14 @@ The app cannot know if a picture has text in it. It warns about a picture that:
 
 In Word there are no pages, so the size is compared with the page size, and pictures behind the text are left out. PowerPoint and Word can also mark a picture as decoration.
 
+The readers were run on the 10 demo documents on 2026-12-30, and an AI agent looked at the 14 pictures that got a warning. No person has compared them.
+
 | Document | Warning |
 |---|---|
-| Construction in 2025 | 12 pictures on pages 1–5 and 8–11. All are charts or tables |
-| Introduction to engineering ethics | 1 picture on slide 14, a screenshot with text |
+| Construction in 2025 | 12 pictures on pages 1–5 and 8–11: charts 1 to 10, and 2 overviews with numbers on pages 1 and 2 |
+| Introduction to engineering ethics | 1 picture on slide 14: a photo beside the text of an event |
 | Housing defects index 2026 | 1 picture on page 1, a photo without text |
 | Natural Gas Market Law | No text on page 33. The other 32 scanned pages have their text |
-| The other documents with pictures or charts | None |
+| The other 6 documents | None. The practicum paper has 3 charts made in Word, which are missed |
 
-**What it misses:** charts that are drawn with lines instead of a picture, charts in Word and PowerPoint, small pictures, a picture that is cut into strips, and pictures in Excel. A large photo gives a warning although it has no text.
+**What it misses:** charts that are drawn with lines instead of a picture, charts made in Word and PowerPoint, small pictures, a picture that is cut into strips, a picture that fills a shape, pictures in the notes of a Word document, and pictures in Excel. A large photo gives a warning although it has no text.

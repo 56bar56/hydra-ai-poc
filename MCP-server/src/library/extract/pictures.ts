@@ -4,13 +4,15 @@ import type { Location, Warning } from '../types.ts';
 // from the demo documents, see docs/hebrew-pdf-check.md.
 
 /** A smaller picture is a logo, an icon, a portrait or a line. The smallest chart we saw takes 17% of its page. */
-const MIN_SHARE = 0.1;
+export const MIN_SHARE = 0.1;
 /** With more letters on it, a picture is a background, or a scan that already has its text. */
 const MAX_LETTERS = 20;
 
 export interface Picture {
   /** The same for each use of one picture in a document. */
   key: string;
+  /** The page, the slide, or in Word the place in the document. A picture in more than one is a logo. */
+  place: number;
   /** Which part of the page or slide it covers, from 0 to 1. */
   share: number;
   /** How many letters of the document lie on it. */
@@ -23,10 +25,8 @@ export function warnAboutPictures(
   pictures: Picture[],
   skip: (location: Location) => boolean = () => false,
 ): Warning[] {
-  const places = new Map<string, Set<string>>();
-  for (const { key, location } of pictures) {
-    places.set(key, (places.get(key) ?? new Set()).add(JSON.stringify(location)));
-  }
+  const places = new Map<string, Set<number>>();
+  for (const { key, place } of pictures) places.set(key, (places.get(key) ?? new Set()).add(place));
   const unread = pictures.filter(
     ({ key, share, letters, location }) =>
       share >= MIN_SHARE && letters <= MAX_LETTERS && places.get(key)!.size === 1 && !skip(location),
@@ -44,18 +44,23 @@ export function warnAboutPictures(
 }
 
 const MAX_LISTED = 20;
+const MAX_NAME = 80;
 
 /** The places as the end of a sentence, such as ": page 1, page 4". */
 export function listPlaces(locations: Location[]): string {
   const names = locations.flatMap((location) => {
     if (location.kind === 'page') return `page ${location.page}`;
     if (location.kind === 'slide') return `slide ${location.slide}`;
-    return location.kind === 'section' && location.headings.length > 0 ? location.headings.join(' > ') : [];
+    return location.kind === 'section' && location.headings.length > 0
+      ? shorten(location.headings.join(' > '))
+      : [];
   });
   if (names.length === 0) return '';
   const more = names.length - MAX_LISTED;
   return `: ${names.slice(0, MAX_LISTED).join(', ')}${more > 0 ? ` and ${more} more` : ''}`;
 }
+
+const shorten = (name: string) => (name.length > MAX_NAME ? `${name.slice(0, MAX_NAME)}…` : name);
 
 /** Each page, slide or heading once. */
 function unique(locations: Location[]): Location[] {

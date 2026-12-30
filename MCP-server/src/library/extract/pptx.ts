@@ -21,14 +21,15 @@ export async function extractPptx(path: string): Promise<Extraction> {
 
     const sections: ExtractedSection[] = [];
     const pictures: Picture[] = [];
+    const layouts = new Map<string, Shape[]>();
     for (const [index, slide] of slides.entries()) {
       const lines = await readLines(office, slide);
       const parts = await office.relations(slide);
-      for (const picture of await readPictures(office, slide, size)) {
+      for (const picture of await readPictures(office, slide, size, layouts)) {
         const part = parts.get(picture.relation)?.target;
         if (!part) continue; // a link to a picture outside the file
         const key = office.contentKey(part);
-        pictures.push({ ...picture, key, location: { kind: 'slide', slide: index + 1 } });
+        pictures.push({ ...picture, key, place: index, location: { kind: 'slide', slide: index + 1 } });
       }
       const notes = [...parts.values()].find((part) => part.type === 'notesSlide');
       const noteLines = notes && office.has(notes.target) ? await readLines(office, notes.target) : [];
@@ -101,17 +102,19 @@ interface Shape {
   letters: number;
   relation: string;
   isDecoration: boolean;
+  /** The part of the layout that it fills. */
+  placeholder?: { index: string; type: string };
 }
 
 const SHAPES = new Set(['sp', 'pic', 'graphicFrame', 'grpSp']);
 
-/** The pictures of one slide. Those of its layout are not in it, and they are only decoration. */
-async function readPictures(office: OfficePackage, slide: string, size: Box) {
+/** The shapes of a slide, a layout or a master. */
+async function readShapes(office: OfficePackage, part: string): Promise<Shape[]> {
   const shapes: Shape[] = [];
   const open: Shape[] = [];
   let inText = false;
   let transform: { box: Box; inner: Box } | undefined;
-  await office.read(slide, {
+  await office.read(part, {
     open(name, attributes) {
       const shape = open.at(-1);
       const x = Number(attributes.x ?? attributes.cx);
@@ -124,6 +127,8 @@ async function readPictures(office: OfficePackage, slide: string, size: Box) {
       else if (transform && name === 'chExt') transform.inner = { ...transform.inner, width: x, height: y };
       else if (name === 't') inText = true;
       else if (!shape) return;
+      else if (name === 'ph')
+        shape.placeholder = { index: attributes.idx ?? '', type: attributes.type ?? '' };
       else if (name === 'blip') shape.relation = attributes.embed ?? '';
       // Marked in PowerPoint as decoration, for people who use a screen reader.
       else if (name === 'decorative') shape.isDecoration = attributes.val === '1';
@@ -146,18 +151,71 @@ async function readPictures(office: OfficePackage, slide: string, size: Box) {
       }
     },
   });
+  return shapes;
+}
+
+/** The pictures of one slide. Those of its layout are not in it, and they are only decoration. */
+async function readPictures(office: OfficePackage, slide: string, size: Box, layouts: Map<string, Shape[]>) {
+  const shapes = await readShapes(office, slide);
+  const layout = await readLayouts(office, slide, layouts);
+  for (const shape of shapes) shape.box ??= findPlaceholder(shape, layout)?.box;
 
   return shapes
     .filter(({ kind, relation, isDecoration }) => kind === 'pic' && relation !== '' && !isDecoration)
     .map(({ relation, box }) => {
-      const share = box ? (box.width * box.height) / (size.width * size.height) : 0;
+      // Without a size it is probably large, because someone chose a layout for it.
+      const seen = box ? onSlide(box, size) : size;
+      const share = (seen.width * seen.height) / (size.width * size.height) || 0;
       const letters = shapes
+        // Text without a known place is probably on a picture that fills the slide.
         .filter(
           (shape) => shape.kind !== 'pic' && (shape.box ? box && isInside(shape.box, box) : share > 0.8),
         )
         .reduce((sum, shape) => sum + shape.letters, 0);
-      return { relation, share: Math.min(share, 1), letters };
+      return { relation, share, letters };
     });
+}
+
+/** The shapes that decide where the empty places of a slide are: first its layout, then the master. */
+async function readLayouts(
+  office: OfficePackage,
+  slide: string,
+  known: Map<string, Shape[]>,
+): Promise<Shape[]> {
+  const target = async (part: string, type: string) =>
+    [...(await office.relations(part)).values()].find((relation) => relation.type === type)?.target;
+  const layout = await target(slide, 'slideLayout');
+  if (!layout || !office.has(layout)) return [];
+  let shapes = known.get(layout);
+  if (!shapes) {
+    const master = await target(layout, 'slideMaster');
+    shapes = await readShapes(office, layout);
+    if (master && office.has(master)) shapes = [...shapes, ...(await readShapes(office, master))];
+    known.set(layout, shapes);
+  }
+  return shapes;
+}
+
+function findPlaceholder({ placeholder }: Shape, layout: Shape[]): Shape | undefined {
+  if (!placeholder) return undefined;
+  const { index, type } = placeholder;
+  const withBox = layout.filter((shape) => shape.box && shape.placeholder);
+  return (
+    withBox.find((shape) => index !== '' && shape.placeholder!.index === index) ??
+    withBox.find((shape) => shape.placeholder!.type === type)
+  );
+}
+
+/** The part of a picture that is on the slide. */
+function onSlide(box: Box, size: Box): Box {
+  const x = Math.max(0, box.x);
+  const y = Math.max(0, box.y);
+  return {
+    x,
+    y,
+    width: Math.max(0, Math.min(size.width, box.x + box.width) - x),
+    height: Math.max(0, Math.min(size.height, box.y + box.height) - y),
+  };
 }
 
 const NO_BOX: Box = { x: 0, y: 0, width: 0, height: 0 };

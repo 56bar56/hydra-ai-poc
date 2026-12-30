@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import * as docx from 'docx';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import pptxgenModule from 'pptxgenjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { extractFile } from '../src/library/extract/index.ts';
@@ -72,6 +73,36 @@ describe('PDF', () => {
     expect(await read(text('One') + same, text('Two') + same)).toEqual([]);
   });
 
+  it('warns about a page whose picture cannot be drawn', async () => {
+    expect(await read(text('Start'), 'q 500 0 0 600 50 50 cm /I Do Q')).toEqual([
+      expect.objectContaining({ code: 'NO_TEXT', locations: [{ kind: 'page', page: 2 }] }),
+    ]);
+  });
+
+  it('still reads a document with a page that cannot be drawn', async () => {
+    const pdf = makePdf([{ draw: text('Start') }, { draw: '1 1 5 5 re f' }]).toString('latin1');
+    const at = pdf.lastIndexOf('[0 0 612 792]');
+    const odd = `${pdf.slice(0, at)}[0 0 99999 1]${pdf.slice(at + 13)}`;
+    expect(await warningsOf('pdf', Buffer.from(odd, 'latin1'))).toEqual([
+      expect.objectContaining({ code: 'NO_TEXT' }),
+    ]);
+  });
+
+  it('measures only the part of a cropped picture that can be seen', async () => {
+    const crop = (width: number) => `q 100 100 ${width} 300 re W n ${picture(0, 0, 612, 792)}Q `;
+    expect(await read(text('Icon') + crop(60))).toEqual([]);
+    expect(await read(text('Chart') + crop(400))).toEqual(unread(1, { kind: 'page', page: 1 }));
+  });
+
+  it('does not take two pictures without compression for the same one', async () => {
+    const raw = (letter: string) =>
+      `q 400 0 0 300 100 100 cm BI /W 64 /H 64 /BPC 8 /CS /G ID ${letter.repeat(64 * 64)} EI Q `;
+    expect(await read(text('One') + raw('a'), text('Two') + raw('b'))).toEqual(
+      unread(2, { kind: 'page', page: 1 }, { kind: 'page', page: 2 }),
+    );
+    expect(await read(text('One') + raw('a'), text('Two') + raw('a'))).toEqual([]);
+  });
+
   it('warns once about a page without text, and not about a blank page', async () => {
     const warnings = await read(text('Start'), picture(50, 50, 500, 600), '');
     expect(warnings).toEqual([
@@ -87,10 +118,20 @@ const PNG =
 const png = (id: number) => Buffer.concat([Buffer.from(PNG, 'base64'), Buffer.from([id])]);
 
 describe('PowerPoint', () => {
-  const slides = async (build: (deck: InstanceType<typeof Presentation>) => void) => {
+  /** `withoutSizes` leaves the size of the pictures to the layout, as PowerPoint does. */
+  const slides = async (build: (deck: InstanceType<typeof Presentation>) => void, withoutSizes = false) => {
     const deck = new Presentation(); // 10 by 5.625 inches
     build(deck);
-    return warningsOf('pptx', new Uint8Array((await deck.write({ outputType: 'nodebuffer' })) as Buffer));
+    const parts = unzipSync(new Uint8Array((await deck.write({ outputType: 'nodebuffer' })) as Buffer));
+    if (withoutSizes) {
+      const xml = strFromU8(parts['ppt/slides/slide1.xml']!);
+      const changed = xml.replace(/<p:pic>[\s\S]*?<\/p:pic>/g, (picture) =>
+        picture.replace(/<a:xfrm[\s\S]*?<\/a:xfrm>/, ''),
+      );
+      expect(changed).not.toBe(xml);
+      parts['ppt/slides/slide1.xml'] = strToU8(changed);
+    }
+    return warningsOf('pptx', zipSync(parts));
   };
   const image = (id: number, x: number, y: number, w: number, h: number) => ({
     data: `image/png;base64,${png(id).toString('base64')}`,
@@ -109,6 +150,30 @@ describe('PowerPoint', () => {
       slide.addImage(image(2, 9, 0, 0.6, 0.6)); // a logo
     });
     expect(warnings).toEqual(unread(1, { kind: 'slide', slide: 2 }));
+  });
+
+  it('finds the size of a picture in its layout, and leaves out what is beside the slide', async () => {
+    const make = (w: number, h: number) =>
+      slides((deck) => {
+        deck.defineSlideMaster({
+          title: 'WITH_PICTURE',
+          objects: [
+            { placeholder: { options: { name: 'picture', type: 'pic', x: 1, y: 1, w, h }, text: '' } },
+          ],
+        });
+        const slide = deck.addSlide({ masterName: 'WITH_PICTURE' });
+        slide.addText('Results', { x: 1, y: 0.2, w: 3, h: 0.5 });
+        slide.addImage({ ...image(1, 0, 0, 1, 1), placeholder: 'picture' });
+      }, true);
+    expect(await make(6, 4)).toEqual(unread(1, { kind: 'slide', slide: 1 }));
+    expect(await make(1, 1)).toEqual([]);
+    expect(
+      await slides((deck) => {
+        const slide = deck.addSlide();
+        slide.addText('Results', { x: 1, y: 0.2, w: 3, h: 0.5 });
+        slide.addImage(image(2, 20, 0, 6, 4));
+      }),
+    ).toEqual([]);
   });
 
   it('does not warn about a background, or a picture on several slides', async () => {
@@ -164,10 +229,26 @@ describe('Word', () => {
     expect(warnings[0]!.message).toMatch(/found$/);
   });
 
+  it('finds pictures in the form of old versions of Word', async () => {
+    const parts = unzipSync(
+      await Packer.toBuffer(
+        new Document({ sections: [{ children: [new Paragraph('Text'), image(1, 40, 40)] }] }),
+      ),
+    );
+    const xml = strFromU8(parts['word/document.xml']!);
+    const relation = /r:embed="([^"]+)"/.exec(xml)![1]!;
+    const old = (tag: string, size: string) => {
+      const shape = `<w:${tag}><v:shape xmlns:v="urn:schemas-microsoft-com:vml" style="${size}"><v:imagedata r:id="${relation}"/></v:shape></w:${tag}>`;
+      const changed = xml.replace(/<w:drawing>[\s\S]*<\/w:drawing>/, shape);
+      return warningsOf('docx', zipSync({ ...parts, 'word/document.xml': strToU8(changed) }));
+    };
+    expect(await old('pict', 'width:400pt;height:300pt')).toEqual(unread(1, { kind: 'section' }));
+    expect(await old('object', 'width:6in; height:10cm')).toEqual(unread(1, { kind: 'section' }));
+    expect(await old('object', 'width:40pt;height:20pt')).toEqual([]);
+  });
+
   it('does not warn about a watermark, or a picture that is used twice', async () => {
     expect(await read(new Paragraph('Text'), image(1, 500, 600, true))).toEqual([]);
-    expect(
-      await read(new Paragraph('Text'), image(2, 500, 300), new Paragraph('More'), image(2, 500, 300)),
-    ).toEqual([]);
+    expect(await read(new Paragraph('Text'), image(2, 500, 300), image(2, 500, 300))).toEqual([]);
   });
 });

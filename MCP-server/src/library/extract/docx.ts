@@ -14,11 +14,11 @@ export async function extractDocx(path: string): Promise<Extraction> {
 
     const reader = new BodyReader(levels);
     await office.read(main, reader);
-    const pictures = reader.pictures.map(({ relation, area, headings, paragraph }) => ({
+    const pictures = reader.pictures.map(({ relation, area, headings, paragraph }, place) => ({
+      place,
       key: office.contentKey(relations.get(relation)?.target ?? relation),
       share: area / reader.pageArea,
       letters: 0,
-      // The paragraph keeps two uses of one picture apart.
       location: { kind: 'section' as const, headings, fromParagraph: paragraph, toParagraph: paragraph },
     }));
     const warnings = warnAboutPictures(pictures);
@@ -68,6 +68,8 @@ async function readHeadingLevels(office: OfficePackage, part: string): Promise<M
 /** Word measures pages in twentieths of a point and pictures in EMU. There are 12,700 EMU in a point. */
 const EMU_PER_TWIP = 635;
 const A4 = 11_906 * 16_838;
+/** An object is, for example, a part of an Excel sheet. Word keeps a picture of it. */
+const PICTURES = new Set(['drawing', 'pict', 'object']);
 
 class BodyReader {
   readonly sections: ExtractedSection[] = [];
@@ -119,7 +121,7 @@ class BodyReader {
   }
 
   close(name: string): void {
-    if (name === 'drawing' || name === 'pict') this.#endPicture();
+    if (PICTURES.has(name)) this.#endPicture();
     if (name === 'moveFrom') this.#moved--;
     else if (name === 't') this.#inText = false;
     else if (name === 'r') this.#runDepth--;
@@ -131,7 +133,7 @@ class BodyReader {
   #openPicture(name: string, attributes: Record<string, string>): void {
     if (name === 'pgSz') {
       this.#pageSize = Math.max(this.#pageSize, Number(attributes.w) * Number(attributes.h) || 0);
-    } else if (name === 'drawing' || name === 'pict') {
+    } else if (PICTURES.has(name)) {
       this.#picture = { relations: [], area: 0, isDecoration: false };
     }
     const picture = this.#picture;
@@ -184,8 +186,13 @@ class BodyReader {
   }
 }
 
+const EMU: Record<string, number> = { pt: 12_700, in: 914_400, cm: 360_000, mm: 36_000, px: 9_525 };
+
 /** In square EMU, from a style such as "width:200pt;height:100pt". */
 function areaOfStyle(style: string): number {
-  const read = (name: string) => Number(new RegExp(`(?:^|;)${name}:([\\d.]+)pt`).exec(style)?.[1] ?? 0);
-  return read('width') * read('height') * 12_700 ** 2;
+  const read = (name: string) => {
+    const [, value, unit] = new RegExp(`(?:^|;)\\s*${name}:\\s*([\\d.]+)(pt|in|cm|mm|px)`).exec(style) ?? [];
+    return Number(value ?? 0) * (EMU[unit ?? ''] ?? 0);
+  };
+  return read('width') * read('height');
 }
