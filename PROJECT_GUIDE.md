@@ -141,7 +141,7 @@ The UI has no fake data. Chat and token usage need the [agent](agent/README.md).
 
 ## The demo should show
 
-These targets are adapted from the [original spec](docs/original-spec/spec.md):
+The steps, the exact questions and the expected answers are in the [demo script](docs/presentation/demo-script.md). These targets are adapted from the [original spec](docs/original-spec/spec.md):
 
 - A 50-page PDF is ready within 2 minutes.
 - An answer starts within 3 seconds. This target assumed a cloud model, so check it against the local one.
