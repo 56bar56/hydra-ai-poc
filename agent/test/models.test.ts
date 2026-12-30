@@ -73,6 +73,7 @@ beforeEach(async () => {
     name,
     options: {},
     tools: true,
+    contextTokens: 8192,
     ...more,
   });
   config = {

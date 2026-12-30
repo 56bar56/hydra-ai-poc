@@ -10,13 +10,16 @@ import { limitTools, type FileList, type ToolResult, type Tools } from './tools.
 
 /** Model calls for one question. The last one gets no tools, so it has to answer. */
 const MAX_STEPS = 4;
-// The instructions, the question, the sources and the answer must fit in the model's context, which is 8192
-// tokens for the built-in model. Ollama cuts a text that is too long, and does not say so.
 const FIRST_SOURCES = 8;
-const FIRST_SOURCE_TOKENS = 4800;
 /** Together with what the model finds when it searches again. */
 const MAX_SOURCES = 10;
-const MAX_SOURCE_TOKENS = 5800;
+// Ollama cuts a text that does not fit in the model's context, and does not say so. This part of the context is
+// for the instructions, the tools, the names of the documents and the answer.
+const RESERVED_TOKENS = 2800;
+/** Kept free by the first search, for a passage that the model finds when it searches again. */
+const NEXT_SEARCH_TOKENS = 600;
+/** For the sources, also when the question is very long. Without sources it would look like "not found". */
+const MIN_ROOM = 2400;
 const MAX_HISTORY_CHARS = 2000;
 const MAX_TOOL_CHARS = 4000;
 const MAX_FILE_NAMES = 30;
@@ -57,18 +60,19 @@ export class Agent {
     const sources: Source[] = [];
     const usage = { inputTokens: 0, outputTokens: 0 };
 
+    const model = this.#models.current; // the user can change it during the answer
+    const history = recentTurns(turns.slice(0, -1));
+    const written = [...history.map(({ content }) => content), question].join('\n');
+    const room = Math.max(MIN_ROOM, model.contextTokens - RESERVED_TOKENS - estimateTokens(written));
+
     // Always search first. Small models often skip it and answer from memory.
     const queries = firstQueries(turns);
     for (const [index, query] of queries.entries()) {
+      const result = await tools.call('search_files', { query, limit: FIRST_SOURCES }, signal);
+      if (result.isError) throw new Error(`The first search failed. ${result.text}`);
       // Each query gets an equal part, so that the first one cannot fill everything.
       const share = (index + 1) / queries.length;
-      const result = await tools.call(
-        'search_files',
-        { query, limit: FIRST_SOURCES / queries.length },
-        signal,
-      );
-      if (result.isError) throw new Error(`The first search failed. ${result.text}`);
-      addSources(sources, result.sources ?? [], FIRST_SOURCES * share, FIRST_SOURCE_TOKENS * share);
+      addSources(sources, result.sources ?? [], FIRST_SOURCES * share, (room - NEXT_SEARCH_TOKENS) * share);
     }
     if (sources.length === 0) {
       yield { type: 'done', found: false, ...usage };
@@ -78,11 +82,10 @@ export class Agent {
     const { library } = await tools.call('list_files', { page_size: MAX_FILE_NAMES }, signal);
     const files = library ? `${describeLibrary(library)}\n\n` : '';
 
-    const model = this.#models.current; // the user can change it during the answer
     const conversation = model.start(
       this.#config.instructions,
       [
-        ...recentTurns(turns.slice(0, -1)),
+        ...history,
         { role: 'user', content: `${files}${describe(sources, sources)}\n\nQuestion: ${question}` },
       ],
       tools.list,
@@ -106,7 +109,7 @@ export class Agent {
       const results = [];
       for (const call of calls) {
         const result = await runTool(tools, call, signal);
-        results.push({ id: call.id, text: readable(result, sources), isError: result.isError });
+        results.push({ id: call.id, text: readable(result, sources, room), isError: result.isError });
       }
       conversation.addResults(results);
     }
@@ -154,35 +157,42 @@ async function runTool(tools: Tools, call: ToolCall, signal: AbortSignal): Promi
 }
 
 /** The text of a tool result for the model. New search results become numbered sources. */
-function readable({ text, sources: found }: ToolResult, sources: Source[]): string {
+function readable({ text, sources: found }: ToolResult, sources: Source[], room: number): string {
   if (!found) return text.slice(0, MAX_TOOL_CHARS);
-  const added = addSources(sources, found);
+  const isNew = found.some((item) => !hasSource(sources, item));
+  const added = addSources(sources, found, MAX_SOURCES, room);
   if (added.length > 0) return describe(added, sources);
-  return `No new sources. Answer from the sources you have, or reply ${NOT_FOUND}.`;
+  const reason = isNew ? 'There is no room for more sources.' : 'No new sources.';
+  return `${reason} Answer from the sources you have, or reply ${NOT_FOUND}.`;
 }
 
-/** Adds the sources that are new and fit, the best first, and returns them. The limits are for all sources. */
-function addSources(
-  sources: Source[],
-  found: Source[],
-  maxSources = MAX_SOURCES,
-  maxTokens = MAX_SOURCE_TOKENS,
-): Source[] {
+function hasSource(sources: Source[], { documentId, passage }: Source): boolean {
+  return sources.some((s) => s.documentId === documentId && s.passage === passage);
+}
+
+/**
+ * Adds the sources that are new and fit, and returns them. The limits are for all sources together. The best
+ * one is also added when it is a little too large, or else a table could never be found by a later search.
+ */
+function addSources(sources: Source[], found: Source[], maxSources: number, maxTokens: number): Source[] {
   const added: Source[] = [];
   let tokens = sources.reduce((sum, { passage }) => sum + estimateTokens(passage), 0);
   for (const item of found) {
-    if (sources.some((s) => s.documentId === item.documentId && s.passage === item.passage)) continue;
-    tokens += estimateTokens(item.passage);
-    if (sources.length >= maxSources || tokens > maxTokens) break;
+    if (sources.length >= maxSources || tokens >= maxTokens) break;
+    if (hasSource(sources, item)) continue;
+    const size = estimateTokens(item.passage);
+    if (tokens + size > maxTokens && added.length > 0) continue; // a shorter one can still fit
     sources.push(item);
     added.push(item);
+    tokens += size;
   }
   return added;
 }
 
 /**
  * The built-in model reads Hebrew as about one token for two letters, and numbers as one token for each digit
- * or sign. On the demo documents this was at most 12% too low, for an Excel file. For English it is far too high.
+ * or sign. Measured on 2 or 3 long passages of 9 demo documents, it was 12% too low for the Excel file,
+ * up to 15% too high for Hebrew, and twice too high for English.
  */
 function estimateTokens(text: string): number {
   const letters = text.match(/\p{L}/gu)?.length ?? 0;

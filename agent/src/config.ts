@@ -12,6 +12,8 @@ const modelSchema = z.strictObject({
   options: z.record(z.string(), z.unknown()).default({}),
   /** Set it to false for models that can't use tools. They answer from the first search only. */
   tools: z.boolean().default(true),
+  /** How much the model can read and write for one question. The agent sends fewer sources to fit in it. */
+  contextTokens: z.int().min(8192).default(8192),
 });
 
 const configSchema = z

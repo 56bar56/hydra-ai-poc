@@ -19,8 +19,8 @@ Every rehearsal adds the document again. **Remove it from the library after each
 
 1. Turn off Wi-Fi, and close everything else that shows on the screen, also notifications.
 2. Log in as `dana`, in Hebrew. Delete old chats.
-3. Choose the model that was scored, with the button at the top. The built-in model comes back after each restart of the agent.
-4. Ask one question that is not in the demo, because the first one also waits for the model to load. Then delete that chat.
+3. The button at the top must show the model that was scored, `Qwen3 4B (Mac GPU)`. It does when the app uses [the setting for a Mac](../../docker/README.md#use-the-graphics-chip-of-a-mac).
+4. Ask one question that is not in the demo, because the first one also waits for the model to load. Then delete that chat. Do this again right before the talk: Ollama on the Mac removes the model from memory after 5 minutes without questions.
 5. Check that `התחלות וגמר בנייה 2025.pdf` is not in the library.
 6. Open the folder with the downloaded PDF, and the slides.
 
@@ -116,7 +116,7 @@ Expect the first column in the demo, up to about 10 seconds. A question is only 
 
 ### The whole demo in the interface
 
-On 2026-12-30, on commit `51dafa9`, a script did every step in a real browser: the upload, the questions and the citations. The library had only the demo documents. All steps worked, with about 80 seconds of waiting together:
+On 2026-12-30, on commit `51dafa9`, a script did every step in a real browser: the upload, the questions and the citations. The library had only the demo documents. All steps worked, with 66 seconds of waiting together:
 
 | Step | Wait |
 |---|---|

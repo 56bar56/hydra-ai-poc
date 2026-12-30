@@ -119,6 +119,7 @@ beforeEach(async () => {
       name: 'test-model',
       options: { temperature: 0.2 },
       tools: true,
+      contextTokens: 8192,
     },
     localModels: [],
     onlineModels: [],
@@ -303,13 +304,36 @@ it('understands follow-up questions, without old source numbers', async () => {
   replies = [{ text: ['Yes [1].'] }];
   await ask('How many vacation days?', 'You get 18 [2].', 'And managers?');
   expect(called.slice(0, 2)).toEqual([
-    'search_files {"query":"And managers?","limit":4}',
-    'search_files {"query":"How many vacation days?\\nAnd managers?","limit":4}',
+    'search_files {"query":"And managers?","limit":8}',
+    'search_files {"query":"How many vacation days?\\nAnd managers?","limit":8}',
   ]);
   expect(requests[0]!.messages.slice(1, 3)).toEqual([
     { role: 'user', content: 'How many vacation days?' },
     { role: 'assistant', content: 'You get 18.' },
   ]);
+});
+
+it('finds a table with a later search, although the first one filled most of the context', async () => {
+  search = (query) =>
+    query === 'again' ? passages(3, '12.5 '.repeat(360), 'table') : passages(8, 'מילה '.repeat(360));
+  replies = [{ tool: searchAgain }, { tool: searchAgain }, { text: ['12.5 [7].'] }];
+  const { events } = await ask('שאלה?');
+  expect(events.find(({ type }) => type === 'citation')).toMatchObject({ documentId: 'table1' });
+  expect(requests[2]!.messages.at(-1)!.content).toContain('There is no room for more sources.');
+});
+
+it('gives fewer passages when the conversation already has long texts', async () => {
+  search = () => passages(8, 'מילה '.repeat(360));
+  replies = [{ text: ['כן [1].'] }];
+  await ask('שאלה?', 'מילה '.repeat(380), 'ועוד?');
+  expect(given()).toHaveLength(5); // and 6 after a short question
+});
+
+it('still gives the best passages when the question itself fills the context', async () => {
+  search = () => passages(8, 'מילה '.repeat(360));
+  replies = [{ text: ['כן [1].'] }];
+  await ask('מילה '.repeat(3000));
+  expect(given()).toEqual(['p1', 'p2']);
 });
 
 it('gives both searches of a follow-up question their part of the sources', async () => {
