@@ -312,14 +312,19 @@ describe('a long document after the server was killed', () => {
     const release = embedder.pause();
     const saves = vi.spyOn(PostgresStore.prototype, 'updateFile');
     const { api, tool, waitFor } = await start(embedder);
-    await expect.poll(async () => (await api(`/api/files/${id}`)).body.progress.stage).toBe('embedding');
+    // The stage was already "embedding" before the restart, so only the whole list shows that it got here again.
     // 48 of 100 passages were done, and that part counts from 25 to 99 percent.
-    expect(saves.mock.calls.map(([, { progress }]) => progress)).toEqual([
-      { stage: 'embedding', percent: 60 }, // as the last run left it
-      { stage: 'extracting', percent: 60 },
-      { stage: 'chunking', percent: 60 },
-      { stage: 'embedding', percent: 60 },
-    ]);
+    await expect
+      .poll(() => saves.mock.calls.map(([, { progress }]) => progress), { timeout: 10_000 })
+      .toEqual([
+        { stage: 'embedding', percent: 60 }, // as the last run left it
+        { stage: 'extracting', percent: 60 },
+        { stage: 'chunking', percent: 60 },
+        { stage: 'embedding', percent: 60 },
+      ]);
+    await expect
+      .poll(async () => (await api(`/api/files/${id}`)).body.progress, { timeout: 10_000 })
+      .toEqual({ stage: 'embedding', percent: 60 });
     saves.mockRestore();
 
     expect((await tool('search_files', { query: 'topic70' })).data.results).toEqual([]);
