@@ -157,7 +157,7 @@ Browser ──> login (port 8080) ──> ui (nginx) ──> agent ──> ollam
 - `database` makes the MCP server's database when it is missing, and then stops.
 - `models` downloads the models that are missing, and then stops. This is normal.
 - `demo-documents` and `demo` run only with `--profile demo`, and then stop.
-- After a change in `agent/agent.config.json` or `agent/instructions.md`, run `docker compose restart agent`. After a change in `agent/Modelfile`, run `docker compose up -d --force-recreate models`.
+- After a change in `agent/agent.config.json` or `agent/instructions.md`, run `docker compose restart agent`. After a change in `agent/Modelfile`, run `docker compose up -d --force-recreate models`. After a change in `docker/nginx.conf.template`, run `docker compose up -d --force-recreate ui`.
 - Development without Docker works as before, and both can run at the same time. Each has its own library: development uses the database `library` and a folder in `MCP-server`.
 
 ## Move it to a computer without internet

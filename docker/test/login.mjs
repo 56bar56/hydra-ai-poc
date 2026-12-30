@@ -106,6 +106,7 @@ check('A login that breaks off shows an error, and the browser then asks for the
   assert((await dana.fetch(callback)).status >= 400)
   // Browsers name the page they come from, with everything in its address.
   assert.equal((await dana.fetch(`${APP}/favicon.ico`, { headers: { referer: callback } })).status, 200)
+  assert.equal((await dana.fetch(`${APP}/assets/missing.js`, { headers: { referer: callback } })).status, 404)
   assert.equal((await dana.fetch(`${APP}/api/search?q=${SECRET_WORD}`)).status, 200)
 })
 
