@@ -1,6 +1,7 @@
 import type { ExtractedSection } from '../chunker.ts';
 import type { Extraction } from './index.ts';
 import { OfficePackage } from './office.ts';
+import { warnAboutPictures, type Picture } from './pictures.ts';
 
 export async function extractPptx(path: string): Promise<Extraction> {
   const office = await OfficePackage.open(path);
@@ -9,23 +10,33 @@ export async function extractPptx(path: string): Promise<Extraction> {
     const relations = await office.relations(main);
     // This list has the order shown in PowerPoint. The file names do not.
     const slides: string[] = [];
+    let size: Box = { x: 0, y: 0, width: 0, height: 0 };
     await office.read(main, {
       open(name, attributes) {
         const target = name === 'sldId' && relations.get(attributes.relation ?? '')?.target;
         if (target) slides.push(target);
+        if (name === 'sldSz') size = { ...size, width: Number(attributes.cx), height: Number(attributes.cy) };
       },
     });
 
     const sections: ExtractedSection[] = [];
+    const pictures: Picture[] = [];
     for (const [index, slide] of slides.entries()) {
       const lines = await readLines(office, slide);
-      const notes = [...(await office.relations(slide)).values()].find((part) => part.type === 'notesSlide');
+      const parts = await office.relations(slide);
+      for (const picture of await readPictures(office, slide, size)) {
+        const part = parts.get(picture.relation)?.target;
+        if (!part) continue; // a link to a picture outside the file
+        const key = office.contentKey(part);
+        pictures.push({ ...picture, key, location: { kind: 'slide', slide: index + 1 } });
+      }
+      const notes = [...parts.values()].find((part) => part.type === 'notesSlide');
       const noteLines = notes && office.has(notes.target) ? await readLines(office, notes.target) : [];
       if (noteLines.length > 0) lines.push('', 'Speaker notes:', ...noteLines);
       if (lines.length === 0) continue;
       sections.push({ text: `${lines.join('\n')}\n\n`, location: { kind: 'slide', slide: index + 1 } });
     }
-    return { sections, warnings: [] };
+    return { sections, warnings: warnAboutPictures(pictures) };
   } finally {
     office.close();
   }
@@ -71,4 +82,100 @@ async function readLines(office: OfficePackage, part: string): Promise<string[]>
     },
   });
   return lines;
+}
+
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** A shape, a picture, or a group of them. */
+interface Shape {
+  kind: string;
+  /** Its place. Missing when the slide's layout decides it. */
+  box?: Box;
+  /** Only for a group: the units that its shapes use. */
+  inner?: Box;
+  letters: number;
+  relation: string;
+  isDecoration: boolean;
+}
+
+const SHAPES = new Set(['sp', 'pic', 'graphicFrame', 'grpSp']);
+
+/** The pictures of one slide. Those of its layout are not in it, and they are only decoration. */
+async function readPictures(office: OfficePackage, slide: string, size: Box) {
+  const shapes: Shape[] = [];
+  const open: Shape[] = [];
+  let inText = false;
+  let transform: { box: Box; inner: Box } | undefined;
+  await office.read(slide, {
+    open(name, attributes) {
+      const shape = open.at(-1);
+      const x = Number(attributes.x ?? attributes.cx);
+      const y = Number(attributes.y ?? attributes.cy);
+      if (SHAPES.has(name)) open.push({ kind: name, letters: 0, relation: '', isDecoration: false });
+      else if (name === 'xfrm') transform = { box: { ...NO_BOX }, inner: { ...NO_BOX } };
+      else if (transform && name === 'off') transform.box = { ...transform.box, x, y };
+      else if (transform && name === 'ext') transform.box = { ...transform.box, width: x, height: y };
+      else if (transform && name === 'chOff') transform.inner = { ...transform.inner, x, y };
+      else if (transform && name === 'chExt') transform.inner = { ...transform.inner, width: x, height: y };
+      else if (name === 't') inText = true;
+      else if (!shape) return;
+      else if (name === 'blip') shape.relation = attributes.embed ?? '';
+      // Marked in PowerPoint as decoration, for people who use a screen reader.
+      else if (name === 'decorative') shape.isDecoration = attributes.val === '1';
+    },
+    text(text) {
+      const shape = open.at(-1);
+      if (inText && shape) shape.letters += text.replace(/\s/g, '').length;
+    },
+    close(name) {
+      const shape = open.at(-1);
+      if (name === 't') inText = false;
+      else if (name === 'xfrm') {
+        if (transform && shape) Object.assign(shape, transform);
+        transform = undefined;
+      } else if (SHAPES.has(name) && shape) {
+        open.pop();
+        if (name === 'grpSp') return;
+        shape.box &&= open.reduceRight(intoGroup, shape.box);
+        shapes.push(shape);
+      }
+    },
+  });
+
+  return shapes
+    .filter(({ kind, relation, isDecoration }) => kind === 'pic' && relation !== '' && !isDecoration)
+    .map(({ relation, box }) => {
+      const share = box ? (box.width * box.height) / (size.width * size.height) : 0;
+      const letters = shapes
+        .filter(
+          (shape) => shape.kind !== 'pic' && (shape.box ? box && isInside(shape.box, box) : share > 0.8),
+        )
+        .reduce((sum, shape) => sum + shape.letters, 0);
+      return { relation, share: Math.min(share, 1), letters };
+    });
+}
+
+const NO_BOX: Box = { x: 0, y: 0, width: 0, height: 0 };
+
+/** Turns the place of a shape in a group into a place on the slide. */
+function intoGroup(shape: Box, { box, inner }: Shape): Box {
+  if (!box || !inner || !(inner.width > 0) || !(inner.height > 0)) return shape;
+  const [scaleX, scaleY] = [box.width / inner.width, box.height / inner.height];
+  return {
+    x: box.x + (shape.x - inner.x) * scaleX,
+    y: box.y + (shape.y - inner.y) * scaleY,
+    width: shape.width * scaleX,
+    height: shape.height * scaleY,
+  };
+}
+
+/** Whether the middle of a shape is on a picture. */
+function isInside(shape: Box, picture: Box): boolean {
+  const [x, y] = [shape.x + shape.width / 2, shape.y + shape.height / 2];
+  return x > picture.x && x < picture.x + picture.width && y > picture.y && y < picture.y + picture.height;
 }

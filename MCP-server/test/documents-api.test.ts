@@ -72,6 +72,7 @@ it('takes an upload from processing to ready', async () => {
         version: 1,
         versionUploadedAt: expect.any(String),
         replacement: null,
+        warnings: [],
       },
     ],
     rejected: [],
@@ -292,4 +293,25 @@ it('accepts uploads from the UI dev server without extra settings, and from no o
   expect((await send('http://localhost:5173')).status).toBe(404);
   expect((await send('http://localhost:5174')).status).toBe(404);
   expect((await send('http://evil.example')).status).toBe(403);
+});
+
+it('sends warnings with a code and their places, and the message on the other routes', async () => {
+  const drawing = { draw: '100 100 300 300 re f' };
+  const document = await add('plan.pdf', makePdf(['Some text', drawing, drawing]));
+  const message = 'No text on 2 page(s), which may be scanned: page 2, page 3';
+  expect(document).toMatchObject({
+    status: 'ready',
+    warnings: [
+      {
+        code: 'no_text',
+        message,
+        count: 2,
+        locations: [
+          { kind: 'page', value: '2' },
+          { kind: 'page', value: '3' },
+        ],
+      },
+    ],
+  });
+  expect(await get(`/files/${document.id}`)).toMatchObject({ warnings: [message] });
 });

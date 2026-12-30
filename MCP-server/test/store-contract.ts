@@ -2,12 +2,19 @@ import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { toSearchText } from '../src/library/clean-text.ts';
 import type { LibraryStore } from '../src/library/store.ts';
-import type { FileContent, FileRecord, Location } from '../src/library/types.ts';
+import type { FileContent, FileRecord, Location, Warning } from '../src/library/types.ts';
+
+const WARNING: Warning = {
+  code: 'UNREAD_PICTURES',
+  message: 'note',
+  count: 1,
+  locations: [{ kind: 'page', page: 3 }],
+};
 
 /** The rules every store must follow. Each check gets a new, empty store. */
 export const STORE_CHECKS: Record<string, (store: LibraryStore) => Promise<void>> = {
   'returns what was stored': async (store) => {
-    const file = record({ name: 'נוהל.pdf', warnings: ['note'], error: { code: 'X', message: 'why' } });
+    const file = record({ name: 'נוהל.pdf', warnings: [WARNING], error: { code: 'X', message: 'why' } });
     await store.createFile(file);
     assert.deepEqual(await store.getFile(file.id), file);
     assert.equal(await store.getFile(randomUUID()), null);

@@ -1,8 +1,8 @@
 import type { Collection, KnowledgeDocument, Member, SearchHit } from '../src/api/types'
 
 export const seedDocuments: KnowledgeDocument[] = [
-  { id: 'doc-1', name: 'סקירת ארכיטקטורה.pptx', type: 'pptx', sizeBytes: 4_404_019, status: 'ready', error: null, uploadedAt: '2026-12-20T09:12:00Z' },
-  { id: 'doc-2', name: 'דרישות אבטחה.pdf', type: 'pdf', sizeBytes: 2_726_297, status: 'ready', error: null, uploadedAt: '2026-12-21T08:40:00Z' },
+  { id: 'doc-1', name: 'סקירת ארכיטקטורה.pptx', type: 'pptx', sizeBytes: 4_404_019, status: 'ready', error: null, uploadedAt: '2026-12-20T09:12:00Z', warnings: [{ code: 'unread_pictures', message: '1 picture was not read: slide 14', count: 1, locations: [{ kind: 'slide', value: '14' }] }] },
+  { id: 'doc-2', name: 'דרישות אבטחה.pdf', type: 'pdf', sizeBytes: 2_726_297, status: 'ready', error: null, uploadedAt: '2026-12-21T08:40:00Z', warnings: [{ code: 'unread_pictures', message: '12 pictures were not read: page 1, page 2', count: 12, locations: ['1', '2', '3', '4', '5', '8', '9', '10', '11'].map((value) => ({ kind: 'page', value })) }] },
   { id: 'doc-3', name: 'Deployment Guide.docx', type: 'docx', sizeBytes: 1_153_433, status: 'ready', error: null, uploadedAt: '2026-12-22T11:05:00Z' },
   { id: 'doc-4', name: 'תקציב רבעון 4.xlsx', type: 'xlsx', sizeBytes: 419_430, status: 'ready', error: null, uploadedAt: '2026-12-23T14:30:00Z' },
   { id: 'doc-5', name: 'API Notes.md', type: 'md', sizeBytes: 18_432, status: 'ready', error: null, uploadedAt: '2026-12-24T07:55:00Z' },

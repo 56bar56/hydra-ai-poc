@@ -10,6 +10,7 @@ import type {
   FileRecord,
   Location,
   Section,
+  Warning,
 } from '../library/types.ts';
 import {
   CONNECT_TIMEOUT_MS,
@@ -522,7 +523,10 @@ function toRecord(row: FileRow): FileRecord {
     status: row.status,
     progress: row.progress,
     error: row.error,
-    warnings: row.warnings,
+    // Before #60 a warning was only its message.
+    warnings: row.warnings.map((warning: Warning | string) =>
+      typeof warning === 'string' ? { code: 'OTHER', message: warning, count: 1, locations: [] } : warning,
+    ),
     version: row.version,
     versionCreatedAt: row.version_created_at.toISOString(),
     replacement: row.replacement,

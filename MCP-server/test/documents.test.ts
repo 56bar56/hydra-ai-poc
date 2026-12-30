@@ -53,14 +53,14 @@ describe('PDF', () => {
     const pages = [
       'The first page is about apples',
       'The second page is about bananas',
-      '',
+      { draw: '100 100 300 300 re f' },
       'Oranges at the end',
     ];
     const file = await app.addUpload('fruit.pdf', makePdf(pages));
     const [best] = await search('bananas', file.id);
     expect(best!.location).toEqual({ kind: 'page', label: 'page 2', page: 2 });
     expect((await search('oranges', file.id))[0]!.location.label).toBe('page 4');
-    expect(file.warnings).toEqual([expect.stringMatching(/scanned: 3$/)]);
+    expect(file.warnings).toEqual([expect.stringMatching(/scanned: page 3$/)]);
   });
 
   it('explains scanned, damaged and protected files', async () => {

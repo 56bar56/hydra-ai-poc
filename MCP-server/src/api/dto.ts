@@ -95,6 +95,22 @@ export class CollectionDto {
   @ApiProperty({ type: String, format: 'date-time' }) createdAt!: string;
 }
 
+export class SourceLocationDto {
+  @ApiProperty({ enum: ['page', 'slide', 'sheet', 'section'] }) kind!: string;
+  @ApiProperty({ type: String, description: 'Page or slide number, sheet name, or heading path' })
+  value!: string;
+}
+
+export class WarningDto {
+  @ApiProperty({
+    enum: ['unread_pictures', 'no_text', 'formulas_left_out', 'encoding_guessed', 'other'],
+  })
+  code!: string;
+  @ApiProperty({ type: String, description: 'In English' }) message!: string;
+  @ApiProperty({ type: Number, description: 'How many pictures, pages or formulas' }) count!: number;
+  @ApiProperty({ type: [SourceLocationDto] }) locations!: SourceLocationDto[];
+}
+
 export class DocumentDto {
   @ApiProperty({ type: String, format: 'uuid' }) id!: string;
   @ApiProperty({ type: String }) name!: string;
@@ -107,6 +123,7 @@ export class DocumentDto {
   @ApiProperty({ type: Number, description: 'The version in use, from 1' }) version!: number;
   @ApiProperty({ type: String, format: 'date-time' }) versionUploadedAt!: string;
   @ApiProperty({ type: ReplacementDto, nullable: true }) replacement!: ReplacementDto | null;
+  @ApiProperty({ type: [WarningDto] }) warnings!: WarningDto[];
 }
 
 export class RejectedDto {
@@ -117,12 +134,6 @@ export class RejectedDto {
 export class UploadResultDto {
   @ApiProperty({ type: [DocumentDto] }) accepted!: DocumentDto[];
   @ApiProperty({ type: [RejectedDto] }) rejected!: RejectedDto[];
-}
-
-export class SourceLocationDto {
-  @ApiProperty({ enum: ['page', 'slide', 'sheet', 'section'] }) kind!: string;
-  @ApiProperty({ type: String, description: 'Page or slide number, sheet name, or heading path' })
-  value!: string;
 }
 
 export class PassageDto {

@@ -209,12 +209,21 @@ A document:
   "uploadedAt": "2026-12-27T12:51:08.389Z",
   "version": 1,
   "versionUploadedAt": "2026-12-27T12:51:08.389Z",
-  "replacement": null
+  "replacement": null,
+  "warnings": [
+    {
+      "code": "unread_pictures",
+      "message": "3 picture(s) were not read, so what is in them cannot be found: page 1, page 4",
+      "count": 3,
+      "locations": [{ "kind": "page", "value": "1" }, { "kind": "page", "value": "4" }]
+    }
+  ]
 }
 ```
 
 - **Upload** accepts `pdf`, `docx`, `pptx`, `xlsx` and `md`. A refused file is in `rejected` with the reason `unsupported_type` or `too_large`, and the other files are still added. A file whose content does not match its name is also `unsupported_type`. A file the library already has is returned in `accepted` as the existing document.
 - **A new version** keeps the document's ID and collections. The old version stays in use until the new one is ready. Meanwhile, `replacement` has the `name`, `status` (`processing` or `failed`) and `error` of the new one. If it fails, the old version stays. The full rules are in [document-versions-api.md](../../docs/document-versions-api.md#rules).
+- **`warnings`** say what was not read in a document that is `ready`. They are not errors. `code` is `unread_pictures`, `no_text`, `formulas_left_out`, `encoding_guessed`, or `other` for warnings from before they had a code. `message` is in English. `locations` is empty when the places are not known, as in a Word document without headings. A document gets them when it is read, so one that was uploaded before #60 must be uploaded again.
 - **`uploadedAt`** is the date of the first version, and `versionUploadedAt` of the one in use.
 - **Collection** names have 1 to 60 characters and are unique, ignoring upper and lower case. The format and rules are in [collections-api.md](../../docs/collections-api.md#format).
 - **`type`** can also be `txt` or `code`, for files the bot added.

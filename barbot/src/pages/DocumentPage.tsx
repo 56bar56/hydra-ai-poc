@@ -6,6 +6,7 @@ import { useApi } from '../api/useApi'
 import { useCollections } from '../collections'
 import { CollectionPicker } from '../components/CollectionPicker'
 import { CollectionTags } from '../components/CollectionTags'
+import { DocumentWarnings } from '../components/DocumentWarnings'
 import { LocationLabel } from '../components/LocationLabel'
 import { PassageText } from '../components/PassageText'
 import { ReplaceButton } from '../components/ReplaceButton'
@@ -78,6 +79,7 @@ export function DocumentPage() {
             <ReplaceButton document={document} withLabel />
           </div>
           <ReplacementNote document={document} />
+          <DocumentWarnings document={document} withHint />
           <UploadList uploads={uploads.filter(({ replaces }) => replaces?.id === id)} />
           {grouping && <CollectionPicker document={document} onClose={() => setGrouping(false)} />}
           {document.status === 'ready' ? (

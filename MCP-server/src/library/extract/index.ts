@@ -2,12 +2,12 @@ import { readFile } from 'node:fs/promises';
 import { Worker } from 'node:worker_threads';
 import type { ExtractedSection } from '../chunker.ts';
 import { LibraryError, type ErrorCode } from '../errors.ts';
-import type { FileType } from '../types.ts';
+import type { FileType, Warning } from '../types.ts';
 import { decodeText } from './text.ts';
 
 export interface Extraction {
   sections: ExtractedSection[];
-  warnings: string[];
+  warnings: Warning[];
 }
 
 export type WorkerResult =

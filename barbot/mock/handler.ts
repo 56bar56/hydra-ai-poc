@@ -58,7 +58,7 @@ export function createMockApi(now: () => number = Date.now, chatDelayMs = 40, pe
     seedDocuments.map((document) => [
       document.id,
       {
-        document: { ...document, version: 1, versionUploadedAt: document.uploadedAt, replacement: null },
+        document: { warnings: [], ...document, version: 1, versionUploadedAt: document.uploadedAt, replacement: null },
         content: new Blob([`Mock content of ${document.name}`]),
         doneAt: null,
         next: null,
@@ -106,6 +106,7 @@ export function createMockApi(now: () => number = Date.now, chatDelayMs = 40, pe
       version: document.version! + 1,
       versionUploadedAt: new Date(now()).toISOString(),
       replacement: null,
+      warnings: [],
     })
   }
 
@@ -154,6 +155,7 @@ export function createMockApi(now: () => number = Date.now, chatDelayMs = 40, pe
           version: 1,
           versionUploadedAt: new Date(now()).toISOString(),
           replacement: null,
+          warnings: [],
         }
         entries.set(id, { document, content: file, doneAt: now() + PROCESSING_MS, next: null })
         if (file.name.toLowerCase().includes('fail')) failOnce.add(id)
