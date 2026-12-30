@@ -2,7 +2,7 @@
 
 Read this before you start on any part of the project. It covers what we are building, what is decided, what is still open, and what each part has to do.
 
-Last updated: 29 December 2026
+Last updated: 30 December 2026
 
 ## What we are building
 
@@ -30,7 +30,7 @@ This is a POC for a local demo.
 | API for chat and token usage | Implemented in the agent loop; needs team review |
 | Agent loop | First version works with a local model. Users can also choose other models |
 | Docker Compose | Works for the UI, agent, MCP server, PostgreSQL and model. One extra command [loads demo documents](docker/README.md#load-the-demo-documents). See [docker/README.md](docker/README.md) |
-| Score with test questions | The [commands](docker/score/README.md) work, with 3 sample questions. The real 25 are in [issue #41](https://github.com/56bar56/hydra-ai-poc/issues/41) |
+| Score with test questions | Works, with [25 questions](docker/score/README.md). On 30 December 2026, 13 of the 20 answerable ones were correct, and 15 in a second run, after a test question was corrected. The target is 16. All 5 unanswerable ones were correct both times. The model ran on the Mac outside Docker, and a person still has to check the marks. See [the scores](docker/score/scores/README.md) |
 | DB | The PostgreSQL store works and is the default. Our copies of the original files are in a folder that belongs to the database |
 
 Owners are listed in the [README](README.md#parts). Add your name when you take a part.

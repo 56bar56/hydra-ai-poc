@@ -61,6 +61,10 @@ The commit is the one of this folder. The script cannot see which code the app w
 
 ## Write test questions
 
+The 25 questions were checked by a person against the documents on 2026-12-30, before the first score. They are frozen: change one only if it is wrong, and write the reason here.
+
+- **2026-12-30, `defects-common-standard`:** page 31 was added to the accepted locations after the first score. Its table has the full answer too, and the first list missed it.
+
 `questions.json` is a list. The names of the documents are the ones in [documents.json](../demo/documents.json).
 
 ```json
