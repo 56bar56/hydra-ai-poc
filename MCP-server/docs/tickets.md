@@ -10,7 +10,7 @@ These tickets build what is described in [spec.md](spec.md). Each one works end 
 - Nothing except MCP messages goes to stdout in stdio mode.
 - Swagger matches any API change.
 
-**Status on 2026-12-27:** tickets 1 to 12, 14 and 15 are built. Ticket 13 is on hold until we have real files. Ticket 16 waits for the DB worker.
+**Status on 2026-12-30:** tickets 1 to 12, 14, 15 and 17 to 19 are built. Ticket 13 is on hold until we have real files. Ticket 16 waits for the DB worker.
 
 | # | Ticket | Needs |
 |---|---|---|
@@ -30,8 +30,11 @@ These tickets build what is described in [spec.md](spec.md). Each one works end 
 | 14 | Shared store tests for the DB worker | 5, 7, 8 |
 | 15 | Guide and example client for the harness team | 5, 7 |
 | 16 | Connect the real database | 14 |
+| 17 | OCR for images in documents and scanned PDFs | 9, 10, 11, 12 |
+| 18 | Read one image without adding it to the library | 17 |
+| 19 | OCR documentation and config guidance | 17, 18 |
 
-Tickets 4, 5 and 6 can be done in parallel after 3, and tickets 9 to 12 in parallel after 7.
+Tickets 4, 5 and 6 can be done in parallel after 3, and tickets 9 to 12 in parallel after 7. Ticket 18 can start after 17, and ticket 19 after 17 and 18.
 
 ---
 
@@ -201,3 +204,33 @@ Use the DB worker's SQLite store described in [database.md](database.md).
 - [ ] Files that were still being indexed when the server stopped are indexed again or marked `failed`.
 - [ ] HTTP mode and stdio mode can use the same library at the same time, and neither treats the other's running job as abandoned.
 - [ ] Starting with a different embedding model than the library was built with gives a clear error.
+
+## 17. OCR for images in documents and scanned PDFs
+
+Add local Tesseract OCR with configurable limits and language files prepared by `pnpm build`, and merge OCR text into Word, PowerPoint, Excel and PDF extraction at their existing locations with warnings.
+
+- [x] `pnpm build` creates `ocr-data/` with `heb` and `eng` language data; OCR requires no external service, and no file leaves the computer.
+- [x] DOCX paragraph/table images, PPTX slide images, XLSX drawing images (anchor row, first text row as context) and PDF image objects on text pages are read and merged at their document locations. Slide OCR comes after slide text, and PDF OCR text that repeats native text is discarded.
+- [x] Scanned PDF pages are rendered and read at the page location. With OCR off, pages without text give the scanned-pages warning or `NO_TEXT_FOUND` explaining OCR is off.
+- [x] Exclusions hold: OCR does not read vector text in charts or SmartArt, Word headers or footers, images in PowerPoint speaker notes/layouts/masters, or multi-page TIFF files.
+- [x] OCR settings (`maxImageBytes`, `maxImagePixels`, `maxImagesPerDocument`, `imageTimeoutMs`, `minImageSide`, `pdfRenderScale`) and warnings cover recognized, empty, failed, unavailable, limit-skipped, too-large and PDF render-failure cases. OCR indexing has a 5-minute time limit.
+- [x] OCR unavailable or missing language data gives `OCR_UNAVAILABLE` when no other text remains; a failed or timed-out image gives `OCR_FAILED` or a warning without losing native text.
+- [x] Tests cover cleanup, per-image timeout, shutdown during OCR and failure warnings through the real entrance.
+
+## 18. Read one image without adding it to the library
+
+Add the `ocr_image` MCP tool for one-off reading by allowed path or inline image, with the configured OCR languages and limits.
+
+- [x] Exactly one of `path` or `image` is accepted. Inline base64 or data URL input is capped at 4 MiB decoded; `path` must be inside allowed folders and respects `ocr.maxImageBytes`.
+- [x] Optional `languages` must be a subset of configured languages. The result returns text, confidence and languages, and the image is not added to the library.
+- [x] OCR failures return `OCR_UNAVAILABLE` when OCR is off, missing local language data or shutting down, `OCR_FAILED` for unreadable images or timeouts, and the existing input/path/size errors for bad input.
+- [x] The tool is read-only, appears in `tools/list` over `/mcp` and stdio, and stdio stdout stays valid MCP JSON-RPC only.
+
+## 19. OCR documentation and config guidance
+
+Document OCR behavior, limits, warnings, tools and configuration without changing the UI or agent contract.
+
+- [x] `docs/spec.md` removes OCR from "Not included", lists OCR locations and exclusions, documents limits/warnings, adds `ocr_image`, `OCR_UNAVAILABLE`/`OCR_FAILED` and the OCR config section.
+- [x] `README.md` explains that `pnpm build` creates `ocr-data/`, OCR is local only and needs no external service, OCR text may contain mistakes (especially Hebrew/mixed text), standalone images use `ocr_image`, and scanned PDF indexing can take longer than two minutes.
+- [x] Root `PROJECT_GUIDE.md` explicitly puts OCR in scope and removes the stale out-of-scope statement.
+- [x] `barbot/` and `agent/` are unchanged because no UI/agent contract change is needed.

@@ -2,7 +2,7 @@
 
 Read this before you start on any part of the project. It covers what we are building, what is decided, what is still open, and what each part has to do.
 
-Last updated: 27 December 2026
+Last updated: 30 December 2026
 
 ## What we are building
 
@@ -19,7 +19,7 @@ This is a POC for a local demo.
 | UI: layout, Hebrew/English, themes, Documents screen | Working with the MCP server |
 | UI: Chat screen | Working with the agent loop |
 | UI: Search screen | Placeholder |
-| MCP server | Working; files are kept in memory until the DB is ready |
+| MCP server | Working; files are kept in memory until the DB is ready. Local OCR reads images and scanned PDFs |
 | API for files, search and storage | Implemented in the MCP server |
 | API for chat and token usage | Implemented in the agent loop; needs team review |
 | Agent loop | First version works with a local model |
@@ -34,6 +34,7 @@ Owners are listed in the [README](README.md#parts). Add your name when you take 
 - Only the MCP server talks to the DB.
 - The chat model is chosen in a **config file**. Any server with an OpenAI-compatible completions API should work.
 - Supported files: `.docx`, `.xlsx`, `.pdf`, `.md`, `.pptx`.
+- OCR is in scope: images inside supported documents and scanned PDF pages are read locally with Tesseract (`tesseract.js`) inside the MCP server. `pnpm build` prepares local language files in `ocr-data/`; OCR requires no external service, and no file leaves the computer. The bot can also read one image without adding it to the library with the `ocr_image` MCP tool. Standalone image files are not added to the library, and OCR text may contain mistakes, especially with Hebrew and mixed text.
 - Hebrew and English are both supported, in the interface and in the documents.
 - There is no login in the POC.
 - Everything starts with one `docker compose` command, including a model and preloaded knowledge.
@@ -44,7 +45,7 @@ Owners are listed in the [README](README.md#parts). Add your name when you take 
 - **Embedding model:** a local multilingual one, such as BGE-M3. Changing it later means re-indexing every file.
 - **Text extraction:** a small internal Python service, because Python has the stronger document libraries.
 - **Model server:** Ollama in Docker Compose.
-- **Limits:** 50 MB per file. Excel files are searched as text, with no calculations. Scanned files (OCR) are out of scope.
+- **Limits:** 50 MB per file. Excel files are searched as text, with no calculations. OCR covers images in Word, Excel, PowerPoint and PDF files plus scanned PDF pages, but not vector text in charts/SmartArt, Word headers/footers, images in PowerPoint notes/layouts/masters, or multi-page TIFF files; the OCR limits are configurable in the MCP server config.
 
 ## Open questions
 
@@ -71,6 +72,7 @@ The exact requests and responses are in [barbot/README.md](barbot/README.md), an
 - Offer MCP tools for the agent. Suggested: `search_knowledge`, `read_document` and `list_documents`. Leave deletion out, so the model can't remove files by itself.
 - Answer an upload straight away and process the file in the background. The UI checks the status by polling.
 - Give a clear reason when a file fails: `password_protected`, `unreadable` or `internal`.
+- Read images in supported documents and scanned PDFs with local OCR, report OCR warnings and failures clearly, and expose `ocr_image` for reading one image without adding it to the library.
 - Return `/passages` in document order, without repeating text where indexed chunks overlap.
 
 ### DB
@@ -126,13 +128,14 @@ The UI has no fake data. Chat and token usage need the [agent](agent/README.md).
 
 - **Hebrew PDFs.** Extracted text can come out reversed or broken. Test about 10 real files before building on an extraction library.
 - **Hebrew search.** Prefixes such as ו, ה, ב and ל are attached to words, so exact keyword matching misses results.
+- **OCR accuracy.** OCR text, especially Hebrew and mixed Hebrew/English text, can contain mistakes. Check real scanned files before relying on OCR for the demo.
 - **The local model.** Check its Hebrew answers, tool calls and speed on the demo computer.
 
 ## The demo should show
 
 These targets are adapted from the [original spec](docs/original-spec/spec.md):
 
-- A 50-page PDF is ready within 2 minutes.
+- A 50-page text PDF is ready within 2 minutes. Scanned PDFs that use OCR may take longer.
 - An answer starts within 3 seconds. This target assumed a cloud model, so check it against the local one.
 - Every claim has a citation that opens the right passage.
 - A question about a presentation cites the correct slide.

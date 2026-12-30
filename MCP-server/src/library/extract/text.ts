@@ -3,8 +3,21 @@ import type { Extraction } from './index.ts';
 
 export function decodeText(data: Buffer, isMarkdown: boolean): Extraction {
   const { text, warnings } = decode(data);
-  if (isMarkdown) return { sections: splitAtHeadings(text), warnings };
-  return { sections: [{ text, location: { kind: 'lines', from: 1, to: countLines(text) } }], warnings };
+  if (isMarkdown) {
+    return {
+      blocks: splitAtHeadings(text).map((section) => ({ kind: 'section', section })),
+      warnings,
+    };
+  }
+  return {
+    blocks: [
+      {
+        kind: 'section',
+        section: { text, location: { kind: 'lines', from: 1, to: countLines(text) } },
+      },
+    ],
+    warnings,
+  };
 }
 
 /** One section per Markdown heading. Joined together, the sections are exactly the original text. */

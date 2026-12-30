@@ -1,38 +1,81 @@
-import type { ExtractedSection } from '../chunker.ts';
+import type { Location } from '../types.ts';
+import type { ExtractTools, PendingBlock } from './context.ts';
 import type { Extraction } from './index.ts';
-import { OfficePackage } from './office.ts';
+import { OfficePackage, type Relation } from './office.ts';
 
-export async function extractPptx(path: string): Promise<Extraction> {
+interface SlideContent {
+  lines: string[];
+  images: string[];
+}
+
+export async function extractPptx(path: string, tools: ExtractTools): Promise<Extraction> {
   const office = await OfficePackage.open(path);
   try {
+    const context = tools.context;
     const main = await office.mainPart('ppt/presentation.xml');
-    const relations = await office.relations(main);
+    const presentationRelations = await office.relations(main);
     // This list has the order shown in PowerPoint. The file names do not.
     const slides: string[] = [];
     await office.read(main, {
       open(name, attributes) {
-        const target = name === 'sldId' && relations.get(attributes.relation ?? '')?.target;
+        const target = name === 'sldId' && presentationRelations.get(attributes.relation ?? '')?.target;
         if (target) slides.push(target);
       },
     });
 
-    const sections: ExtractedSection[] = [];
+    const pending: PendingBlock[] = [];
     for (const [index, slide] of slides.entries()) {
-      const lines = await readLines(office, slide);
-      const notes = [...(await office.relations(slide)).values()].find((part) => part.type === 'notesSlide');
-      const noteLines = notes && office.has(notes.target) ? await readLines(office, notes.target) : [];
+      const relations = await office.relations(slide);
+      const content = await readLines(office, slide, relations, true);
+      const lines = content.lines;
+      const notes = [...relations.values()].find((part) => part.type === 'notesSlide');
+      const noteLines =
+        notes && office.has(notes.target)
+          ? (await readLines(office, notes.target, await office.relations(notes.target), false)).lines
+          : [];
       if (noteLines.length > 0) lines.push('', 'Speaker notes:', ...noteLines);
-      if (lines.length === 0) continue;
-      sections.push({ text: `${lines.join('\n')}\n\n`, location: { kind: 'slide', slide: index + 1 } });
+
+      const location: Location = { kind: 'slide', slide: index + 1 };
+      if (lines.length > 0) {
+        pending.push({
+          kind: 'section',
+          section: { text: `${lines.join('\n')}\n\n`, location },
+        });
+      }
+      for (const relationId of content.images) {
+        const target = relations.get(relationId)?.target;
+        if (!target) continue;
+        pending.push({
+          kind: 'image',
+          pending: {
+            location,
+            load: async () => {
+              const size = office.entrySize(target);
+              if (size === undefined) return null;
+              if (size > context.maxImageBytes) {
+                tools.noteTooLarge();
+                return null;
+              }
+              return { data: await office.readBytes(target) };
+            },
+          },
+        });
+      }
     }
-    return { sections, warnings: [] };
+    return await tools.materialize(pending);
   } finally {
     office.close();
   }
 }
 
-async function readLines(office: OfficePackage, part: string): Promise<string[]> {
+async function readLines(
+  office: OfficePackage,
+  part: string,
+  relations: Map<string, Relation>,
+  collectImages: boolean,
+): Promise<SlideContent> {
   const lines: string[] = [];
+  const images: string[] = [];
   let row: string[] | undefined;
   let cell: string[] | undefined;
   let paragraph = '';
@@ -50,6 +93,11 @@ async function readLines(office: OfficePackage, part: string): Promise<string[]>
       else if (name === 'fld') inSlideNumber = attributes.type === 'slidenum';
       else if (name === 't') inText = true;
       else if (name === 'br') paragraph += '\n';
+      else if (name === 'blip' && attributes.embed && relations.has(attributes.embed)) {
+        if (collectImages) images.push(attributes.embed);
+      } else if (name === 'imagedata' && attributes.relation && relations.has(attributes.relation)) {
+        if (collectImages) images.push(attributes.relation);
+      }
     },
     text(text) {
       if (inText && !inSlideNumber && !shapeIsDecoration) paragraph += text;
@@ -70,5 +118,5 @@ async function readLines(office: OfficePackage, part: string): Promise<string[]>
       }
     },
   });
-  return lines;
+  return { lines, images };
 }

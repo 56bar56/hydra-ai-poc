@@ -5,5 +5,15 @@
   "allowedOrigins": ["http://localhost:5173"],
   "ollamaUrl": "http://127.0.0.1:11434",
   "embeddingModel": "bge-m3",
-  "store": "memory"
+  "store": "memory",
+  "ocr": {
+    "enabled": true,
+    "languages": ["heb", "eng"],
+    "maxImageBytes": 20971520,
+    "maxImagePixels": 25000000,
+    "maxImagesPerDocument": 100,
+    "imageTimeoutMs": 30000,
+    "minImageSide": 48,
+    "pdfRenderScale": 3
+  }
 }

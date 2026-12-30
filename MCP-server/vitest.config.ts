@@ -8,5 +8,6 @@ export default defineConfig({
     env: { NEST_LOG_LEVEL: 'error' },
     testTimeout: 30_000,
     hookTimeout: 30_000,
+    fileParallelism: false,
   },
 });

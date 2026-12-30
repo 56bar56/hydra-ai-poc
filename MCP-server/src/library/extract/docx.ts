@@ -1,17 +1,19 @@
-import type { ExtractedSection } from '../chunker.ts';
+import type { Location } from '../types.ts';
+import type { ExtractContext, ExtractTools, PendingBlock } from './context.ts';
 import type { Extraction } from './index.ts';
-import { OfficePackage } from './office.ts';
+import { OfficePackage, type Relation } from './office.ts';
 
-export async function extractDocx(path: string): Promise<Extraction> {
+export async function extractDocx(path: string, tools: ExtractTools): Promise<Extraction> {
   const office = await OfficePackage.open(path);
   try {
     const main = await office.mainPart('word/document.xml');
-    const parts = [...(await office.relations(main)).values()];
+    const mainRelations = await office.relations(main);
+    const parts = [...mainRelations.values()];
     const styles = parts.find((part) => part.type === 'styles')?.target;
     const levels = styles && office.has(styles) ? await readHeadingLevels(office, styles) : new Map();
 
-    const reader = new BodyReader(levels);
-    await office.read(main, reader);
+    const reader = new BodyReader(levels, office, tools, tools.context);
+    await reader.read(main, mainRelations);
     for (const [type, title] of [
       ['footnotes', 'Footnotes'],
       ['endnotes', 'Endnotes'],
@@ -19,9 +21,9 @@ export async function extractDocx(path: string): Promise<Extraction> {
       const notes = parts.find((part) => part.type === type)?.target;
       if (!notes || !office.has(notes)) continue;
       reader.headings = [title!];
-      await office.read(notes, reader);
+      await reader.read(notes, await office.relations(notes));
     }
-    return { sections: reader.sections, warnings: [] };
+    return await tools.materialize(reader.blocks);
   } finally {
     office.close();
   }
@@ -55,33 +57,68 @@ async function readHeadingLevels(office: OfficePackage, part: string): Promise<M
   return levels;
 }
 
+interface ParagraphDraft {
+  text: string;
+  level: number | undefined;
+  images: string[];
+}
+
 class BodyReader {
-  readonly sections: ExtractedSection[] = [];
+  readonly #blocks: PendingBlock[] = [];
   headings: string[] = [];
   readonly #levels: Map<string, number>;
+  readonly #office: OfficePackage;
+  readonly #tools: ExtractTools;
+  readonly #context: ExtractContext;
+  #relations: Map<string, Relation> = new Map();
   #count = 0;
-  #paragraphs: { text: string; level: number | undefined }[] = [];
+  #paragraphs: ParagraphDraft[] = [];
   #rows: string[][] = [];
+  #rowImages: string[][] = [];
   #cells: string[][] = [];
+  #cellImages: string[][] = [];
   #runDepth = 0;
   #inText = false;
   #moved = 0;
 
-  constructor(levels: Map<string, number>) {
+  constructor(
+    levels: Map<string, number>,
+    office: OfficePackage,
+    tools: ExtractTools,
+    context: ExtractContext,
+  ) {
     this.#levels = levels;
+    this.#office = office;
+    this.#tools = tools;
+    this.#context = context;
+  }
+
+  get blocks(): PendingBlock[] {
+    return this.#blocks;
+  }
+
+  async read(part: string, relations: Map<string, Relation>): Promise<void> {
+    this.#relations = relations;
+    await this.#office.read(part, this);
   }
 
   open(name: string, attributes: Record<string, string>): void {
     const paragraph = this.#paragraphs.at(-1);
     if (name === 'moveFrom') this.#moved++;
-    else if (name === 'p') this.#paragraphs.push({ text: '', level: undefined });
-    else if (name === 'tr') this.#rows.push([]);
-    else if (name === 'tc') this.#cells.push([]);
-    else if (name === 'r') this.#runDepth++;
+    else if (name === 'p') this.#paragraphs.push({ text: '', level: undefined, images: [] });
+    else if (name === 'tr') {
+      this.#rows.push([]);
+      this.#rowImages.push([]);
+    } else if (name === 'tc') {
+      this.#cells.push([]);
+      this.#cellImages.push([]);
+    } else if (name === 'r') this.#runDepth++;
     else if (name === 't') this.#inText = true;
     else if (!paragraph) return;
     else if (name === 'pStyle') paragraph.level ??= this.#levels.get(attributes.val ?? '');
     else if (name === 'outlineLvl') paragraph.level = Number(attributes.val);
+    else if (name === 'blip' && attributes.embed) paragraph.images.push(attributes.embed);
+    else if (name === 'imagedata' && attributes.relation) paragraph.images.push(attributes.relation);
     // "tab" also appears in paragraph settings, where it is not text.
     else if (this.#runDepth === 0) return;
     else if (name === 'tab') paragraph.text += '\t';
@@ -99,33 +136,78 @@ class BodyReader {
     else if (name === 't') this.#inText = false;
     else if (name === 'r') this.#runDepth--;
     else if (name === 'p') this.#endParagraph();
-    else if (name === 'tc') this.#rows.at(-1)?.push((this.#cells.pop() ?? []).join(' '));
-    else if (name === 'tr') this.#add((this.#rows.pop() ?? []).join(' | '));
+    else if (name === 'tc') {
+      const cell = this.#cells.pop() ?? [];
+      const images = this.#cellImages.pop() ?? [];
+      this.#rows.at(-1)?.push(cell.join(' '));
+      this.#rowImages.at(-1)?.push(...images);
+    } else if (name === 'tr') this.#endRow();
   }
 
   #endParagraph(): void {
-    const { text, level } = this.#paragraphs.pop()!;
+    const { text, level, images } = this.#paragraphs.pop()!;
     const isHeading = level !== undefined && level < 9 && this.#cells.length === 0 && text.trim() !== '';
     if (isHeading) this.headings = [...this.headings.slice(0, level), text.trim()];
-    this.#add(text);
-  }
 
-  /** Adds text to the table cell it is in, or to the document. */
-  #add(text: string): void {
-    if (text.replace(/[|\s]/g, '') === '') return;
-    const cell = this.#cells.at(-1);
-    if (cell) {
-      cell.push(text.trim());
+    const hasText = text.replace(/[|\s]/g, '') !== '';
+    if (!hasText && images.length === 0) return;
+
+    if (this.#cells.length > 0) {
+      if (hasText) this.#cells.at(-1)!.push(text.trim());
+      if (images.length > 0) this.#cellImages.at(-1)!.push(...images);
       return;
     }
+
     this.#count++;
-    this.sections.push({
-      text: `${text}\n`,
-      location: {
-        kind: 'section',
-        headings: this.headings,
-        fromParagraph: this.#count,
-        toParagraph: this.#count,
+    const location = this.#location();
+    if (hasText) this.#blocks.push({ kind: 'section', section: { text: `${text}\n`, location } });
+    for (const relationId of images) this.#pushImage(relationId, location);
+  }
+
+  #endRow(): void {
+    const text = (this.#rows.pop() ?? []).join(' | ');
+    const images = this.#rowImages.pop() ?? [];
+    const hasText = text.replace(/[|\s]/g, '') !== '';
+    if (!hasText && images.length === 0) return;
+
+    if (this.#cells.length > 0) {
+      if (hasText) this.#cells.at(-1)!.push(text.trim());
+      if (images.length > 0) this.#cellImages.at(-1)!.push(...images);
+      return;
+    }
+
+    this.#count++;
+    const location = this.#location();
+    if (hasText) this.#blocks.push({ kind: 'section', section: { text: `${text}\n`, location } });
+    for (const relationId of images) this.#pushImage(relationId, location);
+  }
+
+  #location(): Location {
+    return {
+      kind: 'section',
+      headings: this.headings,
+      fromParagraph: this.#count,
+      toParagraph: this.#count,
+    };
+  }
+
+  #pushImage(relationId: string, location: Location): void {
+    const relation = this.#relations.get(relationId);
+    if (!relation) return;
+    const part = relation.target;
+    this.#blocks.push({
+      kind: 'image',
+      pending: {
+        location,
+        load: async () => {
+          const size = this.#office.entrySize(part);
+          if (size === undefined) return null;
+          if (size > this.#context.maxImageBytes) {
+            this.#tools.noteTooLarge();
+            return null;
+          }
+          return { data: await this.#office.readBytes(part) };
+        },
       },
     });
   }

@@ -1,9 +1,15 @@
 import { readFile } from 'node:fs/promises';
-import { PDFiumLibrary } from '@hyzyla/pdfium';
-import type { ExtractedSection } from '../chunker.ts';
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
+import { PDFiumLibrary, type PDFiumDocument, type PDFiumPage } from '@hyzyla/pdfium';
+import type { RawImageMeta } from '../../ocr/types.ts';
 import { LibraryError } from '../errors.ts';
+import type { Location } from '../types.ts';
+import type { ExtractContext, ExtractTools, PendingBlock } from './context.ts';
 import type { Extraction } from './index.ts';
 import { countWords, lineToText, type Glyph } from './visual-order.ts';
+
+const gzipAsync = promisify(gzip);
 
 /** The parts of the pdfium C API used here. Pointers are plain numbers. */
 interface Pdfium {
@@ -29,48 +35,178 @@ interface Line {
   fontSize: number;
 }
 
-export async function extractPdf(path: string): Promise<Extraction> {
+export async function extractPdf(path: string, tools: ExtractTools): Promise<Extraction> {
+  const context = tools.context;
   const library = await PDFiumLibrary.init();
-  let document;
   try {
-    document = await library.loadDocument(await readFile(path));
-  } catch (error) {
-    const needsPassword = /password/i.test(error instanceof Error ? error.message : '');
-    throw new LibraryError(
-      needsPassword ? 'PASSWORD_PROTECTED' : 'EXTRACTION_FAILED',
-      needsPassword
-        ? 'This PDF is password-protected. Remove the password, then add it again.'
-        : 'This PDF is damaged or not a valid PDF. Open it to check it, save a new copy, then add it again.',
-      { cause: error },
-    );
-  }
+    let document: PDFiumDocument;
+    try {
+      document = await library.loadDocument(await readFile(path));
+    } catch (error) {
+      const needsPassword = /password/i.test(error instanceof Error ? error.message : '');
+      throw new LibraryError(
+        needsPassword ? 'PASSWORD_PROTECTED' : 'EXTRACTION_FAILED',
+        needsPassword
+          ? 'This PDF is password-protected. Remove the password, then add it again.'
+          : 'This PDF is damaged or not a valid PDF. Open it to check it, save a new copy, then add it again.',
+        { cause: error },
+      );
+    }
 
-  const module = (library as unknown as { module: Pdfium }).module;
-  const sections: ExtractedSection[] = [];
-  const emptyPages: number[] = [];
-  let letters = 0;
-  let unreadable = 0;
-  for (let index = 0; index < document.getPageCount(); index++) {
-    const page = document.getPage(index);
-    const result = readPage(module, (page as unknown as { pageIdx: number }).pageIdx);
-    letters += result.letters;
-    unreadable += result.unreadable;
-    if (result.text === '') emptyPages.push(index + 1);
-    else sections.push({ text: `${result.text}\n\n`, location: { kind: 'page', page: index + 1 } });
-  }
-  if (unreadable > letters * 0.3) {
-    throw new LibraryError(
-      'EXTRACTION_FAILED',
-      'The fonts in this PDF do not say which letters they draw, so its text cannot be read. Export it again from the original document.',
-    );
-  }
-  const warnings =
-    sections.length > 0 && emptyPages.length > 0
-      ? [
+    try {
+      const module = (library as unknown as { module: Pdfium }).module;
+      const pending: PendingBlock[] = [];
+      const emptyPages: number[] = [];
+      let letters = 0;
+      let unreadable = 0;
+      let imageObjectFailures = 0;
+      for (let index = 0; index < document.getPageCount(); index++) {
+        const page = document.getPage(index);
+        try {
+          const result = readPage(module, (page as unknown as { pageIdx: number }).pageIdx);
+          letters += result.letters;
+          unreadable += result.unreadable;
+          const location: Location = { kind: 'page', page: index + 1 };
+          if (result.text !== '') {
+            pending.push({
+              kind: 'section',
+              section: { text: `${result.text}\n\n`, location },
+            });
+            if (context.ocrEnabled) {
+              pending.push(
+                ...(await imageObjectsForPage(
+                  page,
+                  context,
+                  result.text,
+                  location,
+                  () => imageObjectFailures++,
+                )),
+              );
+            }
+          } else if (!context.ocrEnabled) {
+            emptyPages.push(index + 1);
+          } else {
+            pending.push({
+              kind: 'image',
+              pending: {
+                location,
+                load: async () => {
+                  const renderPage = document.getPage(index);
+                  try {
+                    const rendered = await renderPageForOcr(renderPage, context);
+                    if (!rendered) throw new Error('PDF page could not be rendered for OCR');
+                    return rendered;
+                  } finally {
+                    renderPage.close();
+                  }
+                },
+              },
+            });
+          }
+        } finally {
+          page.close();
+        }
+      }
+      if (unreadable > letters * 0.3) {
+        throw new LibraryError(
+          'EXTRACTION_FAILED',
+          'The fonts in this PDF do not say which letters they draw, so its text cannot be read. Export it again from the original document.',
+        );
+      }
+      const extraction = await tools.materialize(pending);
+      if (imageObjectFailures > 0) {
+        extraction.warnings.push('Some images on pages with text could not be read.');
+      }
+      if (emptyPages.length > 0 && pending.some((block) => block.kind === 'section')) {
+        extraction.warnings.unshift(
           `No text on ${emptyPages.length} page(s), which may be scanned: ${emptyPages.slice(0, 20).join(', ')}`,
-        ]
-      : [];
-  return { sections, warnings };
+        );
+      }
+      return extraction;
+    } finally {
+      document.destroy();
+    }
+  } finally {
+    library.destroy();
+  }
+}
+
+async function imageObjectsForPage(
+  page: PDFiumPage,
+  context: ExtractContext,
+  pageText: string,
+  location: Location,
+  onRenderFailure: () => void,
+): Promise<PendingBlock[]> {
+  const pending: PendingBlock[] = [];
+  for (const object of page.objects()) {
+    if (object.type !== 'image') continue;
+    try {
+      const rendered = await object.render({
+        render: async (options) => Buffer.from(options.data),
+      });
+      if (
+        rendered.width < context.minImageSide ||
+        rendered.height < context.minImageSide ||
+        rendered.width * rendered.height > context.maxImagePixels
+      ) {
+        continue;
+      }
+      const rawBytes = Buffer.from(rendered.data);
+      if (rawBytes.length !== rendered.width * rendered.height * 4) continue;
+      pending.push({
+        kind: 'image',
+        pending: {
+          location,
+          dedupeText: pageText,
+          load: async () => ({
+            data: await gzipAsync(rawBytes, { level: 1 }),
+            raw: {
+              width: rendered.width,
+              height: rendered.height,
+              channels: 4,
+              encoding: 'gzip',
+            },
+          }),
+        },
+      });
+    } catch {
+      // The caller adds one warning for the whole PDF.
+      onRenderFailure();
+    }
+  }
+  return pending;
+}
+
+async function renderPageForOcr(
+  page: PDFiumPage,
+  context: ExtractContext,
+): Promise<{ data: Buffer; raw: RawImageMeta } | null> {
+  const { originalWidth, originalHeight } = page.getOriginalSize();
+  const maxScale = Math.sqrt(context.maxImagePixels / Math.max(1, originalWidth * originalHeight));
+  const scale = Math.min(context.pdfRenderScale, maxScale);
+  if (!Number.isFinite(scale) || scale <= 0) return null;
+
+  const rendered = await page.render({
+    scale,
+    colorSpace: 'RGBA',
+    render: async (options) => Buffer.from(options.data),
+  });
+  if (rendered.width * rendered.height > context.maxImagePixels) return null;
+
+  const rawBytes = Buffer.from(rendered.data);
+  const expected = rendered.width * rendered.height * 4;
+  if (rawBytes.length !== expected) throw new Error('Unexpected PDF render buffer size');
+
+  return {
+    data: await gzipAsync(rawBytes, { level: 1 }),
+    raw: {
+      width: rendered.width,
+      height: rendered.height,
+      channels: 4,
+      encoding: 'gzip',
+    },
+  };
 }
 
 function readPage(pdfium: Pdfium, page: number): { text: string; letters: number; unreadable: number } {

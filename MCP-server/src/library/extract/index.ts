@@ -1,39 +1,93 @@
 import { readFile } from 'node:fs/promises';
 import { Worker } from 'node:worker_threads';
+import type { RawImageMeta } from '../../ocr/types.ts';
 import type { ExtractedSection } from '../chunker.ts';
 import { LibraryError, type ErrorCode } from '../errors.ts';
-import type { FileType } from '../types.ts';
+import type { FileType, Location } from '../types.ts';
+import type { ExtractContext } from './context.ts';
 import { decodeText } from './text.ts';
 
+export interface ExtractedImage {
+  /** Absolute path inside this job's scratch directory. */
+  path: string;
+  location: Location;
+  /** Present when the parser rendered PDF pixels to raw RGBA. */
+  raw?: RawImageMeta;
+  /** Page/sheet context needed by the chunker, if any. */
+  context?: string;
+  /** Native text on the same page, used to discard duplicate OCR text. */
+  dedupeText?: string;
+}
+
+export type ExtractionBlock =
+  { kind: 'section'; section: ExtractedSection } | { kind: 'image'; image: ExtractedImage };
+
 export interface Extraction {
-  sections: ExtractedSection[];
+  blocks: ExtractionBlock[];
   warnings: string[];
+}
+
+export interface ExtractOptions {
+  /** Required when OCR is enabled and images may be written. */
+  workDir?: string;
+  ocrEnabled?: boolean;
+  maxImages?: number;
+  maxImageBytes?: number;
+  maxImagePixels?: number;
+  pdfRenderScale?: number;
+  minImageSide?: number;
+  /** Explicit override used by timeout tests. */
+  timeLimitMs?: number;
+}
+
+export interface WorkerData {
+  path: string;
+  type: FileType;
+  context: Required<
+    Pick<
+      ExtractOptions,
+      | 'workDir'
+      | 'ocrEnabled'
+      | 'maxImages'
+      | 'maxImageBytes'
+      | 'maxImagePixels'
+      | 'minImageSide'
+      | 'pdfRenderScale'
+    >
+  >;
 }
 
 export type WorkerResult =
   { extraction: Extraction } | { error: { code: ErrorCode; message: string; detail: string } };
 
-const TIME_LIMIT_MS = 120_000;
+const DEFAULT_TIME_LIMIT_MS = 120_000;
+const OCR_TIME_LIMIT_MS = 300_000;
 
 export async function extractFile(
   path: string,
   type: FileType,
   signal: AbortSignal,
-  timeLimitMs = TIME_LIMIT_MS,
+  options: ExtractOptions = {},
 ): Promise<Extraction> {
-  const extraction =
-    type === 'text' || type === 'markdown' || type === 'code'
-      ? decodeText(await readFile(path, { signal }), type === 'markdown')
-      : await extractInWorker(path, type, signal, timeLimitMs);
-  if (!extraction.sections.some((section) => section.text.trim() !== '')) {
-    throw new LibraryError(
-      'NO_TEXT_FOUND',
-      type === 'pdf'
-        ? 'No text was found in this PDF. It may be scanned pages, which are not supported yet.'
-        : 'No text was found in this file.',
-    );
-  }
-  return extraction;
+  const ocrEnabled = options.ocrEnabled ?? false;
+  const timeLimitMs = options.timeLimitMs ?? (ocrEnabled ? OCR_TIME_LIMIT_MS : DEFAULT_TIME_LIMIT_MS);
+  const context: ExtractContext = {
+    workDir: options.workDir ?? '',
+    ocrEnabled,
+    maxImages: options.maxImages ?? 100,
+    maxImageBytes: options.maxImageBytes ?? 20 * 1024 * 1024,
+    maxImagePixels: options.maxImagePixels ?? 25_000_000,
+    minImageSide: options.minImageSide ?? 48,
+    pdfRenderScale: options.pdfRenderScale ?? 3,
+  };
+  return type === 'text' || type === 'markdown' || type === 'code'
+    ? decodeText(await readFile(path, { signal }), type === 'markdown')
+    : await extractInWorker(path, type, signal, timeLimitMs, context);
+}
+
+/** The text sections in document order, for the current text-only indexer. */
+export function sectionsOf(extraction: Extraction): ExtractedSection[] {
+  return extraction.blocks.flatMap((block) => (block.kind === 'section' ? [block.section] : []));
 }
 
 /** Large documents take seconds to read, so this runs outside the main thread and can be stopped. */
@@ -42,10 +96,11 @@ function extractInWorker(
   type: FileType,
   signal: AbortSignal,
   timeLimitMs: number,
+  context: ExtractContext,
 ): Promise<Extraction> {
   const extension = import.meta.url.endsWith('.ts') ? 'ts' : 'js';
   const worker = new Worker(new URL(`./worker.${extension}`, import.meta.url), {
-    workerData: { path, type },
+    workerData: { path, type, context } satisfies WorkerData,
     resourceLimits: { maxOldGenerationSizeMb: 1024 },
     stdout: true, // stdout belongs to MCP
   });

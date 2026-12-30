@@ -14,6 +14,8 @@ export type ErrorCode =
   | 'PASSWORD_PROTECTED'
   | 'NOT_FAILED'
   | 'EMBEDDING_UNAVAILABLE'
+  | 'OCR_UNAVAILABLE'
+  | 'OCR_FAILED'
   | 'INTERNAL_ERROR';
 
 /** An error whose message is safe and useful to show to the bot or the user. */

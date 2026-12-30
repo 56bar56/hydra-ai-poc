@@ -1,6 +1,7 @@
 node_modules/
 dist/
 coverage/
+ocr-data/
 library.config.json
 .env
 *.log

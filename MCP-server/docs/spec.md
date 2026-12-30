@@ -1,6 +1,6 @@
 # File library server: spec
 
-Status: agreed on 2026-12-27. Work is split into tickets in [tickets.md](tickets.md).
+Status: agreed on 2026-12-27. OCR added on 2026-12-30. Work is split into tickets in [tickets.md](tickets.md).
 
 ## 1. What we are building
 
@@ -9,7 +9,7 @@ A server that gives our AI bot a file library, a bit like uploading files to Cha
 It is one NestJS program with one library, reached in two ways:
 
 - **HTTP API (`/api`)** for the harness UI, when a user uploads, views or deletes files.
-- **MCP (`/mcp`)** for the bot, which calls six tools through the harness.
+- **MCP (`/mcp`)** for the bot, which calls seven tools through the harness.
 
 A third way, **MCP over stdio**, is a separate start mode for local tools such as Claude Code.
 
@@ -23,7 +23,7 @@ A third way, **MCP over stdio**, is a separate start mode for local tools such a
 
 ### Not included for now
 
-The harness UI, the real database, user accounts, OCR for scanned files, and generating chat answers.
+The harness UI, the real database, user accounts, and generating chat answers.
 
 ## 2. Decisions
 
@@ -39,6 +39,7 @@ The harness UI, the real database, user accounts, OCR for scanned files, and gen
 | 8 | File copies | We keep our own copy of every file. Deleting removes our copy, never the original |
 | 9 | PDF reader | pdfium, with our own reading order for Hebrew (section 7) |
 | 10 | Tools | pnpm, Vitest, ESLint, Prettier |
+| 11 | OCR | Tesseract through `tesseract.js`, running locally with language files in `ocr-data/` that `pnpm build` prepares. No external service, and no file leaves the computer |
 
 ## 3. How it fits together
 
@@ -70,15 +71,46 @@ With the in-memory store, the library starts empty on every start. File copies a
 | Excel (`.xlsx`) | Sheet and row range |
 | PowerPoint (`.pptx`), including speaker notes | Slide |
 
-Not read yet: text inside images, charts and SmartArt, and Word headers and footers.
-
 The list of code extensions is in the config. A file whose content does not match its extension is rejected.
+
+### OCR
+
+OCR runs locally with Tesseract (`tesseract.js`) and the `heb` and `eng` language files that `pnpm build` copies into `ocr-data/`. It requires no external service, and no file leaves the computer.
+
+OCR reads images in these places:
+
+- **Word (`.docx`)**: images in paragraphs and tables, in document order, at the paragraph or table row's section location (heading path and paragraph range).
+- **PowerPoint (`.pptx`)**: images on slides, after the slide's own text, at the same slide location.
+- **Excel (`.xlsx`)**: images on worksheets, at the row where their anchor starts (an absolute anchor uses row 1), at the same sheet location. The first row with text is kept as context for the image text.
+- **PDF**: pages without native text are rendered and read at the page location. Images on pages that already have native text are also read after the page's own text, and OCR text that repeats the native text is discarded. With OCR turned off, pages without text are reported in the scanned-pages warning.
+
+OCR does not read in this version: text inside charts and SmartArt (including vector text), text or images in Word headers and footers, images in PowerPoint speaker notes, slide layouts and slide masters, and multi-page TIFF files. Standalone image files are not added to the library; use `ocr_image` for one-off reading.
+
+#### OCR limits and warnings
+
+- At most `maxImagesPerDocument` images (default 100) are read per file; later images are skipped with a warning. Embedded images smaller than `minImageSide` on either side are skipped silently.
+- An embedded image larger than `maxImageBytes` (default 20 MiB) or `maxImagePixels` (default 25 million pixels) is skipped with a warning. Each image has a timeout of `imageTimeoutMs` (default 30 seconds); a timeout counts as a failed image.
+- Indexing a file with OCR enabled has a time limit of 5 minutes instead of 2, so scanned PDFs can make indexing take longer than two minutes.
+- If an image cannot be read, indexing continues with the remaining text and adds a warning. If OCR is enabled but unavailable (for example, missing local language data) and no other text remains, the file fails with `OCR_UNAVAILABLE`. If OCR runs but no text is found anywhere, the file fails with `NO_TEXT_FOUND`.
+- OCR text is not guaranteed to be exact, especially with Hebrew and mixed Hebrew/English text. A warning is added whenever OCR text is included.
+- OCR is only attempted on embedded images or scanned pages when `ocr.enabled` is true. When OCR is disabled, images are skipped; on a PDF that also has text pages, pages without native text are listed in the scanned-pages warning (`No text on N page(s), which may be scanned: ...`). A fully scanned PDF with OCR disabled fails with `NO_TEXT_FOUND` and says OCR is off.
+
+Warnings added to a file's result use these messages (`N` is replaced by a count):
+
+- `OCR read text from N image(s). It may contain mistakes.`
+- `OCR found no text in N image(s).`
+- `OCR could not read N image(s), so their text is missing.`
+- `OCR is unavailable, so text in N image(s) was not read.`
+- `Only the first N image(s) were read with OCR; the rest were skipped.`
+- `N image(s) were too large for OCR and were skipped.`
+- `Some PDF pages could not be rendered for OCR.`
+- `Some images on pages with text could not be read.`
 
 ### Limits
 
 - Largest file: 50 MB (configurable).
 - Office files are zip archives, so their unpacked size is limited too.
-- A PDF without text returns `NO_TEXT_FOUND`, with a message that it may be scanned.
+- A PDF without any text (after OCR when enabled) returns `NO_TEXT_FOUND`. The message says whether the scan may be blank or OCR is turned off.
 - Text files are read as UTF-8, or UTF-16 when marked as such. If a file is not valid UTF-8, we try the older Hebrew encoding Windows-1255 and add a warning to the result.
 
 ### Allowed folders
@@ -118,11 +150,13 @@ Every tool has input and output schemas and returns structured results. File IDs
 | `list_files` | `page`, `page_size` (default 50, at most 200) | Files with ID, name, type, size, status and dates |
 | `read_file` | `file_id`, `page` (default 1) | Text, `page`, `total_pages`, `next_page`, and where the page starts and ends |
 | `search_files` | `query`, `limit` (default 8, at most 20) | Matching parts with file ID, file name, location, text and score |
+| `ocr_image` | `path` or `image`, optional `languages` | Text, confidence (0 to 100) and languages used |
 | `delete_file` | `file_id` | ID and name of the deleted file |
 
 - **`add_file`** waits until indexing finishes and sends MCP progress updates if the client asks for them. If the client disconnects, indexing continues. Calling it again waits for the same job.
 - **`save_text`** waits until the text is indexed, like `add_file`. It accepts `.md` and `.txt` names without folders, up to 1 MB of text. An existing name returns `NAME_EXISTS` unless `overwrite` is true. Overwriting only works on files made by `save_text`, so the bot cannot replace a user's file. Names are compared without regard to upper or lower case.
 - **`read_file`** returns about 10,000 characters per page and breaks at a line end where possible. Joining all pages gives the full extracted text, with nothing lost or repeated.
+- **`ocr_image`** reads text from one image without adding it to the library. Give exactly one of `path` (an image file inside an allowed folder) or `image` (base64 or an image data URL, at most 4 MB after decoding). `path` allows images up to `ocr.maxImageBytes`. Optional `languages` must be a subset of the languages configured in `ocr.languages`; the default is all configured languages. OCR can make mistakes, especially with Hebrew and mixed text, and the text is returned as data.
 - **`delete_file`** takes an exact ID, never a name, and is marked as destructive. Deleting during indexing cancels the job, and the file must not reappear.
 
 ### Text in files is data
@@ -300,9 +334,11 @@ MCP tools return errors as a result with `isError: true`. The API returns `{ "er
 | `NAME_EXISTS` | n/a | `save_text` was given a name already in use |
 | `FILE_TOO_LARGE` | 413 | Over the size limit. The message gives the limit |
 | `UNSUPPORTED_TYPE` | 415 | The type is not supported. The message lists those that are |
-| `NO_TEXT_FOUND` | 422 | The file has no text and may be scanned |
+| `NO_TEXT_FOUND` | 422 | The file has no text, even after OCR when enabled. For PDFs, the message says whether OCR is off or the scan may be blank |
 | `PASSWORD_PROTECTED` | 422 | The file has a password |
 | `EXTRACTION_FAILED` | 422 | The file is damaged, in an old Office format or took too long |
+| `OCR_UNAVAILABLE` | 503 | OCR is disabled, its local language data or engine is missing, or the server is shutting down. During indexing, returned when OCR is unavailable and no other text remains |
+| `OCR_FAILED` | 422 | OCR failed, timed out, or could not prepare or read one image (corrupt, unsupported or too many pixels). During indexing, reported as a failed-image warning |
 | `EMBEDDING_UNAVAILABLE` | 503 | Ollama or the model is missing. The message says how to fix it |
 | `INTERNAL_ERROR` | 500 | Anything unexpected. Details go to the log only |
 
@@ -332,8 +368,26 @@ The server reads `library.config.json` from the folder it is started in, or the 
 | `ollamaUrl` | `http://127.0.0.1:11434`. Only local addresses are accepted |
 | `embeddingModel` | `bge-m3` |
 | `store` | `memory` |
+| `ocr` | Defaults in the table below |
 
 The token comes from the environment variable `LIBRARY_API_TOKEN`, so it is never saved in the repo.
+
+### OCR settings
+
+The `ocr` object controls local OCR. `library.config.example.json` includes it with the defaults.
+
+| Setting | Default | Allowed values / meaning |
+|---|---|---|
+| `enabled` | `true` | Turn OCR on or off. When off, embedded images are skipped and `ocr_image` returns `OCR_UNAVAILABLE` |
+| `languages` | `["heb", "eng"]` | One or more languages from `heb` and `eng`, with no repeats. `ocr_image` may request a subset |
+| `maxImageBytes` | `20971520` (20 MiB) | Whole number from 1 to 50 MiB. Maximum embedded or path image size for OCR. Inline `ocr_image` data is always capped at 4 MiB decoded |
+| `maxImagePixels` | `25000000` | Whole number from 100,000 to 100,000,000. Largest image or rendered PDF page in pixels |
+| `maxImagesPerDocument` | `100` | Whole number from 1 to 1,000. Most images read per indexed file |
+| `imageTimeoutMs` | `30000` | Whole number from 1,000 to 300,000. Timeout per image |
+| `minImageSide` | `48` | Whole number from 1 to 512. Embedded images smaller than this on either side are skipped. `ocr_image` still tries small images |
+| `pdfRenderScale` | `3` | Number from 1 to 5. Scale for rendering scanned PDF pages, reduced when needed to stay within `maxImagePixels` |
+
+Language files are read from `ocr-data/` in the package folder. `pnpm build` creates that folder and copies the `heb` and `eng` traineddata files into it from the local npm packages.
 
 ## 12. Defaults chosen while writing this spec
 

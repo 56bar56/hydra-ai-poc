@@ -8,6 +8,40 @@ import { STORE_NAMES } from './stores/index.ts';
 const UI_ORIGINS = ['http://localhost:5173', 'http://localhost:5174'];
 const LOCAL_HOSTS = ['127.0.0.1', 'localhost', '[::1]'];
 
+export const OCR_LANGUAGES = ['heb', 'eng'] as const;
+export type OcrLanguage = (typeof OCR_LANGUAGES)[number];
+
+const ocrDefaults = {
+  enabled: true,
+  languages: [...OCR_LANGUAGES] as OcrLanguage[],
+  maxImageBytes: 20 * 1024 * 1024,
+  maxImagePixels: 25_000_000,
+  maxImagesPerDocument: 100,
+  imageTimeoutMs: 30_000,
+  minImageSide: 48,
+  pdfRenderScale: 3,
+};
+
+const ocrSchema = z.strictObject({
+  enabled: z.boolean().default(ocrDefaults.enabled),
+  languages: z
+    .array(z.enum(OCR_LANGUAGES))
+    .min(1)
+    .max(OCR_LANGUAGES.length)
+    .refine((value) => new Set(value).size === value.length, 'must not repeat a language')
+    .default(ocrDefaults.languages),
+  maxImageBytes: z
+    .int()
+    .min(1024 * 1024)
+    .max(50 * 1024 * 1024)
+    .default(ocrDefaults.maxImageBytes),
+  maxImagePixels: z.int().min(100_000).max(100_000_000).default(ocrDefaults.maxImagePixels),
+  maxImagesPerDocument: z.int().min(1).max(1000).default(ocrDefaults.maxImagesPerDocument),
+  imageTimeoutMs: z.int().min(1000).max(300_000).default(ocrDefaults.imageTimeoutMs),
+  minImageSide: z.int().min(1).max(512).default(ocrDefaults.minImageSide),
+  pdfRenderScale: z.number().min(1).max(5).default(ocrDefaults.pdfRenderScale),
+});
+
 const configSchema = z.strictObject({
   allowedFolders: z.array(z.string().min(1)).default([]),
   maxFileSizeMb: z.number().positive().max(500).default(50),
@@ -22,6 +56,7 @@ const configSchema = z.strictObject({
     .default('http://127.0.0.1:11434'),
   embeddingModel: z.string().min(1).default('bge-m3'),
   store: z.enum(STORE_NAMES).default('memory'),
+  ocr: ocrSchema.default(ocrDefaults),
 });
 
 export type Config = z.output<typeof configSchema>;

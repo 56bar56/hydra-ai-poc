@@ -10,7 +10,15 @@ import { parseConfig } from '../src/config.ts';
 import { startApp, tempFolder, TOKEN, type TestApp } from './helpers/app.ts';
 
 const MAIN = join(import.meta.dirname, '../dist/main.js');
-const TOOLS = ['add_file', 'delete_file', 'list_files', 'read_file', 'save_text', 'search_files'];
+const TOOLS = [
+  'add_file',
+  'delete_file',
+  'list_files',
+  'ocr_image',
+  'read_file',
+  'save_text',
+  'search_files',
+];
 
 describe('HTTP mode', () => {
   let app: TestApp;
@@ -37,6 +45,14 @@ describe('HTTP mode', () => {
     });
     expect((await app.client.listTools()).tools.map((tool) => tool.name).sort()).toEqual(TOOLS);
     expect((await app.tool('list_files')).data.files).toEqual([]);
+  });
+
+  it('describes ocr_image as a read-only closed-world tool with the expected inputs', async () => {
+    const tools = (await app.client.listTools()).tools;
+    const tool = tools.find((candidate) => candidate.name === 'ocr_image');
+    expect(tool?.annotations).toMatchObject({ readOnlyHint: true, openWorldHint: false });
+    const schema = tool?.inputSchema as { properties?: Record<string, unknown> };
+    expect(Object.keys(schema.properties ?? {}).sort()).toEqual(['image', 'languages', 'path']);
   });
 
   it.each(['/api/files', '/API/files', '/mcp', '/MCP', '/api/files/', '//api/files'])(
@@ -163,10 +179,27 @@ describe('the started program', () => {
     };
     child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params })}\n`);
     await expect.poll(() => stdout, { timeout: 15_000 }).toContain('"id":1');
+    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`);
+    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} })}\n`);
+    await expect.poll(() => stdout, { timeout: 15_000 }).toContain('"id":2');
     child.stdin.end();
     expect(await new Promise((resolve) => child.on('exit', resolve))).toBe(0);
 
-    for (const line of stdout.trim().split('\n')) expect(JSON.parse(line).jsonrpc).toBe('2.0');
+    const messages = stdout
+      .trim()
+      .split('\n')
+      .map(
+        (line) =>
+          JSON.parse(line) as {
+            jsonrpc?: string;
+            id?: number;
+            result?: { tools?: { name: string }[] };
+          },
+      );
+    for (const message of messages) expect(message.jsonrpc).toBe('2.0');
+    const tools = messages.find((message) => message.id === 2)?.result?.tools ?? [];
+    expect(tools.map((tool) => tool.name).sort()).toEqual(TOOLS);
+    expect(tools.map((tool) => tool.name)).toContain('ocr_image');
     expect(stderr).toContain('Nest'); // the startup logs exist, on stderr
   });
 

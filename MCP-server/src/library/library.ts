@@ -1,13 +1,17 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { mkdir, open, readdir, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
+import { mkdir, open, readdir, readFile, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import { splitIntoChunks } from './chunker.ts';
 import { cleanText, queryTerms, toSearchText } from './clean-text.ts';
 import type { Embedder } from './embedder.ts';
 import { describeError, LibraryError } from './errors.ts';
 import { extractFile } from './extract/index.ts';
+import { mergeOcr } from './extract/ocr-merge.ts';
 import { checkFirstBytes, fileTypeOf } from './file-types.ts';
+import type { OcrService } from '../ocr/service.ts';
+import type { OcrResult } from '../ocr/types.ts';
+import { parseOcrImageInput, type OcrImageInput } from './ocr-image.ts';
 import { getPage, type TextPage } from './paging.ts';
 import { copyAllowedFile, resolveAllowedPath, tooLarge } from './path-guard.ts';
 import type { LibraryStore } from './store.ts';
@@ -45,6 +49,7 @@ export interface LibraryOptions {
   allowedFolders: string[];
   codeExtensions: string[];
   maxFileBytes: number;
+  ocr: OcrService;
   logError: (message: string, error: unknown) => void;
 }
 
@@ -265,6 +270,32 @@ export class Library {
     });
   }
 
+  /** Reads text from one image without adding it to the library. */
+  async ocrImage(input: OcrImageInput): Promise<OcrResult> {
+    const parsed = parseOcrImageInput(input, this.#options.ocr.config.maxImageBytes);
+    if (parsed.kind === 'inline') {
+      return this.#options.ocr.recognizeEncoded(parsed.data, {
+        languages: parsed.languages,
+        enforceMinSide: false,
+      });
+    }
+
+    const real = await resolveAllowedPath(parsed.path, this.#options.allowedFolders);
+    const dir = join(this.#options.filesDir, 'ocr-input');
+    await mkdir(dir, { recursive: true });
+    const temp = join(dir, randomUUID());
+    try {
+      await copyAllowedFile(real, temp, this.#options.ocr.config.maxImageBytes);
+      const data = await readFile(temp);
+      return await this.#options.ocr.recognizeEncoded(data, {
+        languages: parsed.languages,
+        enforceMinSide: false,
+      });
+    } finally {
+      await rm(temp, { force: true });
+    }
+  }
+
   /** Searches by meaning and by words, and combines both. */
   async search(query: string, limit: number): Promise<SearchHit[]> {
     const cleaned = cleanText(query);
@@ -383,43 +414,76 @@ export class Library {
       };
 
       await report('extracting', 1);
-      const { sections: extracted, warnings } = await extractFile(copy, file.type, signal);
-      await report('chunking', 20);
-      const pieces = splitIntoChunks(extracted);
-      const sections: Section[] = extracted.map(({ text, location }) => ({ text, location }));
-
-      const chunks: Chunk[] = [];
-      for (let start = 0; start < pieces.length; start += EMBED_BATCH) {
-        await report('embedding', 25 + Math.floor((start / pieces.length) * 74));
-        const batch = pieces.slice(start, start + EMBED_BATCH);
-        const vectors = await embedder.embed(
-          batch.map((piece) => cleanText([file.name, headingsOf(piece.location), piece.text].join('\n'))),
+      const workDir = join(this.#options.filesDir, 'work', randomUUID());
+      await mkdir(workDir, { recursive: true });
+      try {
+        const extraction = await extractFile(copy, file.type, signal, {
+          workDir,
+          ocrEnabled: this.#options.ocr.config.enabled,
+          maxImages: this.#options.ocr.config.maxImagesPerDocument,
+          maxImageBytes: this.#options.ocr.config.maxImageBytes,
+          maxImagePixels: this.#options.ocr.config.maxImagePixels,
+          minImageSide: this.#options.ocr.config.minImageSide,
+          pdfRenderScale: this.#options.ocr.config.pdfRenderScale,
+        });
+        const totalImages = extraction.blocks.filter((block) => block.kind === 'image').length;
+        if (totalImages > 0) await report('extracting', 2);
+        const merged = await mergeOcr(extraction, {
+          ocr: this.#options.ocr,
           signal,
-        );
-        for (const [index, piece] of batch.entries()) {
-          chunks.push({
-            id: randomUUID(),
-            fileId: file.id,
-            position: start + index,
-            text: piece.text,
-            searchText: toSearchText(piece.text),
-            location: piece.location,
-            embedding: vectors[index]!,
-          });
+          onProgress: async (done, total) => {
+            if (total === 0 || done === 0) return;
+            await report('extracting', 2 + Math.floor((done / total) * 17));
+          },
+        });
+        if (!merged.sections.some((section) => section.text.trim() !== '')) {
+          throw noTextError(file.type, this.#options.ocr.config.enabled);
         }
-      }
+        await report('chunking', 20);
+        const pieces = splitIntoChunks(merged.sections);
+        const sections: Section[] = merged.sections.map(({ text, location }) => ({ text, location }));
+        const { warnings } = merged;
 
-      signal.throwIfAborted();
-      const ready: FileRecord = {
-        ...file,
-        status: 'ready',
-        progress: null,
-        warnings,
-        updatedAt: new Date().toISOString(),
-      };
-      await this.#store.commitContent(ready, { sections, chunks, embeddingModel: embedder.model });
-      await this.#removeOtherCopies(copy);
-      return ready;
+        const chunks: Chunk[] = [];
+        for (let start = 0; start < pieces.length; start += EMBED_BATCH) {
+          await report('embedding', 25 + Math.floor((start / pieces.length) * 74));
+          const batch = pieces.slice(start, start + EMBED_BATCH);
+          const vectors = await embedder.embed(
+            batch.map((piece) => cleanText([file.name, headingsOf(piece.location), piece.text].join('\n'))),
+            signal,
+          );
+          for (const [index, piece] of batch.entries()) {
+            chunks.push({
+              id: randomUUID(),
+              fileId: file.id,
+              position: start + index,
+              text: piece.text,
+              searchText: toSearchText(piece.text),
+              location: piece.location,
+              embedding: vectors[index]!,
+            });
+          }
+        }
+
+        signal.throwIfAborted();
+        const ready: FileRecord = {
+          ...file,
+          status: 'ready',
+          progress: null,
+          warnings,
+          updatedAt: new Date().toISOString(),
+        };
+        await this.#store.commitContent(ready, { sections, chunks, embeddingModel: embedder.model });
+        await this.#removeOtherCopies(copy);
+        return ready;
+      } finally {
+        await rm(join(this.#options.filesDir, 'work'), {
+          recursive: true,
+          force: true,
+          maxRetries: 5,
+          retryDelay: 20,
+        });
+      }
     } catch (error) {
       // Keep the copy of a failed file, so it can be retried. Other copies are of no use.
       if ((await this.#store.getFile(file.id))?.sha256 === file.sha256) await this.#removeOtherCopies(copy);
@@ -492,6 +556,18 @@ function combine(lists: ChunkHit[][]): SearchHit[] {
     }
   }
   return [...hits.values()].sort((a, b) => b.score - a.score);
+}
+
+function noTextError(type: FileType, ocrEnabled: boolean): LibraryError {
+  if (type === 'pdf') {
+    return new LibraryError(
+      'NO_TEXT_FOUND',
+      ocrEnabled
+        ? 'No text was found in this PDF, including its scanned pages. The scan may be blank or unclear.'
+        : 'No text was found in this PDF. It may be scanned pages, and OCR is turned off in the config.',
+    );
+  }
+  return new LibraryError('NO_TEXT_FOUND', 'No text was found in this file.');
 }
 
 function newRecord(

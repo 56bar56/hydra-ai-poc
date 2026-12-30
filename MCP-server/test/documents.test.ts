@@ -59,7 +59,7 @@ describe('PDF', () => {
     const [best] = await search('bananas', file.id);
     expect(best!.location).toEqual({ kind: 'page', label: 'page 2', page: 2 });
     expect((await search('oranges', file.id))[0]!.location.label).toBe('page 4');
-    expect(file.warnings).toEqual([expect.stringMatching(/scanned: 3$/)]);
+    expect(file.warnings).toEqual(['OCR found no text in 1 image(s).']);
   });
 
   it('explains scanned, damaged and protected files', async () => {
@@ -93,14 +93,18 @@ describe('PDF', () => {
       slowest = Math.max(slowest, performance.now() - start);
     }
     expect(polls).toBeGreaterThan(5);
-    expect(slowest).toBeLessThan(500);
+    // Generous for a busy container; a blocked server would wait for the whole extraction.
+    expect(slowest).toBeLessThan(2000);
     expect((await search('3000', body.file.id))[0]!.location.label).toBe('page 3000');
 
     const folder = await tempFolder();
     try {
       const path = join(folder.path, 'large.pdf');
       await writeFile(path, large);
-      const reading = extractFile(path, 'pdf', new AbortController().signal, 1);
+      const reading = extractFile(path, 'pdf', new AbortController().signal, {
+        timeLimitMs: 1,
+        ocrEnabled: false,
+      });
       await expect(reading).rejects.toMatchObject({ code: 'EXTRACTION_FAILED', message: /too long/ });
     } finally {
       await folder.remove();

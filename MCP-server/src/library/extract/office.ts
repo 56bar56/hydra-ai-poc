@@ -6,6 +6,7 @@ import { LibraryError } from '../errors.ts';
 
 const MAX_UNPACKED_BYTES = 500 * 1024 * 1024;
 const MAX_ENTRIES = 20_000;
+const MAX_SINGLE_PART_BYTES = 50 * 1024 * 1024;
 
 export type Attributes = Record<string, string>;
 export interface XmlHandler {
@@ -55,6 +56,28 @@ export class OfficePackage {
 
   has(part: string): boolean {
     return this.#entries.has(part);
+  }
+
+  entrySize(part: string): number | undefined {
+    return this.#entries.get(part)?.uncompressedSize;
+  }
+
+  async readBytes(part: string): Promise<Buffer> {
+    const entry = this.#entries.get(part);
+    if (!entry) throw new Error(`Missing part ${part}`);
+    if (entry.uncompressedSize > MAX_SINGLE_PART_BYTES) {
+      throw new Error(`Part ${part} is too large`);
+    }
+    const stream = await this.#zip.openReadStreamPromise(entry);
+    const chunks: Buffer[] = [];
+    let total = 0;
+    for await (const data of stream) {
+      const chunk = data as Buffer;
+      total += chunk.length;
+      if (total > MAX_SINGLE_PART_BYTES) throw new Error(`Part ${part} is too large`);
+      chunks.push(chunk);
+    }
+    return Buffer.concat(chunks, total);
   }
 
   /** Streams one part through the handler. Names have no namespace prefix ("w:p" arrives as "p"). */

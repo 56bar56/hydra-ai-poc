@@ -8,7 +8,9 @@ import { createHttpApp } from '../../src/http.ts';
 import type { Embedder } from '../../src/library/embedder.ts';
 import { LibraryError } from '../../src/library/errors.ts';
 import { Library } from '../../src/library/library.ts';
+import type { OcrEngine } from '../../src/ocr/types.ts';
 import type { presentFile, presentHits, presentPage } from '../../src/present.ts';
+import { FakeOcrEngine } from './ocr.ts';
 
 export const TOKEN = 'test-token-0123456789';
 export type FileView = ReturnType<typeof presentFile>;
@@ -54,8 +56,14 @@ export function toVector(text: string): number[] {
 export async function startApp(
   config: Record<string, unknown> = {},
   embedder: Embedder = new FakeEmbedder(),
+  ocrEngine: OcrEngine = new FakeOcrEngine(),
 ) {
-  const app = await createHttpApp({ config: parseConfig(config), token: TOKEN, embedder });
+  const app = await createHttpApp({
+    config: parseConfig(config),
+    token: TOKEN,
+    embedder,
+    ocrEngine,
+  });
   await app.listen(0, '127.0.0.1');
   const { port } = app.getHttpServer().address() as { port: number };
   const url = `http://127.0.0.1:${port}`;
@@ -114,6 +122,7 @@ export async function startApp(
   };
 
   const incomingDir = app.get(Library).incomingDir;
+  const filesDir = join(incomingDir, '..');
   return {
     url,
     client,
@@ -123,8 +132,10 @@ export async function startApp(
     waitFor,
     tool,
     readAll,
-    filesDir: join(incomingDir, '..'),
+    filesDir,
     leftovers: () => readdir(incomingDir),
+    workLeftovers: () => readdir(join(filesDir, 'work')).catch(() => []),
+    ocrInputLeftovers: () => readdir(join(filesDir, 'ocr-input')).catch(() => []),
     close: async () => {
       await client.close();
       await app.close();

@@ -1,0 +1,8 @@
+node_modules
+dist
+ocr-data
+coverage
+library.config.json
+.env
+*.log
+.git
