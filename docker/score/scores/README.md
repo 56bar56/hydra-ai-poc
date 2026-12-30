@@ -4,9 +4,9 @@
 |---|---|---|---|---|
 | [1](2026-12-30-run-1.md) | 13 of 20 | 5 of 5 | 6.7 s | First score |
 | [2](2026-12-30-run-2.md) | 15 of 20 | 5 of 5 | Do not use | A missing location was added to `defects-common-standard`. The app is the same |
-| 3 | Not marked yet. The location is right for 18 of 20 | 5 of 5 | 7.8 s | Commit `a0f0b5b`. A clearer rule about citations, and a limit on the size of the prompt |
+| [3](2026-12-30-run-3.md) | **16 of 20** | 5 of 5 | 7.8 s | Commit `a0f0b5b`. A clearer rule about citations, and a limit on the size of the prompt |
 
-**Run 3 has no score yet**, because a person must mark its answers first. By Claude's count against the expected facts it is 16 of 20. 24 of its 25 first words came within 15 seconds, and the slowest one took 15.1 s.
+**Run 3 reaches the target of 16**, with nothing to spare. 24 of its 25 first words came within 15 seconds, and the slowest one took 15.1 s.
 
 **The app did not improve between runs 1 and 2.** One point came from the corrected test question. The other came from `gas-seized-documents`, which got a more complete answer the second time.
 
@@ -20,6 +20,10 @@ The [guide](../README.md) says that only a person marks. This was not fully done
 - With their permission, Claude wrote the marks. It marked `defects-flooring`, `build-time-and-liability` and, only in run 1, `gas-seized-documents` as wrong, because they did not match the documents.
 - Run 1 was 14 of 20 at first. It became 13 when Claude saw that `gas-seized-documents` left out an exception.
 - The other answers of run 2 are the same as in run 1, so their marks were used again. A person marked the new answer to `gas-seized-documents` as right on 2026-12-30, after comparing it with the expected facts.
+
+For run 3, a person got a page with each of the 18 answers next to its source, where Claude had flagged `defects-flooring` and `build-time-and-liability` as probably wrong. The person agreed to mark these two as wrong and the other 16 as right, and Claude wrote the marks.
+
+**`build-time-and-liability` is ambiguous**, as that person pointed out. Page 8 has two averages in one sentence: 32.3 months for a building, and 37.8 months weighted by the number of homes. The question does not say that there are two. The app answered 37.8 and did not say that it is the weighted one, so the mark is wrong. The question stays as it is, because it was frozen before the first score. A new question should name the average that it wants.
 
 ## The setup
 
@@ -64,7 +68,7 @@ Before run 3, all 25 questions were asked with more passages from the first sear
 - The new rule in `agent/instructions.md` says to use only the numbers of the sources, and the source that has the fact. With 4 passages, `aviation-investigation-evidence` then cited the right page.
 - One answer more or less is within the noise: small changes of the prompt changed answers to other questions too. Run 3 gave the same 25 answers as the run with 4 passages.
 
-**What still fails in run 3, by the same count:** `where-published` and `control-institute-height` (search did not pass on the passage), and `defects-flooring` and `build-time-and-liability` (a wrong number from the right page). Next is [reading tables with their columns](https://github.com/56bar56/hydra-ai-poc/issues/61), for `defects-flooring`.
+**What still fails in run 3, by the marks:** `where-published` and `control-institute-height` (search did not pass on the passage), and `defects-flooring` and `build-time-and-liability` (another number from the right page). Next is [reading tables with their columns](https://github.com/56bar56/hydra-ai-poc/issues/61), for `defects-flooring`.
 
 **Also known:** `aviation-investigation-evidence` is a question in Hebrew, and gets the answer "No" in English. This was already so in runs 1 and 2. The score does not count it as a failure.
 
