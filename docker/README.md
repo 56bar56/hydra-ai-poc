@@ -10,7 +10,7 @@ One command starts the UI, the login, the agent, the MCP server, PostgreSQL and 
    docker compose run --rm setup
    ```
 
-   It asks if the computer has an NVIDIA graphics card, because answers are much faster with one. Then it makes the file `.env` with new secrets, and shows how to log in.
+   It asks if the computer has an NVIDIA graphics card, because answers are much faster with one. Then it makes the file `.env` with new secrets, and shows how to log in. On a Mac with Apple silicon, see [Use the graphics chip of a Mac](#use-the-graphics-chip-of-a-mac) before the next step.
 
 2. Start everything:
 
@@ -122,6 +122,25 @@ docker compose up -d --wait postgres
 
 It listens on `127.0.0.1:5433`. [MCP-server/README.md](../MCP-server/README.md#start) explains how to connect. `docker compose stop postgres` stops it and keeps the data.
 
+## Use the graphics chip of a Mac
+
+Docker on a Mac cannot use the graphics chip, so the model reads its text about 7 times slower there. With this setting, the chat model runs in [Ollama](https://ollama.com/download) on the Mac itself. The model for search stays in Docker.
+
+1. Install Ollama on the Mac and open it. Let it open when you log in, because the app needs it after every restart.
+2. In `.env`, remove the `#` from this line. No other line that starts with `COMPOSE_FILE` may be active:
+
+   ```
+   COMPOSE_FILE=docker-compose.yml:docker-compose.mac.yml
+   ```
+
+3. Run `docker compose up -d`. It downloads the chat model into the Ollama on the Mac if it is missing, and makes `knowledge-ai` there, with the same context size as in Docker.
+
+The button at the top of the app then shows `Qwen3 4B (Mac GPU)`, also after a restart. `CHAT_MODEL` works as [below](#change-the-model), but the model is on the Mac.
+
+- Ollama on the Mac removes the model from memory after 5 minutes without questions. The next answer then waits a few seconds longer.
+- To go back, put the `#` back and run `docker compose up -d`.
+- **Without internet:** install Ollama there too. Then copy the folder `~/.ollama/models` from a Mac where this already works, together with the files of [the steps below](#move-it-to-a-computer-without-internet).
+
 ## Change the model
 
 The easiest way is the button at the top of the UI. You can add models to its list in `agent/agent.config.json`, see [agent/README.md](../agent/README.md#models). There, `localhost` means your computer, so models that run outside Docker work too.
@@ -209,7 +228,8 @@ docker run --rm -v knowledge-ai_demo-files:/files -v "${PWD}:/in" node:24-alpine
 | Every call is refused after the login | `LOGIN_ISSUER` must be exactly the `issuer` of the login system. Run `docker compose logs mcp-server` |
 | `mcp-server` keeps restarting | Run `docker compose logs mcp-server`. It says what to fix, for example that another server is using the library |
 | An error about `nvidia` or `gpu` | Put the `#` back before the two `COMPOSE_` lines in `.env` |
+| An answer fails with "the language model is not available", with [the setting for a Mac](#use-the-graphics-chip-of-a-mac) | Open Ollama on the Mac. If `ollama list` does not show `knowledge-ai`, run `docker compose up -d --force-recreate models` |
 | `service "models" didn't complete successfully` | Run `docker compose logs models`. Usually a secret is missing in `.env`, the name in `CHAT_MODEL` is wrong, the model has no tools label, or there is no internet for the download |
 | `service "demo-documents" didn't complete successfully` | Run `docker compose logs demo-documents`. It names each document that failed, and says what to do |
 | An answer fails, and `docker compose logs ollama` has `signal: killed` | Docker has too little memory for the models. Give it at least 8 GB in the settings of Docker Desktop, or set a smaller `CHAT_MODEL`. On Windows with WSL 2, write `memory=8GB` under `[wsl2]` in `%UserProfile%\.wslconfig` instead, and run `wsl --shutdown` |
-| Answers are very slow | Run `docker compose exec ollama ollama ps`. It shows whether the graphics card is used |
+| Answers are very slow | Run `docker compose exec ollama ollama ps`. It shows whether the graphics card is used. On a Mac, see [Use the graphics chip of a Mac](#use-the-graphics-chip-of-a-mac) |
