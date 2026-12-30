@@ -2,27 +2,31 @@
 
 For the person who gives the presentation of [issue #44](https://github.com/56bar56/hydra-ai-poc/issues/44). The demo in the middle has its own [script](demo-script.md).
 
-7 slides in Hebrew, each with one picture. The details are in the notes of each slide. They are not in this repo. Planned times, 14 minutes and a half together:
+10 slides in Hebrew. The details are in the notes of each slide. They are not in this repo. The times planned in the notes are 18 minutes together. That fits the 15 to 20 minutes of the issue, but the notes of slide 1 promise a quarter of an hour, so shorten something or change that note:
 
 | Slide | Minutes |
 |---|---|
 | 1: cover | 0.5 |
-| 2: the problem and the idea | 2 |
-| 3: the demo. Its screenshot is the backup if the app fails | 5 |
-| 4: how it works | 1.5 |
-| 5: the score and the failures | 3 |
-| 6: larger models | 1.5 |
-| 7: the limits, what is next, and a question to the audience | 1 |
+| 2: the team | 1 |
+| 3: the problem and the idea | 2 |
+| 4: the demo. Its screenshot is the backup if the app fails | 5 |
+| 5: how it works, for everybody | 1 |
+| 6: how it works, with the parts of the app | 1.5 |
+| 7: how we built it | 1.5 |
+| 8: the score and the failures | 3 |
+| 9: larger models | 1.5 |
+| 10: the limits, what is next, and a question to the audience | 1 |
 
 ## Before presenting
 
-- **Slide 5 is out of date.** It has the score of runs 1 and 2: 15 of 20, 5 of 5, and 6.7 seconds to the first word. Change it to [run 3](../../docker/score/scores/2026-12-30-run-3.md): 16 of 20, 5 of 5, and 7.8 seconds. Its 4 failures are in [the scores](../../docker/score/scores/README.md#more-passages-did-not-help). If the model or the setup changes, run [the score](../../docker/score/README.md) again and change this slide.
+- Slide 8 has the score of [run 3](../../docker/score/scores/2026-12-30-run-3.md): 16 of 20, 5 of 5, and 7.8 seconds to the first word. If the model or the setup changes, run [the score](../../docker/score/README.md) again, and change this slide and the notes of slide 9.
+- Slides 5 and 6 say that the model gets up to 10 passages. This is `MAX_SOURCES` in [`agent.ts`](../../agent/src/agent.ts). Change them together.
 - Give the demo with the model that was scored, `Qwen3 4B (Mac GPU)`.
-- Slides 5 and 6 name the model of the demo. Change them if it uses another one.
-- Check the figures on slide 6 again on the pages below.
+- Slides 6, 8 and 9 name the model of the demo. Change them if it uses another one.
+- Check the figures on slide 9 again on the pages below.
 - Export the slides to a file on the demo computer, and open it once without internet.
 
-## Where the figures of slide 6 are from
+## Where the figures of slide 9 are from
 
 Read on 2026-12-30. Nobody has tested these models with the app.
 
