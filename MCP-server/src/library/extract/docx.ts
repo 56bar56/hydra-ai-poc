@@ -1,17 +1,27 @@
 import type { ExtractedSection } from '../chunker.ts';
 import type { Extraction } from './index.ts';
 import { OfficePackage } from './office.ts';
+import { warnAboutPictures } from './pictures.ts';
 
 export async function extractDocx(path: string): Promise<Extraction> {
   const office = await OfficePackage.open(path);
   try {
     const main = await office.mainPart('word/document.xml');
-    const parts = [...(await office.relations(main)).values()];
+    const relations = await office.relations(main);
+    const parts = [...relations.values()];
     const styles = parts.find((part) => part.type === 'styles')?.target;
     const levels = styles && office.has(styles) ? await readHeadingLevels(office, styles) : new Map();
 
     const reader = new BodyReader(levels);
     await office.read(main, reader);
+    const pictures = reader.pictures.map(({ relation, area, headings, paragraph }, place) => ({
+      place,
+      key: office.contentKey(relations.get(relation)?.target ?? relation),
+      share: area / reader.pageArea,
+      letters: 0,
+      location: { kind: 'section' as const, headings, fromParagraph: paragraph, toParagraph: paragraph },
+    }));
+    const warnings = warnAboutPictures(pictures);
     for (const [type, title] of [
       ['footnotes', 'Footnotes'],
       ['endnotes', 'Endnotes'],
@@ -21,7 +31,7 @@ export async function extractDocx(path: string): Promise<Extraction> {
       reader.headings = [title!];
       await office.read(notes, reader);
     }
-    return { sections: reader.sections, warnings: [] };
+    return { sections: reader.sections, warnings };
   } finally {
     office.close();
   }
@@ -55,9 +65,18 @@ async function readHeadingLevels(office: OfficePackage, part: string): Promise<M
   return levels;
 }
 
+/** Word measures pages in twentieths of a point and pictures in EMU. There are 12,700 EMU in a point. */
+const EMU_PER_TWIP = 635;
+const A4 = 11_906 * 16_838;
+/** An object is, for example, a part of an Excel sheet. Word keeps a picture of it. */
+const PICTURES = new Set(['drawing', 'pict', 'object']);
+
 class BodyReader {
   readonly sections: ExtractedSection[] = [];
   headings: string[] = [];
+  readonly pictures: { relation: string; area: number; headings: string[]; paragraph: number }[] = [];
+  #pageSize = 0;
+  #picture: { relations: string[]; area: number; isDecoration: boolean } | undefined;
   readonly #levels: Map<string, number>;
   #count = 0;
   #paragraphs: { text: string; level: number | undefined }[] = [];
@@ -71,8 +90,15 @@ class BodyReader {
     this.#levels = levels;
   }
 
+  /** Of the largest page, in square EMU. */
+  get pageArea(): number {
+    return (this.#pageSize || A4) * EMU_PER_TWIP ** 2;
+  }
+
   open(name: string, attributes: Record<string, string>): void {
+    this.#openPicture(name, attributes);
     const paragraph = this.#paragraphs.at(-1);
+    // Text that was moved or deleted while changes were tracked.
     if (name === 'moveFrom') this.#moved++;
     else if (name === 'p') this.#paragraphs.push({ text: '', level: undefined });
     else if (name === 'tr') this.#rows.push([]);
@@ -95,12 +121,41 @@ class BodyReader {
   }
 
   close(name: string): void {
+    if (PICTURES.has(name)) this.#endPicture();
     if (name === 'moveFrom') this.#moved--;
     else if (name === 't') this.#inText = false;
     else if (name === 'r') this.#runDepth--;
     else if (name === 'p') this.#endParagraph();
     else if (name === 'tc') this.#rows.at(-1)?.push((this.#cells.pop() ?? []).join(' '));
     else if (name === 'tr') this.#add((this.#rows.pop() ?? []).join(' | '));
+  }
+
+  #openPicture(name: string, attributes: Record<string, string>): void {
+    if (name === 'pgSz') {
+      this.#pageSize = Math.max(this.#pageSize, Number(attributes.w) * Number(attributes.h) || 0);
+    } else if (PICTURES.has(name)) {
+      this.#picture = { relations: [], area: 0, isDecoration: false };
+    }
+    const picture = this.#picture;
+    if (!picture) return;
+    // A picture behind the text is a background or a watermark.
+    if (name === 'anchor' && attributes.behindDoc === '1') picture.isDecoration = true;
+    else if (name === 'decorative' && attributes.val === '1') picture.isDecoration = true;
+    else if (name === 'extent') picture.area = Number(attributes.cx) * Number(attributes.cy) || 0;
+    else if (name === 'blip' && attributes.embed) picture.relations.push(attributes.embed);
+    // The form that old versions of Word use.
+    else if (name === 'shape') picture.area ||= areaOfStyle(attributes.style ?? '');
+    else if (name === 'imagedata' && attributes.relation) picture.relations.push(attributes.relation);
+  }
+
+  #endPicture(): void {
+    const picture = this.#picture;
+    this.#picture = undefined;
+    if (!picture || picture.isDecoration || this.#moved > 0) return;
+    for (const relation of picture.relations) {
+      const area = picture.area / picture.relations.length;
+      this.pictures.push({ relation, area, headings: this.headings, paragraph: this.#count + 1 });
+    }
   }
 
   #endParagraph(): void {
@@ -129,4 +184,15 @@ class BodyReader {
       },
     });
   }
+}
+
+const EMU: Record<string, number> = { pt: 12_700, in: 914_400, cm: 360_000, mm: 36_000, px: 9_525 };
+
+/** In square EMU, from a style such as "width:200pt;height:100pt". */
+function areaOfStyle(style: string): number {
+  const read = (name: string) => {
+    const [, value, unit] = new RegExp(`(?:^|;)\\s*${name}:\\s*([\\d.]+)(pt|in|cm|mm|px)`).exec(style) ?? [];
+    return Number(value ?? 0) * (EMU[unit ?? ''] ?? 0);
+  };
+  return read('width') * read('height');
 }

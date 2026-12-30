@@ -16,7 +16,7 @@ export function presentFile(file: FileRecord) {
     status: file.status,
     progress: file.progress,
     error: file.error,
-    warnings: file.warnings,
+    warnings: file.warnings.map(({ message }) => message),
     created_at: file.createdAt,
     updated_at: file.updatedAt,
   };

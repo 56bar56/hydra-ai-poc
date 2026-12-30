@@ -1,6 +1,7 @@
 /**
  * Builds a small PDF with one line of English text per page. An empty string makes a page without text.
  * A page can also be given as PDF drawing commands. Its font is F1. In F2, "~" is the accent U+0301.
+ * The picture I is a damaged JPEG of 900 by 1200 pixels.
  */
 export function makePdf(pages: (string | { draw: string })[], options: { password?: boolean } = {}): Buffer {
   const objects = [
@@ -13,7 +14,7 @@ export function makePdf(pages: (string | { draw: string })[], options: { passwor
     const content =
       typeof text !== 'string' ? text.draw : text === '' ? '' : `BT /F1 12 Tf 72 700 Td (${text}) Tj ET`;
     objects.push(
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents ${5 + i * 2} 0 R /Resources << /Font << /F1 3 0 R /F2 ${accents} 0 R >> >> >>`,
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents ${5 + i * 2} 0 R /Resources << /Font << /F1 3 0 R /F2 ${accents} 0 R >> /XObject << /I ${accents + 2} 0 R >> >> >>`,
       `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
     );
   }
@@ -21,6 +22,7 @@ export function makePdf(pages: (string | { draw: string })[], options: { passwor
   objects.push(
     `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode ${accents + 1} 0 R >>`,
     `<< /Length ${map.length} >>\nstream\n${map}\nendstream`,
+    '<< /Type /XObject /Subtype /Image /Width 900 /Height 1200 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length 6 >>\nstream\nbroken\nendstream',
   );
   let encrypt = '';
   if (options.password) {

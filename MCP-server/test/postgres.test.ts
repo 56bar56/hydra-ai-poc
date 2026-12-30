@@ -207,6 +207,22 @@ describe('the schema', () => {
     await expectFile(SCHEMA_UPDATES);
   });
 
+  it('reads warnings from before they had a code', async () => {
+    await withStore(SCHEMA_UPDATES, (store) => store.createFile(file));
+    const client = new DatabaseClient({ connectionString: database.url });
+    await client.connect();
+    try {
+      await client.query(`UPDATE files SET warnings = '["An old note"]'`);
+    } finally {
+      await client.end();
+    }
+    await withStore(SCHEMA_UPDATES, async (store) => {
+      expect((await store.getFile(file.id))!.warnings).toEqual([
+        { code: 'OTHER', message: 'An old note', count: 1, locations: [] },
+      ]);
+    });
+  });
+
   it('lists the same words after an update as for new documents, and no words of deleted ones', async () => {
     const texts = ['נוהל והנוהל נוהל', 'hr נוהל', '...', 'x'.repeat(1800)];
     const content = {

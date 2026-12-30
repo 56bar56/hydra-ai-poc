@@ -61,14 +61,14 @@ The text was compared with the pages and with the output of `pdftotext`. The tes
 - Numbers and vowel points that are drawn twice were doubled: 2024 was `22002244`.
 - The text of a button that floats over a line was mixed into that line, on many pages of the housing defects index.
 
-A document that was uploaded before this keeps its old text. Delete it and upload it again.
+A document that was uploaded before this keeps its old text. Delete it and upload it again. The same is true for the warnings about pictures.
 
 ## Problems that are left
 
 Do not use these parts for test questions.
 
 - **Tables:** each row is right, but it does not say which column a number belongs to, and a heading of several lines is far from its column. Page 40 of the AI report is an example. The app also showed the signs of a number on the wrong side in a Hebrew row (`***0.67-`), although the saved text is right. That is fixed since #58.
-- **Text inside pictures:** it is not read, and the document gets no warning when the page also has other text. Page 1 and most charts of the construction report are pictures. OCR is out of scope in the project guide.
+- **Text inside pictures:** it is not read. Page 1 and most charts of the construction report are pictures. Since #60 the document has a [warning](#warnings-about-pictures) that names the pages. OCR is out of scope in the project guide.
 - **A Picture of the Nation:** the labels of a chart are read apart from its values. On page 18 some numbers of the chart are still there twice, and one axis has `66` for 6. The title on pages 1 and 117 has no spaces.
 - **Natural Gas Market Law:** its text comes from a scan. A few letters are wrong, stains became dots and commas, notes from the margin come after the text or are joined to lines, and 3 footnote numbers are part of a year (pages 2 and 29).
 - **Housing defects index:** a floating button is still mixed into one line on pages 21, 23 and 37.
@@ -76,4 +76,26 @@ Do not use these parts for test questions.
 - **Charts:** the app does not know which value belongs to which label, so an answer from a chart cannot be trusted. The numbers along an axis can also be in the opposite order.
 - **Lists in PowerPoint:** each item is a line of its own, without its bullet sign and without its level.
 - **Lines with only numbers on a Hebrew page:** they are read from the right, so `03 1234567` or `1 234 567` with spaces comes out in the opposite order. None was seen in these documents.
-- **No text:** pages 86 and 87 of the Air Navigation Law, page 33 of the Natural Gas Market Law, and 6 pages of A Picture of the Nation.
+- **No text:** page 33 of the Natural Gas Market Law, which is an empty scanned page. Pages 86 and 87 of the Air Navigation Law and 6 pages of A Picture of the Nation are blank, so they give no warning.
+
+## Warnings about pictures
+
+The app cannot know if a picture has text in it. It warns about a picture that:
+
+- takes at least 10% of the page or slide,
+- is there only once in the document, because logos and backgrounds repeat,
+- and has at most 20 letters of the document lying on it. With more, it is a background, or a scan that already has its text.
+
+In Word there are no pages, so the size is compared with the page size, and pictures behind the text are left out. PowerPoint and Word can also mark a picture as decoration.
+
+The readers were run on the 10 demo documents on 2026-12-30, and an AI agent looked at the 14 pictures that got a warning. No person has compared them.
+
+| Document | Warning |
+|---|---|
+| Construction in 2025 | 12 pictures on pages 1–5 and 8–11: charts 1 to 10, and 2 overviews with numbers on pages 1 and 2 |
+| Introduction to engineering ethics | 1 picture on slide 14: a photo beside the text of an event |
+| Housing defects index 2026 | 1 picture on page 1, a photo without text |
+| Natural Gas Market Law | No text on page 33. The other 32 scanned pages have their text |
+| The other 6 documents | None. The practicum paper has 3 charts made in Word, which are missed |
+
+**What it misses:** charts that are drawn with lines instead of a picture, charts made in Word and PowerPoint, small pictures, a picture that is cut into strips, a picture that fills a shape, pictures in the notes of a Word document, and pictures in Excel. A large photo gives a warning although it has no text.

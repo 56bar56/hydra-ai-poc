@@ -96,7 +96,7 @@ With the in-memory store, the library starts empty on every start. File copies a
 | Excel (`.xlsx`) | Sheet and row range |
 | PowerPoint (`.pptx`), including speaker notes | Slide |
 
-Not read yet: text inside images, charts and SmartArt, and Word headers and footers.
+Not read yet: text inside images, charts and SmartArt, and Word headers and footers. A large picture gives a [warning](hebrew-pdf-check.md#warnings-about-pictures).
 
 The list of code extensions is in the config. A file whose content does not match its extension is rejected.
 
@@ -210,7 +210,7 @@ The harness calls `GET /api/files/{id}` about once a second:
 - `percent` covers the whole job and never goes down, also after a restart. A retry of a failed file starts from 0.
 - When `status` is `failed`, `error` has a code and a message.
 - Only `ready` files can be read or searched.
-- `warnings` lists things the user should know, such as pages without text.
+- `warnings` lists things the user should know, such as pages without text or pictures that were not read. On `/api/documents` each one also has a code and its places.
 
 ## 7. Search
 

@@ -21,6 +21,19 @@ export interface Replacement {
   error: DocumentError | null
 }
 
+export type WarningCode = 'unread_pictures' | 'no_text' | 'formulas_left_out' | 'encoding_guessed' | 'other'
+
+/** Something the user should know about a document that is ready. It is not an error. */
+export interface DocumentWarning {
+  code: WarningCode
+  /** In English. The UI shows it only for "other". */
+  message: string
+  /** How many pictures, pages or formulas it is about. */
+  count: number
+  /** Where they are, in the order of the document. Empty when that is not known. */
+  locations: SourceLocation[]
+}
+
 export interface KnowledgeDocument {
   id: string
   name: string
@@ -38,6 +51,8 @@ export interface KnowledgeDocument {
   versionUploadedAt?: string
   /** null or missing when no new version is waiting. */
   replacement?: Replacement | null
+  /** About the version in use. Missing when the server does not send warnings. */
+  warnings?: DocumentWarning[]
 }
 
 export const MAX_COLLECTION_NAME = 60

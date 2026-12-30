@@ -1,4 +1,5 @@
 import type { ExtractedSection } from '../chunker.ts';
+import type { Warning } from '../types.ts';
 import type { Extraction } from './index.ts';
 import { OfficePackage } from './office.ts';
 
@@ -37,10 +38,15 @@ export async function extractXlsx(path: string): Promise<Extraction> {
         return kind ? formatDate(Number(value), kind, uses1904) : value;
       });
     }
-    const warnings =
+    const warnings: Warning[] =
       missing > 0
         ? [
-            `${missing} formula(s) have no saved value and were left out. Open the file in Excel and save it to fix this.`,
+            {
+              code: 'FORMULAS_LEFT_OUT',
+              message: `${missing} formula(s) have no saved value and were left out. Open the file in Excel and save it to fix this.`,
+              count: missing,
+              locations: [],
+            },
           ]
         : [];
     return { sections, warnings };

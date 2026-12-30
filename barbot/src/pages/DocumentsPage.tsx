@@ -7,6 +7,7 @@ import { useCollections } from '../collections'
 import { CollectionPicker } from '../components/CollectionPicker'
 import { CollectionTags } from '../components/CollectionTags'
 import { DeleteDialog } from '../components/DeleteDialog'
+import { DocumentWarnings } from '../components/DocumentWarnings'
 import { ReplaceButton } from '../components/ReplaceButton'
 import { ReplacementNote } from '../components/ReplacementNote'
 import { StatusPill } from '../components/StatusPill'
@@ -245,6 +246,7 @@ function DocumentRow({ document, onRetry, onDownload, onDelete, onGroup }: RowPr
       <td>
         <StatusPill status={status} />
         {status === 'failed' && <div className="error-text">{t(`error_${error ?? 'internal'}`)}</div>}
+        <DocumentWarnings document={document} />
         <ReplacementNote document={document} />
       </td>
       <td className="wide-only"><bdi dir="ltr">{formatBytes(sizeBytes)}</bdi></td>

@@ -1,8 +1,11 @@
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { PDFiumLibrary } from '@hyzyla/pdfium';
+import { PDFiumLibrary, type PDFiumPage } from '@hyzyla/pdfium';
 import type { ExtractedSection } from '../chunker.ts';
 import { LibraryError } from '../errors.ts';
+import type { Location, Warning } from '../types.ts';
 import type { Extraction } from './index.ts';
+import { listPlaces, MIN_SHARE, warnAboutPictures, type Picture } from './pictures.ts';
 import { countWords, lineToText, type Glyph } from './visual-order.ts';
 
 /** The parts of the pdfium C API used here. Pointers are plain numbers. */
@@ -32,15 +35,29 @@ interface Pdfium {
   _FPDFPageObj_HasTransparency(object: number): number;
   _FPDFPageObj_GetClipPath(object: number): number;
   _FPDFClipPath_CountPaths(clip: number): number;
+  _FPDFClipPath_CountPathSegments(clip: number, path: number): number;
+  _FPDFClipPath_GetPathSegment(clip: number, path: number, segment: number): number;
   _FPDFPath_GetDrawMode(path: number, fillMode: number, stroke: number): number;
   _FPDFPath_CountSegments(path: number): number;
   _FPDFPath_GetPathSegment(path: number, index: number): number;
   _FPDFPathSegment_GetPoint(segment: number, x: number, y: number): number;
+  _FPDF_GetPageBoundingBox(page: number, rect: number): number;
+  _FPDFFormObj_CountObjects(form: number): number;
+  _FPDFFormObj_GetObject(form: number, index: number): number;
+  _FPDFImageObj_GetImagePixelSize(image: number, width: number, height: number): number;
+  _FPDFImageObj_GetImageDataRaw(image: number, buffer: number, length: number): number;
+  _FPDFImageObj_GetImageFilterCount(image: number): number;
 }
 
 type Matrix = [a: number, b: number, c: number, d: number];
 
 const PATH_OBJECT = 2;
+const IMAGE_OBJECT = 3;
+const FORM_OBJECT = 5; // a group of objects
+const MAX_GROUP_DEPTH = 8;
+const MAX_CLIP_SEGMENTS = 5000;
+const PREVIEW_SIZE = 300; // in pixels, to see if a page is blank
+const MIN_PIXELS = 50; // less in one direction is a line or a colour gradient
 const INVISIBLE_TEXT = 3; // how the text of a scan is stored
 const RAISED_DIGITS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
 
@@ -63,6 +80,16 @@ interface Cover {
   bottom: number;
   right: number;
   top: number;
+}
+
+/** A picture on the page, in the same units as the letters. */
+interface PagePicture {
+  key: string;
+  left: number;
+  bottom: number;
+  right: number;
+  top: number;
+  share: number;
 }
 
 interface Line {
@@ -89,7 +116,9 @@ export async function extractPdf(path: string): Promise<Extraction> {
 
   const module = (library as unknown as { module: Pdfium }).module;
   const sections: ExtractedSection[] = [];
-  const emptyPages: number[] = [];
+  const withoutText: Location[] = [];
+  const blank = new Set<Location>();
+  const pictures: Picture[] = [];
   let letters = 0;
   let unreadable = 0;
   let isRtl = false;
@@ -99,8 +128,15 @@ export async function extractPdf(path: string): Promise<Extraction> {
     isRtl = result.isRtl;
     letters += result.letters;
     unreadable += result.unreadable;
-    if (result.text === '') emptyPages.push(index + 1);
-    else sections.push({ text: `${result.text}\n\n`, location: { kind: 'page', page: index + 1 } });
+    const location: Location = { kind: 'page', page: index + 1 };
+    pictures.push(...result.pictures.map((picture) => ({ ...picture, place: index, location })));
+    if (result.text === '') {
+      withoutText.push(location);
+      // A page with a large picture is not blank, and drawing many scans would fill the memory.
+      const hasPicture = result.pictures.some(({ share }) => share >= MIN_SHARE);
+      if (!hasPicture && (await isBlank(page))) blank.add(location);
+    } else sections.push({ text: `${result.text}\n\n`, location });
+    page.close(); // or else its pictures stay in memory
   }
   if (unreadable > letters * 0.3) {
     throw new LibraryError(
@@ -108,29 +144,63 @@ export async function extractPdf(path: string): Promise<Extraction> {
       'The fonts in this PDF do not say which letters they draw, so its text cannot be read. Export it again from the original document.',
     );
   }
-  const warnings =
-    sections.length > 0 && emptyPages.length > 0
-      ? [
-          `No text on ${emptyPages.length} page(s), which may be scanned: ${emptyPages.slice(0, 20).join(', ')}`,
-        ]
-      : [];
+  const warnings: Warning[] = [];
+  // A blank page, as before a new chapter in a printed book, has nothing to warn about.
+  const emptyPages = withoutText.filter((location) => !blank.has(location));
+  if (sections.length > 0 && emptyPages.length > 0) {
+    warnings.push({
+      code: 'NO_TEXT',
+      message: `No text on ${emptyPages.length} page(s), which may be scanned${listPlaces(emptyPages)}`,
+      count: emptyPages.length,
+      locations: emptyPages,
+    });
+  }
+  // A page without text has its warning already.
+  const skipped = new Set(withoutText);
+  warnings.push(...warnAboutPictures(pictures, (location) => skipped.has(location)));
   return { sections, warnings };
+}
+
+/** Whether nothing can be seen on a page. A small drawing of it is enough to know. */
+async function isBlank(page: PDFiumPage): Promise<boolean> {
+  try {
+    const { originalWidth, originalHeight } = page.getOriginalSize();
+    const { data } = await page.render({
+      scale: Math.min(1, PREVIEW_SIZE / Math.max(originalWidth, originalHeight)),
+      render: 'bitmap',
+    });
+    return data.length > 0 && data.every((value, index) => Math.abs(value - data[index % 4]!) < 8);
+  } catch {
+    return false; // a page that cannot be drawn is worth a warning, and the text of the others is fine
+  }
 }
 
 function readPage(
   pdfium: Pdfium,
   page: number,
   previousIsRtl: boolean,
-): { text: string; letters: number; unreadable: number; isRtl: boolean } {
+): {
+  text: string;
+  letters: number;
+  unreadable: number;
+  isRtl: boolean;
+  pictures: Omit<Picture, 'location' | 'place'>[];
+} {
   const textPage = pdfium._FPDFText_LoadPage(page);
   const memory = pdfium._malloc(32);
   const doubles = () => new DataView(pdfium.HEAPU8.buffer, memory, 32);
   const glyphs: PlacedGlyph[] = [];
   let covers: Cover[];
+  let pictures: PagePicture[];
   let letters = 0;
   let unreadable = 0;
   try {
     covers = findCovers(pdfium, page, memory);
+    try {
+      pictures = findPictures(pdfium, page, memory);
+    } catch {
+      pictures = []; // the text matters more than a warning
+    }
     const orders = new Map<number, number>();
     if (covers.length > 0) {
       const objects = pdfium._FPDFPage_CountObjects(page);
@@ -217,7 +287,20 @@ function readPage(
   // A page with only numbers continues the page before it.
   const pageIsRtl = words.rtl + words.ltr === 0 ? previousIsRtl : words.rtl >= words.ltr;
   const texts = blocks.map((lines) => linesToText(lines, pageIsRtl)).filter((text) => text !== '');
-  return { text: texts.join('\n\n'), letters, unreadable, isRtl: pageIsRtl };
+  return {
+    text: texts.join('\n\n'),
+    letters,
+    unreadable,
+    isRtl: pageIsRtl,
+    pictures: pictures.map((picture) => ({
+      key: picture.key,
+      share: picture.share,
+      letters:
+        picture.share < MIN_SHARE
+          ? 0 // it is too small to matter, and a page can have thousands
+          : glyphs.filter((glyph) => glyph.char.trim() !== '' && isOnPicture(glyph, picture)).length,
+    })),
+  };
 }
 
 /**
@@ -373,6 +456,118 @@ function findCovers(pdfium: Pdfium, page: number, memory: number): Cover[] {
     covers.push({ order, left: left!, bottom: bottom!, right: right!, top: top! });
   }
   return covers;
+}
+
+function isOnPicture(glyph: PlacedGlyph, picture: PagePicture): boolean {
+  const x = (glyph.left + glyph.right) / 2;
+  const y = (glyph.middle[0] + glyph.middle[1]) / 2;
+  return x > picture.left && x < picture.right && y > picture.bottom && y < picture.top;
+}
+
+/** Finds the pictures of a page, also inside groups. */
+function findPictures(pdfium: Pdfium, page: number, memory: number): PagePicture[] {
+  const pictures: PagePicture[] = [];
+  const view = () => new DataView(pdfium.HEAPU8.buffer, memory, 32);
+  const floats = (count: number) => Array.from({ length: count }, (_, i) => view().getFloat32(i * 4, true));
+  if (!pdfium._FPDF_GetPageBoundingBox(page, memory)) return [];
+  const [pageLeft, pageTop, pageRight, pageBottom] = floats(4) as [number, number, number, number];
+  const pageArea = (pageRight - pageLeft) * (pageTop - pageBottom);
+  if (!(pageArea > 0)) return [];
+
+  const visit = (object: number, outer: number[], depth: number): void => {
+    const type = pdfium._FPDFPageObj_GetType(object);
+    if (type !== IMAGE_OBJECT && type !== FORM_OBJECT) return;
+    if (!pdfium._FPDFPageObj_GetMatrix(object, memory)) return;
+    const [a, b, c, d, e, f] = combine(floats(6), outer) as [number, number, number, number, number, number];
+    if (type === FORM_OBJECT) {
+      if (depth === MAX_GROUP_DEPTH) return;
+      const count = pdfium._FPDFFormObj_CountObjects(object);
+      for (let i = 0; i < count; i++) {
+        visit(pdfium._FPDFFormObj_GetObject(object, i), [a, b, c, d, e, f], depth + 1);
+      }
+      return;
+    }
+    if (!pdfium._FPDFImageObj_GetImagePixelSize(object, memory, memory + 4)) return;
+    const [width, height] = [view().getUint32(0, true), view().getUint32(4, true)];
+    if (width < MIN_PIXELS || height < MIN_PIXELS) return;
+    // The matrix says where the corners of the picture are. What is outside the page, or was cropped, cannot
+    // be seen.
+    const [clipLeft, clipBottom, clipRight, clipTop] = findClip(pdfium, object, outer, memory);
+    const left = Math.max(pageLeft, clipLeft, e + Math.min(0, a) + Math.min(0, c));
+    const right = Math.min(pageRight, clipRight, e + Math.max(0, a) + Math.max(0, c));
+    const bottom = Math.max(pageBottom, clipBottom, f + Math.min(0, b) + Math.min(0, d));
+    const top = Math.min(pageTop, clipTop, f + Math.max(0, b) + Math.max(0, d));
+    if (right <= left || top <= bottom) return;
+    const share = ((right - left) * (top - bottom)) / pageArea;
+    pictures.push({
+      key: `${width}x${height} ${contentKey(pdfium, object)}`,
+      left,
+      bottom,
+      right,
+      top,
+      share,
+    });
+  };
+  const count = pdfium._FPDFPage_CountObjects(page);
+  for (let i = 0; i < count; i++) visit(pdfium._FPDFPage_GetObject(page, i), [1, 0, 0, 1, 0, 0], 0);
+  return pictures;
+}
+
+/**
+ * Different compressed pictures practically never have the same number of bytes. Others of the same size always
+ * do, so their content is compared.
+ */
+function contentKey(pdfium: Pdfium, image: number): string {
+  const bytes = pdfium._FPDFImageObj_GetImageDataRaw(image, 0, 0);
+  if (pdfium._FPDFImageObj_GetImageFilterCount(image) > 0) return `${bytes}`;
+  const buffer = pdfium._malloc(bytes);
+  if (buffer === 0) return `${bytes}`;
+  try {
+    pdfium._FPDFImageObj_GetImageDataRaw(image, buffer, bytes);
+    return createHash('sha1')
+      .update(pdfium.HEAPU8.subarray(buffer, buffer + bytes))
+      .digest('hex');
+  } finally {
+    pdfium._free(buffer);
+  }
+}
+
+/** The part of the page in which an object may be seen, as left, bottom, right and top. */
+function findClip(
+  pdfium: Pdfium,
+  object: number,
+  outer: number[],
+  memory: number,
+): [number, number, number, number] {
+  const seen: [number, number, number, number] = [-Infinity, -Infinity, Infinity, Infinity];
+  const clip = pdfium._FPDFPageObj_GetClipPath(object);
+  const paths = clip === 0 ? 0 : pdfium._FPDFClipPath_CountPaths(clip);
+  for (let path = 0; path < paths; path++) {
+    const [xs, ys]: [number[], number[]] = [[], []];
+    const segments = Math.min(pdfium._FPDFClipPath_CountPathSegments(clip, path), MAX_CLIP_SEGMENTS);
+    for (let i = 0; i < segments; i++) {
+      const segment = pdfium._FPDFClipPath_GetPathSegment(clip, path, i);
+      if (!pdfium._FPDFPathSegment_GetPoint(segment, memory, memory + 4)) continue;
+      const point = new DataView(pdfium.HEAPU8.buffer, memory, 8);
+      const move = [1, 0, 0, 1, point.getFloat32(0, true), point.getFloat32(4, true)];
+      const [, , , , x, y] = combine(move, outer) as [number, number, number, number, number, number];
+      xs.push(x);
+      ys.push(y);
+    }
+    if (xs.length === 0) continue;
+    seen[0] = Math.max(seen[0], Math.min(...xs));
+    seen[1] = Math.max(seen[1], Math.min(...ys));
+    seen[2] = Math.min(seen[2], Math.max(...xs));
+    seen[3] = Math.min(seen[3], Math.max(...ys));
+  }
+  return seen;
+}
+
+/** The matrix that does what both do, first the inner and then the outer one. */
+function combine(inner: number[], outer: number[]): number[] {
+  const [a, b, c, d, e, f] = inner as [number, number, number, number, number, number];
+  const [A, B, C, D, E, F] = outer as [number, number, number, number, number, number];
+  return [a * A + b * C, a * B + b * D, c * A + d * C, c * B + d * D, e * A + f * C + E, e * B + f * D + F];
 }
 
 function isUprightRectangle(pdfium: Pdfium, path: number, memory: number): boolean {
