@@ -11,12 +11,12 @@
 
 ## Who marked the answers
 
-The [guide](../README.md) says that only a person marks. This was not fully done, so the marks still need a check by a person:
+The [guide](../README.md) says that only a person marks. This was not fully done:
 
 - A person looked at the answers of run 1 and reported no errors. We did not record how many they compared with the documents.
 - With their permission, Claude wrote the marks. It marked `defects-flooring`, `build-time-and-liability` and, only in run 1, `gas-seized-documents` as wrong, because they did not match the documents.
 - Run 1 was 14 of 20 at first. It became 13 when Claude saw that `gas-seized-documents` left out an exception.
-- The other answers of run 2 are the same as in run 1, so their marks were used again. **No person has checked the new answer to `gas-seized-documents`**, which Claude marked as right.
+- The other answers of run 2 are the same as in run 1, so their marks were used again. A person marked the new answer to `gas-seized-documents` as right on 2026-12-30, after comparing it with the expected facts.
 
 ## The setup
 
