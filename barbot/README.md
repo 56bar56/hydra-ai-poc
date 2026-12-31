@@ -93,6 +93,6 @@ A table in a `text` or a `passage` has the form of a Markdown table. The line of
 - A long table can be in several search results. Each of them starts with the header, if it is known. Of a header with more than 500 characters, only the first columns are repeated.
 - A `quote` can be a whole row, with its `|`. The UI then marks the text of each cell.
 
-The MCP server writes tables from Word, PowerPoint and Excel in this form. It does not find the tables in a PDF yet. A document that was uploaded before this has no tables: delete it and upload it again. The same file cannot be uploaded as a new version.
+The MCP server writes tables from Word, PowerPoint, Excel and PDF in this form. A PDF does not say what a table is, so it only has those that [are clear](../MCP-server/docs/hebrew-pdf-check.md#tables-in-pdfs). A document that was uploaded before this has no tables: delete it and upload it again. The same file cannot be uploaded as a new version.
 
 The folder `mock/` holds an in-memory backend with sample data. It checks roles as the real server should. **Only the automated tests use it.** Files there take 4 seconds to process. A file with `fail` in its name fails once, then succeeds on retry. As a new version of a document, it always fails. A chat question with the word `fail` breaks midway.

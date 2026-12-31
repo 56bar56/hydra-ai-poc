@@ -61,13 +61,13 @@ The text was compared with the pages and with the output of `pdftotext`. The tes
 - Numbers and vowel points that are drawn twice were doubled: 2024 was `22002244`.
 - The text of a button that floats over a line was mixed into that line, on many pages of the housing defects index.
 
-A document that was uploaded before this keeps its old text. Delete it and upload it again. The same is true for the warnings about pictures.
+A document that was uploaded before this keeps its old text. Delete it and upload it again. The same is true for the warnings about pictures and for tables.
 
 ## Problems that are left
 
 Do not use these parts for test questions.
 
-- **Tables in PDFs:** each row is right, but it does not say which column a number belongs to, and a heading of several lines is far from its column. Page 40 of the AI report is an example. The app also showed the signs of a number on the wrong side in a Hebrew row (`***0.67-`), although the saved text is right. That is fixed since #58.
+- **Tables in PDFs:** most are read with their columns since #61, see [below](#tables-in-pdfs). Others are plain text: each row is right, but it does not say which column a number belongs to.
 - **Text inside pictures:** it is not read. Page 1 and most charts of the construction report are pictures. Since #60 the document has a [warning](#warnings-about-pictures) that names the pages. OCR is out of scope in the project guide.
 - **A Picture of the Nation:** the labels of a chart are read apart from its values. On page 18 some numbers of the chart are still there twice, and one axis has `66` for 6. The title on pages 1 and 117 has no spaces.
 - **Natural Gas Market Law:** its text comes from a scan. A few letters are wrong, stains became dots and commas, notes from the margin come after the text or are joined to lines, and 3 footnote numbers are part of a year (pages 2 and 29).
@@ -77,6 +77,38 @@ Do not use these parts for test questions.
 - **Lists in PowerPoint:** each item is a line of its own, without its bullet sign and without its level.
 - **Lines with only numbers on a Hebrew page:** they are read from the right, so `03 1234567` or `1 234 567` with spaces comes out in the opposite order. None was seen in these documents.
 - **No text:** page 33 of the Natural Gas Market Law, which is an empty scanned page. Pages 86 and 87 of the Air Navigation Law and 6 pages of A Picture of the Nation are blank, so they give no warning.
+
+## Tables in PDFs
+
+A PDF does not say what a table is. Since #61 it is worked out from the places of the letters, lines and colours, in two ways:
+
+- **With lines:** the lines are the borders of the cells. A place without a line between two cells is one joined cell.
+- **Without lines:** only below a coloured band with headings, when the columns below it are clearly apart and at least half of them have numbers.
+
+A heading over several columns is repeated in each of them, such as `ינואר 2018–דצמבר 2023 Webb (2020)`. **When it is not clear which column something belongs to, the text stays as it was.** For example:
+
+- A table without lines and without a coloured band, also when every second row has a colour
+- A table where lines between rows are missing, or with the names of the rows outside the lines
+- A heading that is close above only one of the columns that it may be for
+
+| Document | Pages with tables | Time to read before | After |
+|---|---|---|---|
+| AI and the labour market | 29-42 | 0.26 s | 0.32 s |
+| Housing defects index 2026 | 28 pages, from 3 to 41 | 0.58 s | 0.70 s |
+| Construction in 2025 | 7 | 0.09 s | 0.10 s |
+| A Picture of the Nation 2025 | 110 | 0.45 s | 0.52 s |
+| Air Navigation Law | None, and its text is the same as before | 0.93 s | 0.98 s |
+| Natural Gas Market Law | None, and its text is the same as before | 0.27 s | 0.28 s |
+
+The times are the median of 5 runs on a Windows laptop, on 2026-12-30, without the embedding model.
+
+**Checked by a script:** all 39 rows of the construction report below the headings, and 376 of the 394 rows of the AI report, are the same as the lines that were read before. The other 18 were looked at: most have a name on two lines, or English words in the name.
+
+**Known limits:** a value over several columns, below the headings, is only in the first of them. When a table goes on over a page break and only one row is on the first page, its heading can be an ordinary row (pages 4 and 29 of the housing defects index).
+
+**Compared with pictures of the original pages by Claude, on 2026-12-30:** all rows of page 40 and 29 of the AI report, page 7 of the construction report, page 20 of the housing defects index and page 110 of A Picture of the Nation. All numbers were in the right row and column. The banner on page 20 hides most of the headings, so they were compared with the places of the text in the file.
+
+**Compared by a person:** not yet. The ticket asks for at least 5 tables.
 
 ## Warnings about pictures
 
