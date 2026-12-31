@@ -97,7 +97,7 @@ With the in-memory store, the library starts empty on every start. File copies a
 | Excel (`.xlsx`) | Sheet and row range |
 | PowerPoint (`.pptx`), including speaker notes | Slide |
 
-**Tables** from Word, Excel and PowerPoint are Markdown tables in the text, see [Tables](../../barbot/README.md#tables). PDFs do not have them yet. The header is known when the file marks it, when a table with 3 or more columns has a name above at least 3 numbers and nothing else, or, in Excel, when it is the first row with two values. Merged cells have their text in the first cell. A table inside a cell of another table, or with only one column, becomes lines of text. A Hebrew Word or PowerPoint table that is stored from left to right is turned around.
+**Tables** are Markdown tables in the text, see [Tables](../../barbot/README.md#tables). In a PDF they are worked out from the lines and places on the page, and [stay plain text](hebrew-pdf-check.md#tables-in-pdfs) when they are not clear. The header is known when the file marks it, when a table with 3 or more columns has a name above at least 3 numbers and nothing else, or, in Excel, when it is the first row with two values. Merged cells have their text in the first cell. A table inside a cell of another table, or with only one column, becomes lines of text. A Hebrew Word or PowerPoint table that is stored from left to right is turned around.
 
 Documents that were added before this keep their old text, with ` | ` between the cells. Delete them and upload them again. The same file is refused as a new version.
 

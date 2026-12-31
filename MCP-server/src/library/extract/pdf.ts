@@ -5,9 +5,11 @@ import { gzip } from 'node:zlib';
 import { PDFiumLibrary, type PDFiumPage } from '@hyzyla/pdfium';
 import type { RawImageMeta } from '../../ocr/types.ts';
 import { LibraryError } from '../errors.ts';
+import { writeTable, type TableLine } from '../tables.ts';
 import type { Location, Warning } from '../types.ts';
 import type { ExtractContext, ExtractTools, PendingBlock } from './context.ts';
 import type { Extraction } from './index.ts';
+import { findTables, type Drawing, type Fill, type FoundTable, type Rule, type Shape } from './pdf-tables.ts';
 import { listPlaces, MIN_SHARE, warnAboutPictures, type Picture } from './pictures.ts';
 import { countWords, lineToText, type Glyph } from './visual-order.ts';
 import { otherWarning } from './warnings.ts';
@@ -47,6 +49,8 @@ interface Pdfium {
   _FPDFPath_CountSegments(path: number): number;
   _FPDFPath_GetPathSegment(path: number, index: number): number;
   _FPDFPathSegment_GetPoint(segment: number, x: number, y: number): number;
+  _FPDFPathSegment_GetType(segment: number): number;
+  _FPDFPathSegment_GetClose(segment: number): number;
   _FPDF_GetPageBoundingBox(page: number, rect: number): number;
   _FPDFFormObj_CountObjects(form: number): number;
   _FPDFFormObj_GetObject(form: number, index: number): number;
@@ -60,6 +64,11 @@ type Matrix = [a: number, b: number, c: number, d: number];
 const PATH_OBJECT = 2;
 const IMAGE_OBJECT = 3;
 const FORM_OBJECT = 5; // a group of objects
+const STRAIGHT_SEGMENT = 0;
+const MOVE_SEGMENT = 2;
+/** A page with more is a map or a drawing, and looking for tables in it would take long. */
+const MAX_SEGMENTS = 50_000;
+const THIN = 3; // a filled rectangle that is a line
 const MAX_GROUP_DEPTH = 8;
 const MAX_CLIP_SEGMENTS = 5000;
 const PREVIEW_SIZE = 300; // in pixels, to see if a page is blank
@@ -138,7 +147,7 @@ export async function extractPdf(path: string, tools: ExtractTools): Promise<Ext
     unreadable += result.unreadable;
     const location: Location = { kind: 'page', page: index + 1 };
     pictures.push(...result.pictures.map((picture) => ({ ...picture, place: index, location })));
-    if (result.text === '') {
+    if (result.lines.length === 0) {
       withoutText.push(location);
       // A page with a large picture is not blank, and drawing many scans would fill the memory.
       const hasPicture = result.pictures.some(({ share }) => share >= MIN_SHARE);
@@ -162,10 +171,14 @@ export async function extractPdf(path: string, tools: ExtractTools): Promise<Ext
         });
       }
     } else {
-      pending.push({ kind: 'section', section: { text: `${result.text}\n\n`, location } });
+      for (const line of result.lines) pending.push({ kind: 'section', section: { ...line, location } });
       if (context.ocrEnabled) {
+        const pageText = result.lines
+          .map(({ text }) => text)
+          .join('')
+          .trimEnd();
         pending.push(
-          ...(await imageObjectsForPage(page, context, result.text, location, () => {
+          ...(await imageObjectsForPage(page, context, pageText, location, () => {
             imageObjectFailures++;
           })),
         );
@@ -299,7 +312,8 @@ function readPage(
   page: number,
   previousIsRtl: boolean,
 ): {
-  text: string;
+  /** The text, and each row of a table by itself. Empty for a page without text. */
+  lines: TableLine[];
   letters: number;
   unreadable: number;
   isRtl: boolean;
@@ -311,6 +325,7 @@ function readPage(
   const glyphs: PlacedGlyph[] = [];
   let covers: Cover[];
   let pictures: PagePicture[];
+  let drawing: Drawing;
   let letters = 0;
   let unreadable = 0;
   try {
@@ -320,8 +335,10 @@ function readPage(
     } catch {
       pictures = []; // the text matters more than a warning
     }
+    drawing = findDrawing(pdfium, page, memory);
     const orders = new Map<number, number>();
-    if (covers.length > 0) {
+    const needsOrder = covers.length > 0 || drawing.shapes.length > 0 || drawing.fills.length > 0;
+    if (needsOrder) {
       const objects = pdfium._FPDFPage_CountObjects(page);
       for (let i = 0; i < objects; i++) orders.set(pdfium._FPDFPage_GetObject(page, i), i);
     }
@@ -366,7 +383,7 @@ function readPage(
       fontSize = Math.abs(fontSize) || 10;
 
       let order = NaN;
-      if (covers.length > 0) {
+      if (needsOrder) {
         const object = pdfium._FPDFText_GetTextObject(textPage, i);
         const isInvisible = pdfium._FPDFTextObj_GetTextRenderMode(object) === INVISIBLE_TEXT;
         if (!isInvisible) order = orders.get(object) ?? NaN;
@@ -394,20 +411,42 @@ function readPage(
       glyph.sideways?.direction === direction ? [{ ...glyph, ...glyph.sideways }] : [],
     );
   // Sideways text, such as the labels of a chart, comes after the rest of the page.
-  const blocks = [upright, turned('up'), turned('down')].map((block) =>
-    mergeNeighbours(toLines(withoutRepeats(block))),
-  );
+  const linesOf = (letters: PlacedGlyph[]) => mergeNeighbours(toLines(letters));
+  const letterOrder = withoutRepeats(upright);
+  const tables = findTables(letterOrder, drawing);
+  const inTables = new Set(tables.flatMap(({ headings, rows }) => [...headings, ...rows].flat(2)));
+  const outside = linesOf(letterOrder.filter((glyph) => !inTables.has(glyph)));
+  const sideways = (['up', 'down'] as const).map((direction) => linesOf(withoutRepeats(turned(direction))));
   const words = countWords(
-    blocks
-      .flat()
+    [...outside, ...sideways.flat(), { glyphs: [...inTables] }]
       .map((line) => line.glyphs.map((glyph) => glyph.char).join(''))
       .join(' '),
   );
   // A page with only numbers continues the page before it.
   const pageIsRtl = words.rtl + words.ltr === 0 ? previousIsRtl : words.rtl >= words.ltr;
-  const texts = blocks.map((lines) => linesToText(lines, pageIsRtl)).filter((text) => text !== '');
+  const places = new Map(letterOrder.map((glyph, index) => [glyph, index]));
+  const placeOf = (letters: PlacedGlyph[]) =>
+    letters.reduce((least, glyph) => Math.min(least, places.get(glyph)!), Infinity);
+  const ordered = tables
+    .map((table) => ({ table, place: placeOf([...table.headings, ...table.rows].flat(2)) }))
+    .sort((a, b) => a.place - b.place);
+  const lines: TableLine[] = [];
+  const addText = (block: Line[]) => {
+    const text = linesToText(block, pageIsRtl);
+    if (text !== '') lines.push({ text: `${text}\n\n` });
+  };
+  // A table comes where its first letter is in the file, as the lines do.
+  let done = 0;
+  for (const { table, place } of ordered) {
+    let end = done;
+    while (end < outside.length && placeOf(outside[end]!.glyphs) < place) end++;
+    addText(outside.slice(done, end));
+    done = end;
+    for (const line of tableToLines(table, pageIsRtl, linesOf)) lines.push(line);
+  }
+  for (const block of [outside.slice(done), ...sideways]) addText(block);
   return {
-    text: texts.join('\n\n'),
+    lines: joinText(lines),
     letters,
     unreadable,
     isRtl: pageIsRtl,
@@ -420,6 +459,54 @@ function readPage(
           : glyphs.filter((glyph) => glyph.char.trim() !== '' && isOnPicture(glyph, picture)).length,
     })),
   };
+}
+
+/** A page is one section, except for the rows of its tables. */
+function joinText(lines: TableLine[]): TableLine[] {
+  const joined: TableLine[] = [];
+  for (const line of lines) {
+    const last = joined.at(-1);
+    if (last && !last.row && !line.row) last.text += line.text;
+    else joined.push(line);
+  }
+  return joined;
+}
+
+function tableToLines(
+  { headings, rows, spans }: FoundTable<PlacedGlyph>,
+  pageIsRtl: boolean,
+  linesOf: (letters: PlacedGlyph[]) => Line[],
+): TableLine[] {
+  const read = (letters: PlacedGlyph[]) =>
+    linesToText(
+      linesOf(letters).sort((a, b) => b.baseline - a.baseline),
+      pageIsRtl,
+    ).replace(/\s+/g, ' ');
+  const heading = headings.map((parts) => parts.map(read).join(' ').trim());
+  const texts = [...(heading.length > 0 ? [heading] : []), ...rows.map((row) => row.map(read))];
+  // The first column is the one that is read first, on the side where the screen starts the table.
+  const isRtl = tableIsRtl(texts.flat().join(' ')) ?? pageIsRtl;
+  const bodyStart = texts.length - rows.length;
+  // The text of a joined cell is in the first of its columns, which is on the right in Hebrew.
+  const turned = texts.map((row, index) => {
+    const result = row.map(() => '');
+    for (const [column, text] of row.entries()) {
+      if (text !== '') result[column + (spans[index - bodyStart]?.[column] ?? 1) - 1] = text;
+    }
+    return result.reverse();
+  });
+  return writeTable({
+    rows: isRtl ? turned : texts,
+    headerRows: heading.length > 0 ? 1 : 0,
+    isRightToLeft: true,
+  });
+}
+
+/** As textDirection in barbot/src/format.ts. Undefined without letters. */
+function tableIsRtl(text: string): boolean | undefined {
+  const hebrew = text.match(/[\u05D0-\u05EA]/g)?.length ?? 0;
+  const latin = text.match(/[a-z]/gi)?.length ?? 0;
+  return hebrew + latin === 0 ? undefined : hebrew > 0 && hebrew >= latin / 2;
 }
 
 /**
@@ -552,6 +639,110 @@ function withoutHidden(glyphs: PlacedGlyph[], covers: Cover[]): PlacedGlyph[] {
   return glyphs.filter(
     (glyph) => !corrections.some((cover) => glyph.order < cover.order && isInside(glyph, cover)),
   );
+}
+
+/** Finds the straight lines and the coloured rectangles of a page, also inside groups. */
+function findDrawing(pdfium: Pdfium, page: number, memory: number): Drawing {
+  const rules: Rule[] = [];
+  const fills: Fill[] = [];
+  const shapes: Shape[] = [];
+  let segmentsLeft = MAX_SEGMENTS;
+  const view = () => new DataView(pdfium.HEAPU8.buffer, memory, 32);
+  type Point = { x: number; y: number };
+
+  const addRule = (a: Point, b: Point, order: number) => {
+    const [width, height] = [Math.abs(a.x - b.x), Math.abs(a.y - b.y)];
+    if (width < 0.5 && height > 1) {
+      rules.push({
+        isVertical: true,
+        at: (a.x + b.x) / 2,
+        from: Math.min(a.y, b.y),
+        to: Math.max(a.y, b.y),
+        order,
+      });
+    } else if (height < 0.5 && width > 1) {
+      rules.push({
+        isVertical: false,
+        at: (a.y + b.y) / 2,
+        from: Math.min(a.x, b.x),
+        to: Math.max(a.x, b.x),
+        order,
+      });
+    }
+  };
+  const visit = (object: number, outer: number[], depth: number, order: number): void => {
+    const type = pdfium._FPDFPageObj_GetType(object);
+    if (type !== PATH_OBJECT && type !== FORM_OBJECT) return;
+    if (segmentsLeft <= 0 || !pdfium._FPDFPageObj_GetMatrix(object, memory)) return;
+    const matrix = combine(
+      Array.from({ length: 6 }, (_, i) => view().getFloat32(i * 4, true)),
+      outer,
+    );
+    if (type === FORM_OBJECT) {
+      if (depth === MAX_GROUP_DEPTH) return;
+      const count = pdfium._FPDFFormObj_CountObjects(object);
+      for (let i = 0; i < count; i++)
+        visit(pdfium._FPDFFormObj_GetObject(object, i), matrix, depth + 1, order);
+      return;
+    }
+    if (!pdfium._FPDFPath_GetDrawMode(object, memory, memory + 4)) return;
+    const [isFilled, isStroked] = [view().getInt32(0, true) !== 0, view().getInt32(4, true) !== 0];
+    if (!isFilled && !isStroked) return;
+    let color = 0;
+    if (isFilled) {
+      if (!pdfium._FPDFPageObj_GetFillColor(object, memory, memory + 4, memory + 8, memory + 12)) return;
+      const [red, green, blue, alpha] = [0, 4, 8, 12].map((offset) => view().getUint32(offset, true));
+      if (alpha! < 128 && !isStroked) return; // a shadow, or it cannot be seen
+      color = (red! << 16) | (green! << 8) | blue!;
+    }
+    // One path can have the borders of a whole table.
+    const count = pdfium._FPDFPath_CountSegments(object);
+    segmentsLeft -= count;
+    if (segmentsLeft < 0) return;
+    let shape: Point[] = [];
+    let isStraight = true;
+    const finish = () => {
+      const xs = shape.map(({ x }) => x);
+      const ys = shape.map(({ y }) => y);
+      const isBox =
+        isStraight &&
+        shape.length >= 4 &&
+        shape.length <= 5 &&
+        shape.slice(1).every(({ x, y }, i) => Math.abs(x - xs[i]!) < 0.1 || Math.abs(y - ys[i]!) < 0.1);
+      const isRound = !isStraight && shape.length < 500;
+      if (isFilled && (isBox || isRound)) {
+        const [left, right] = [Math.min(...xs), Math.max(...xs)];
+        const [bottom, top] = [Math.min(...ys), Math.max(...ys)];
+        if (isRound) shapes.push({ left, right, bottom, top, order });
+        const [x, y] = [(left + right) / 2, (bottom + top) / 2];
+        if (isRound) {
+          // Only its place matters.
+        } else if (right - left < THIN && top - bottom > THIN)
+          addRule({ x, y: bottom }, { x, y: top }, order);
+        else if (top - bottom < THIN && right - left > THIN) addRule({ x: left, y }, { x: right, y }, order);
+        else if (right - left > THIN) fills.push({ left, right, bottom, top, color, order });
+      }
+      shape = [];
+      isStraight = true;
+    };
+    for (let i = 0; i < count; i++) {
+      const segment = pdfium._FPDFPath_GetPathSegment(object, i);
+      if (!pdfium._FPDFPathSegment_GetPoint(segment, memory, memory + 4)) continue;
+      const move = [1, 0, 0, 1, view().getFloat32(0, true), view().getFloat32(4, true)];
+      const [, , , , x, y] = combine(move, matrix) as [number, number, number, number, number, number];
+      const kind = pdfium._FPDFPathSegment_GetType(segment);
+      if (kind === MOVE_SEGMENT) finish();
+      else if (kind !== STRAIGHT_SEGMENT) isStraight = false;
+      const previous = shape.at(-1);
+      if (isStroked && kind === STRAIGHT_SEGMENT && previous) addRule(previous, { x, y }, order);
+      shape.push({ x, y });
+      if (isStroked && pdfium._FPDFPathSegment_GetClose(segment)) addRule({ x, y }, shape[0]!, order);
+    }
+    finish();
+  };
+  const count = pdfium._FPDFPage_CountObjects(page);
+  for (let i = 0; i < count; i++) visit(pdfium._FPDFPage_GetObject(page, i), [1, 0, 0, 1, 0, 0], 0, i);
+  return segmentsLeft < 0 ? { rules: [], fills: [], shapes: [] } : { rules, fills, shapes };
 }
 
 /** Finds the solid rectangles of a page. */

@@ -40,7 +40,8 @@ describe('PDF', () => {
         'יש לפנות אל Dana Levi במייל dana@example.com עד השעה 17:30.',
         'מספר הנוהל הוא HR-2041 (גרסה 3), והתקציב הוא 12,500 ש"ח.',
         'כל עובד זכאי ל-18 ימי חופשה בשנה.',
-        'שנה ראשונה 12',
+        // In the second file the text of two cells nearly touches, so it is not taken for a table.
+        name === 'hebrew-edge.pdf' ? '| שנה ראשונה | 12 |' : 'שנה ראשונה 12',
         'שָׁלוֹם עוֹלָם',
         'The Hebrew word נוהל means procedure.',
       ]) {
