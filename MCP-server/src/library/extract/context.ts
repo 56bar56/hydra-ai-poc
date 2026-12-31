@@ -2,8 +2,9 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { RawImageMeta } from '../../ocr/types.ts';
 import type { ExtractedSection } from '../chunker.ts';
-import type { Location } from '../types.ts';
+import type { Location, Warning } from '../types.ts';
 import type { Extraction, ExtractionBlock } from './index.ts';
+import { otherWarning } from './warnings.ts';
 
 export interface ExtractContext {
   workDir: string;
@@ -28,7 +29,7 @@ export type PendingBlock =
 
 export class ExtractTools {
   readonly #context: ExtractContext;
-  readonly #warnings: string[] = [];
+  readonly #warnings: Warning[] = [];
   #count = 0;
   #limitWarned = false;
   #tooLarge = 0;
@@ -58,7 +59,9 @@ export class ExtractTools {
         if (!this.#limitWarned) {
           this.#limitWarned = true;
           this.#warnings.push(
-            `Only the first ${this.#context.maxImages} image(s) were read with OCR; the rest were skipped.`,
+            otherWarning(
+              `Only the first ${this.#context.maxImages} image(s) were read with OCR; the rest were skipped.`,
+            ),
           );
         }
         continue;
@@ -90,10 +93,14 @@ export class ExtractTools {
       });
     }
     if (this.#tooLarge > 0) {
-      this.#warnings.push(`${this.#tooLarge} image(s) were too large for OCR and were skipped.`);
+      this.#warnings.push(
+        otherWarning(`${this.#tooLarge} image(s) were too large for OCR and were skipped.`, this.#tooLarge),
+      );
     }
     if (this.#renderFailures > 0) {
-      this.#warnings.push('Some PDF pages could not be rendered for OCR.');
+      this.#warnings.push(
+        otherWarning('Some PDF pages could not be rendered for OCR.', this.#renderFailures),
+      );
     }
     return { blocks: out, warnings: this.#warnings };
   }

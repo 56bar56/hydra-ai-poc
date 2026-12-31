@@ -5,3 +5,4 @@ ocr-data/
 library.config.json
 .env
 *.log
+bench/results/

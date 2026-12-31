@@ -1,6 +1,7 @@
 import type { FileRecord, Location } from './library/types.ts';
 import type { AddResult, SearchHit } from './library/library.ts';
 import type { TextPage } from './library/paging.ts';
+import { namePlace } from './library/locations.ts';
 
 // The API and the MCP tools return the same shapes, so both are made here.
 
@@ -15,7 +16,7 @@ export function presentFile(file: FileRecord) {
     status: file.status,
     progress: file.progress,
     error: file.error,
-    warnings: file.warnings,
+    warnings: file.warnings.map(({ message }) => message),
     created_at: file.createdAt,
     updated_at: file.updatedAt,
   };
@@ -53,6 +54,7 @@ export function presentHits(hits: SearchHit[]) {
       file_id: hit.fileId,
       file_name: hit.fileName,
       location: presentLocation(hit.location),
+      place: namePlace(hit.location, hit.fileName),
       score: Number(hit.score.toFixed(5)),
       text: hit.text,
     })),

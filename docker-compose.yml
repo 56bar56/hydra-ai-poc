@@ -1,0 +1,359 @@
+# Runs the whole project: docker compose up
+# Setup and explanations are in docker/README.md.
+name: knowledge-ai
+
+# How the MCP server and the agent check who is calling. By default, people log in at the login server
+# below. docker/README.md explains how to use another login system.
+x-login: &login
+  LOGIN_ISSUER: ${LOGIN_ISSUER:-http://localhost:${LOGIN_PORT:-8081}/realms/mazal}
+  LOGIN_CLIENT_ID: ${LOGIN_CLIENT_ID:-mazal}
+  LOGIN_KEYS_URL: ${LOGIN_KEYS_URL:-http://login-server:8080/realms/mazal/protocol/openid-connect/certs}
+
+services:
+  # The part that users open. It sends people to the login, and passes only calls of people who are logged
+  # in to the UI, together with proof of who they are. The other parts check that proof again.
+  login:
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
+    environment:
+      OAUTH2_PROXY_HTTP_ADDRESS: 0.0.0.0:4180
+      OAUTH2_PROXY_UPSTREAMS: http://ui:80/
+      OAUTH2_PROXY_UPSTREAM_TIMEOUT: 10m # the first answer waits until the model is loaded
+      OAUTH2_PROXY_REDIRECT_URL: http://localhost:${UI_PORT:-8080}/oauth2/callback
+      OAUTH2_PROXY_API_ROUTES: ^/api/ # answer 401 there, instead of a login page
+      OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: "true"
+
+      OAUTH2_PROXY_PROVIDER: oidc
+      OAUTH2_PROXY_CLIENT_ID: ${LOGIN_CLIENT_ID:-mazal}
+      OAUTH2_PROXY_CLIENT_SECRET: ${LOGIN_CLIENT_SECRET:-}
+      OAUTH2_PROXY_SCOPE: openid profile email
+      OAUTH2_PROXY_CODE_CHALLENGE_METHOD: S256
+      OAUTH2_PROXY_INSECURE_OIDC_SKIP_NONCE: "false" # the default would skip this check
+      # The browser and the containers reach the login server at different addresses, so they are written out.
+      OAUTH2_PROXY_SKIP_OIDC_DISCOVERY: "true"
+      OAUTH2_PROXY_OIDC_ISSUER_URL: ${LOGIN_ISSUER:-http://localhost:${LOGIN_PORT:-8081}/realms/mazal}
+      OAUTH2_PROXY_OIDC_JWKS_URL: ${LOGIN_KEYS_URL:-http://login-server:8080/realms/mazal/protocol/openid-connect/certs}
+      OAUTH2_PROXY_LOGIN_URL: ${LOGIN_PAGE_URL:-http://localhost:${LOGIN_PORT:-8081}/realms/mazal/protocol/openid-connect/auth}
+      OAUTH2_PROXY_REDEEM_URL: ${LOGIN_TOKEN_URL:-http://login-server:8080/realms/mazal/protocol/openid-connect/token}
+      # People are known by an ID and not by an email address, which can change or be missing.
+      OAUTH2_PROXY_OIDC_EMAIL_CLAIM: sub
+      OAUTH2_PROXY_EMAIL_DOMAINS: "*"
+
+      OAUTH2_PROXY_PASS_AUTHORIZATION_HEADER: "true"
+      OAUTH2_PROXY_PASS_BASIC_AUTH: "false"
+      OAUTH2_PROXY_PASS_USER_HEADERS: "false" # nobody may rely on headers without a signature
+
+      OAUTH2_PROXY_COOKIE_NAME: _mazal
+      OAUTH2_PROXY_COOKIE_SECRET: ${LOGIN_COOKIE_SECRET:-}
+      OAUTH2_PROXY_COOKIE_SECURE: "false" # there is no HTTPS on localhost
+      OAUTH2_PROXY_COOKIE_SAMESITE: lax
+      OAUTH2_PROXY_COOKIE_CSRF_PER_REQUEST: "true" # lets two tabs log in at the same time
+      OAUTH2_PROXY_COOKIE_EXPIRE: 10h
+      OAUTH2_PROXY_COOKIE_REFRESH: 1m # asks the login system if the login still counts
+
+      OAUTH2_PROXY_REQUEST_LOGGING: "false" # the addresses during a login have one-time codes
+    ports:
+      - 127.0.0.1:${UI_PORT:-8080}:4180
+    depends_on:
+      ui: { condition: service_healthy }
+      login-server: { condition: service_healthy }
+    restart: unless-stopped
+
+  # A login system for the demo and for tests, with made-up people. It keeps nothing: people and settings
+  # come from realm.json each time the container is made.
+  login-server:
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: start-dev --import-realm
+    environment:
+      KC_HOSTNAME: http://localhost:${LOGIN_PORT:-8081}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      # These are filled in in realm.json.
+      LOGIN_CLIENT_SECRET: ${LOGIN_CLIENT_SECRET:-}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+      UI_PORT: ${UI_PORT:-8080}
+    ports:
+      - 127.0.0.1:${LOGIN_PORT:-8081}:8080
+    volumes:
+      - ./docker/login-server/realm.json:/opt/keycloak/data/import/realm.json:ro
+      - ./docker/login-server/theme:/opt/keycloak/themes/mazal:ro
+    depends_on:
+      # Checks .env first, so a missing password gives a clear message.
+      models: { condition: service_completed_successfully }
+    healthcheck:
+      # The image has no curl.
+      test: [CMD, bash, -c, "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 10s
+      start_period: 120s
+      start_interval: 2s
+    restart: unless-stopped
+
+  # Serves the UI and passes /api to the other parts. Only `login` can reach it.
+  ui:
+    build: ./barbot
+    volumes:
+      - ./docker/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+    depends_on:
+      mcp-server: { condition: service_healthy }
+      agent: { condition: service_healthy }
+    healthcheck:
+      test: wget -q -O /dev/null http://127.0.0.1/
+      interval: 10s
+      start_period: 30s
+      start_interval: 1s
+    restart: unless-stopped
+
+  agent:
+    build: ./agent
+    init: true
+    environment:
+      <<: *login
+      AGENT_HOST: 0.0.0.0
+      AGENT_MCP_URL: http://mcp-server:3717/mcp
+      AGENT_MODEL_URL: http://ollama:11434/v1
+      AGENT_MODEL_LABEL: ${CHAT_MODEL:-}
+      # Local models in agent.config.json that use localhost run on the computer, outside Docker.
+      AGENT_LOCALHOST: host.docker.internal
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    volumes:
+      - ./agent/agent.config.json:/app/agent.config.json:ro
+      - ./agent/instructions.md:/app/instructions.md:ro
+    depends_on:
+      mcp-server: { condition: service_healthy }
+      models: { condition: service_completed_successfully }
+    healthcheck:
+      # Without a login the answer is 401, which is enough to know that it runs.
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3718/api/usage').catch(() => process.exit(1))"]
+      interval: 10s
+      start_period: 30s
+      start_interval: 1s
+    restart: unless-stopped
+
+  mcp-server:
+    build: ./MCP-server
+    init: true
+    environment:
+      <<: *login
+      # Set LOGIN_LOGOUT_URL to nothing in .env if the login system cannot do this.
+      LOGIN_LOGOUT_URL: ${LOGIN_LOGOUT_URL-http://login-server:8080/realms/mazal/protocol/openid-connect/logout}
+      LIBRARY_CONFIG: /config/library.config.json
+      LIBRARY_DATABASE_URL: postgres://library:${POSTGRES_PASSWORD:-local-dev-only}@postgres:5432/docker_library
+    volumes:
+      - ./docker/library.config.json:/config/library.config.json:ro
+      - library-files:/library-files
+    depends_on:
+      database: { condition: service_completed_successfully }
+      models: { condition: service_completed_successfully }
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3717/docs').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      start_period: 30s
+      start_interval: 1s
+    restart: unless-stopped
+
+  # Keeps the library. To start only this: docker compose up -d --wait postgres
+  postgres:
+    image: pgvector/pgvector:1.0.0-pg18-trixie
+    environment:
+      POSTGRES_USER: library
+      POSTGRES_DB: library
+      # Good enough on one computer, because the port below is only open there.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-dev-only}
+    ports:
+      - 127.0.0.1:${POSTGRES_PORT:-5433}:5432
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      # During the first setup the database answers only on its socket, so ask over TCP.
+      test: pg_isready -q -h 127.0.0.1 -U library
+      interval: 10s
+      start_period: 60s
+      start_interval: 1s
+    restart: unless-stopped
+
+  # Makes the database of the MCP server above, if it is missing, and stops. The database "library" is for
+  # development. Each one belongs to its own folder of file copies, so they must not be mixed.
+  database:
+    image: pgvector/pgvector:1.0.0-pg18-trixie
+    environment:
+      PGHOST: postgres
+      PGUSER: library
+      PGPASSWORD: ${POSTGRES_PASSWORD:-local-dev-only}
+    depends_on:
+      postgres: { condition: service_healthy }
+    entrypoint: [/bin/sh, -ec]
+    command:
+      - |
+        found=$$(psql -d library -tAc "SELECT 1 FROM pg_database WHERE datname = 'docker_library'")
+        if [ -z "$$found" ]; then createdb docker_library; fi
+
+  ollama:
+    image: ollama/ollama:0.40.19
+    environment:
+      OLLAMA_KEEP_ALIVE: 30m
+      # Ollama passes this on to its llama-server, which otherwise keeps up to 8 GB of old prompts in memory.
+      # With 8 GB for Docker, Linux then stops the chat model. The last prompt is still used again.
+      LLAMA_ARG_CACHE_RAM: 0
+    volumes:
+      - ollama:/root/.ollama
+    healthcheck:
+      test: ollama list
+      interval: 10s
+      start_period: 60s
+      start_interval: 1s
+    restart: unless-stopped
+
+  # Prepares the models and stops. It needs the internet only for models that are missing.
+  models:
+    image: ollama/ollama:0.40.19
+    environment:
+      OLLAMA_HOST: ollama:11434
+      CHAT_OLLAMA: ""
+      CHAT_MODEL: ${CHAT_MODEL:-}
+      LOGIN_CLIENT_SECRET: ${LOGIN_CLIENT_SECRET:-}
+      LOGIN_COOKIE_SECRET: ${LOGIN_COOKIE_SECRET:-}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+      LOGIN_ISSUER: ${LOGIN_ISSUER:-}
+    volumes:
+      - ./agent/Modelfile:/Modelfile:ro
+    depends_on:
+      ollama: { condition: service_healthy }
+    entrypoint: [/bin/sh, -ec]
+    command:
+      - |
+        # Checked here and not by Compose, so that PostgreSQL can be started alone without a .env file.
+        stop() { echo "$$1 Then run docker compose up -d again."; exit 1; }
+        [ -n "$$LOGIN_CLIENT_SECRET" ] || stop "The secrets are missing in .env. Run docker compose run --rm setup."
+        [ "$$(printf %s "$$LOGIN_COOKIE_SECRET" | wc -c)" -eq 32 ] || stop "LOGIN_COOKIE_SECRET in .env must have exactly 32 letters and digits."
+        # The made-up people are not used with another login system.
+        [ -n "$$DEMO_PASSWORD$$LOGIN_ISSUER" ] || stop "Set DEMO_PASSWORD in .env."
+        tr -d '\r' < /Modelfile > /tmp/Modelfile
+        # CHAT_MODEL in .env replaces the model named in the Modelfile.
+        if [ -n "$$CHAT_MODEL" ]; then sed -i "s|^FROM .*|FROM $$CHAT_MODEL|" /tmp/Modelfile; fi
+        chat_model=$$(sed -n 's/^FROM //p' /tmp/Modelfile)
+        # With docker-compose.mac.yml, the chat model is in another Ollama than the model for search.
+        chat_ollama() { OLLAMA_HOST="$${CHAT_OLLAMA:-$$OLLAMA_HOST}" ollama "$$@"; }
+        if [ -n "$$CHAT_OLLAMA" ] && ! chat_ollama list > /dev/null 2>&1; then
+          stop "Ollama does not answer on this computer, outside Docker. Install it from https://ollama.com, or open it."
+        fi
+        # prepare <ollama or chat_ollama> <model>
+        prepare() {
+          if "$$1" show "$$2" > /dev/null 2>&1; then
+            echo "$$2 is ready"
+          else
+            echo "Downloading $$2. This can take several minutes, only the first time."
+            "$$1" pull "$$2" || stop "$$2 is missing and could not be downloaded. Check its name and the internet."
+          fi
+        }
+        prepare ollama bge-m3
+        prepare chat_ollama "$$chat_model"
+        if ! chat_ollama show "$$chat_model" | sed -n '/Capabilities/,/^ *$$/p' | grep -qw tools; then
+          echo "$$chat_model cannot use tools, so it cannot search the files. Choose another CHAT_MODEL in .env."
+          exit 1
+        fi
+        chat_ollama create knowledge-ai -f /tmp/Modelfile
+        echo "The chat uses $$chat_model"
+
+  # Makes the .env file, with new secrets. Runs only when asked: docker compose run --rm setup
+  # It is here and not in a script file, so that it works the same on Windows, Mac and Linux.
+  setup:
+    image: pgvector/pgvector:1.0.0-pg18-trixie # any Linux would do, and this one is needed anyway
+    profiles: [setup]
+    network_mode: none
+    volumes:
+      - .:/project
+    working_dir: /project
+    # Compose reads .env itself, so this script does not have to understand every way to write a line.
+    environment:
+      LOGIN_CLIENT_SECRET: ${LOGIN_CLIENT_SECRET:-}
+      LOGIN_COOKIE_SECRET: ${LOGIN_COOKIE_SECRET:-}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+      LOGIN_ISSUER: ${LOGIN_ISSUER:-}
+    entrypoint: [/bin/bash, -euc]
+    command:
+      - |
+        umask 077
+        # The old file stays until the new one is complete.
+        new=.env.new
+        trap 'rm -f .env.new' EXIT
+        random() { head -c 1000 /dev/urandom | base64 -w 0 | tr -dc 'a-zA-Z0-9' | cut -c "1-$$1"; }
+        # Sets a value, but never changes one that is there.
+        fill() {
+          if [ -n "$${!1}" ]; then return; fi
+          # When a name is there more than once, the last line counts. So an empty line is filled where it
+          # is, and otherwise the value goes at the end.
+          if [ "$$(grep -c "^$$1=" $$new)" = 1 ] && grep -q "^$$1=$$" $$new; then
+            sed -i "s/^$$1=$$/$$1=$$2/" $$new
+          else
+            printf '\n%s\n' "$$1=$$2" >> $$new
+          fi
+          declare -g "$$1=$$2"
+          changed=yes
+        }
+
+        changed=
+        if [ -f .env ]; then
+          echo "There is already a .env, so only what is missing is added."
+          owner=.env
+          tr -d '\r' < .env > $$new
+        else
+          owner=.env.example
+          tr -d '\r' < .env.example > $$new
+          answer=
+          if [ -t 0 ]; then read -r -p "Does this computer have an NVIDIA graphics card? [y/N] " answer; fi
+          if [[ "$$answer" == [yY]* ]]; then sed -i '/^# COMPOSE_PATH_SEPARATOR=\|^# COMPOSE_FILE=.*gpu/s/^# //' $$new; fi
+        fi
+
+        fill LOGIN_COOKIE_SECRET "$$(random 32)" # it must have exactly 32
+        # Another login system gives its own secret, and does not have the made-up people.
+        if [ -z "$$LOGIN_ISSUER" ]; then
+          fill LOGIN_CLIENT_SECRET "$$(random 40)"
+          fill DEMO_PASSWORD "mazal$$(random 8)"
+        fi
+
+        if [ -n "$$changed" ]; then
+          chown --reference=$$owner $$new # on Linux it would belong to root
+          mv $$new .env
+          echo "The secrets are in .env. Do not share this file, and do not put it in Git."
+        else
+          echo "Nothing was missing, so nothing was changed."
+        fi
+        if [ -z "$$LOGIN_ISSUER" ]; then
+          echo "Log in as dana or omer, with the password $$DEMO_PASSWORD"
+        elif [ -z "$$LOGIN_CLIENT_SECRET" ]; then
+          echo "Set LOGIN_CLIENT_SECRET in .env to the secret that your login system gave you."
+          exit 1
+        fi
+        echo "Now run: docker compose up -d"
+
+  # Only with --profile demo: puts the documents of docker/demo/documents.json in the library, and stops.
+  demo-documents:
+    image: node:24-alpine
+    profiles: [demo]
+    init: true
+    command: node /demo/load.mjs
+    environment:
+      UI_PORT: ${UI_PORT:-8080}
+      LOGIN_PORT: ${LOGIN_PORT:-8081}
+      LOGIN_ISSUER: ${LOGIN_ISSUER:-}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+    volumes:
+      - ./docker/demo:/demo:ro
+      - demo-files:/demo-files
+    depends_on:
+      login: { condition: service_started }
+
+  # `docker compose up -d` waits only for parts that another part needs. This one needs the documents, so the
+  # command ends when they are ready, and fails when they are not.
+  demo:
+    image: node:24-alpine
+    profiles: [demo]
+    command: echo "The demo documents are ready"
+    depends_on:
+      demo-documents: { condition: service_completed_successfully }
+
+volumes:
+  demo-files:
+  library-files:
+  ollama:
+  postgres:

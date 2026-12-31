@@ -1,8 +1,9 @@
-import { mkdir, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
+import { toSource, type SearchResult } from '../../agent/src/source.ts';
 import type * as Ui from '../../barbot/src/api/types.ts';
-import type { toDocument, toPassages, toSearchHit } from '../src/api/ui-format.ts';
+import type { toCollection, toDocument, toPassages, toSearchHit } from '../src/api/ui-format.ts';
 import { FakeEmbedder, startApp, tempFolder, TOKEN, type TestApp } from './helpers/app.ts';
 import { makePdf } from './helpers/pdf.ts';
 
@@ -12,6 +13,7 @@ export type Contract = [
   Fits<ReturnType<typeof toDocument>, Ui.KnowledgeDocument>,
   Fits<ReturnType<typeof toPassages>, Ui.Passage[]>,
   Fits<ReturnType<typeof toSearchHit>, Ui.SearchHit>,
+  Fits<ReturnType<typeof toCollection>, Ui.Collection>,
 ];
 
 let app: TestApp;
@@ -21,7 +23,14 @@ let folder: Awaited<ReturnType<typeof tempFolder>>;
 beforeEach(async () => {
   folder = await tempFolder();
   embedder = new FakeEmbedder();
-  app = await startApp({ allowedFolders: [folder.path], maxFileSizeMb: 0.5 }, embedder);
+  app = await startApp(
+    {
+      allowedFolders: [folder.path],
+      maxFileSizeMb: 0.5,
+      ocr: { enabled: false },
+    },
+    embedder,
+  );
 });
 afterEach(async () => {
   await app.close();
@@ -67,6 +76,10 @@ it('takes an upload from processing to ready', async () => {
         status: 'processing',
         error: null,
         uploadedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/),
+        version: 1,
+        versionUploadedAt: expect.any(String),
+        replacement: null,
+        warnings: [],
       },
     ],
     rejected: [],
@@ -152,6 +165,27 @@ it('downloads the exact original, whatever its status', async () => {
   expect(await (await call(`/documents/${failed.id}/content`)).text()).toBe('%PDF-1.7 broken');
 });
 
+it('says so when our copy of the original is gone', async () => {
+  const ready = await add('plan.md', 'the plan');
+  const failed = await add('bad.pdf', '%PDF-1.7 broken');
+  for (const { id } of [ready, failed]) await rm(join(app.filesDir, id), { recursive: true });
+
+  for (const response of [
+    await call(`/documents/${ready.id}/content`),
+    await call(`/documents/${ready.id}/content`, { method: 'HEAD' }),
+    await call(`/documents/${failed.id}/retry`, { method: 'POST' }),
+  ]) {
+    expect(response.status).toBe(410);
+    expect(response.headers.get('content-disposition')).toBeNull();
+  }
+  const { error } = (await (await call(`/documents/${ready.id}/content`)).json()) as {
+    error: { code: string; message: string };
+  };
+  expect(error.code).toBe('ORIGINAL_MISSING');
+  expect(error.message).toContain('"plan.md"');
+  expect(await app.readAll(ready.id)).toBe('the plan'); // the text is still there
+});
+
 it('downloads the version in use when a newer one failed', async () => {
   const path = join(folder.path, 'a.md');
   await writeFile(path, 'version one');
@@ -170,10 +204,44 @@ it('returns passages by heading, in order, without repeating text', async () => 
   const { id } = await add('notes.md', text);
   const passages = await get<Ui.Passage[]>(`/documents/${id}/passages`);
   expect(passages.map(({ location }) => location)).toEqual(
-    ['notes.md', 'API', 'Rate limits', 'סיכום'].map((value) => ({ kind: 'section', value })),
+    ['notes.md', 'API', 'API > Rate limits', 'סיכום'].map((value) => ({ kind: 'section', value })),
   );
   expect(passages[2]!.text).toBe(`## Rate limits\n${long}\n\`\`\`sh\n# not a heading\n\`\`\``);
   expect(await app.readAll(id)).toBe(text);
+});
+
+it('names a place the same in passages, both searches and the sources of the agent', async () => {
+  const text =
+    'Start here with maps\n# Leave\n## Overview\nEighteen vacation days\n# Travel\n## Overview\nFlights and hotels\n';
+  const { id } = await add('rules.md', text);
+  const passages = await get<Ui.Passage[]>(`/documents/${id}/passages`);
+  expect(passages.map(({ location }) => location.value)).toEqual([
+    'rules.md',
+    'Leave',
+    'Leave > Overview',
+    'Travel',
+    'Travel > Overview',
+  ]);
+
+  for (const [query, value] of [
+    ['Flights and hotels', 'Travel > Overview'],
+    ['vacation days', 'Leave > Overview'],
+    ['Start here with maps', 'rules.md'],
+  ]) {
+    const [hit] = await get<Ui.SearchHit[]>(`/search?q=${encodeURIComponent(query!)}`);
+    const passage = passages.find((item) => item.text.includes(query!))!;
+    expect(passage.location).toEqual({ kind: 'section', value });
+    expect(hit!.location).toEqual(passage.location);
+
+    const { data } = await app.tool('search_files', { query });
+    expect(data.results[0].place).toEqual(passage.location);
+    expect(toSource(data.results[0] as SearchResult)).toEqual({
+      documentId: id,
+      documentName: 'rules.md',
+      location: passage.location,
+      passage: data.results[0].text.trim(),
+    } satisfies Pick<Ui.Citation, 'documentId' | 'documentName' | 'location' | 'passage'>);
+  }
 });
 
 it('returns passages by page', async () => {
@@ -232,4 +300,25 @@ it('accepts uploads from the UI dev server without extra settings, and from no o
   expect((await send('http://localhost:5173')).status).toBe(404);
   expect((await send('http://localhost:5174')).status).toBe(404);
   expect((await send('http://evil.example')).status).toBe(403);
+});
+
+it('sends warnings with a code and their places, and the message on the other routes', async () => {
+  const drawing = { draw: '100 100 300 300 re f' };
+  const document = await add('plan.pdf', makePdf(['Some text', drawing, drawing]));
+  const message = 'No text on 2 page(s), which may be scanned: page 2, page 3';
+  expect(document).toMatchObject({
+    status: 'ready',
+    warnings: [
+      {
+        code: 'no_text',
+        message,
+        count: 2,
+        locations: [
+          { kind: 'page', value: '2' },
+          { kind: 'page', value: '3' },
+        ],
+      },
+    ],
+  });
+  expect(await get(`/files/${document.id}`)).toMatchObject({ warnings: [message] });
 });

@@ -31,7 +31,7 @@ async function setup(
   config: Record<string, unknown> = {},
   engine = new FakeOcrEngine(['First scan', 'Second scan', 'Third scan']),
 ) {
-  const app = await startApp(config, new FakeEmbedder(), engine);
+  const app = await startApp(config, new FakeEmbedder(), undefined, undefined, undefined, engine);
   cleanups.push(() => app.close());
   return { app, engine };
 }
@@ -670,10 +670,13 @@ describe('PDF OCR', () => {
   it('keeps the old empty-page warning when OCR is disabled', async () => {
     const { app } = await setup({ ocr: { enabled: false } });
 
-    const file = await app.addUpload('mixed.pdf', makePdf(['Native first page', '']));
+    const file = await app.addUpload(
+      'mixed.pdf',
+      makePdf(['Native first page', { draw: '100 100 300 300 re f' }]),
+    );
 
     expect(file).toMatchObject({ status: 'ready', type: 'pdf' });
-    expect(file.warnings).toEqual(['No text on 1 page(s), which may be scanned: 2']);
+    expect(file.warnings).toEqual(['No text on 1 page(s), which may be scanned: page 2']);
     expect(await app.readAll(file.id)).toBe('Native first page\n\n');
     await expectNoWorkDir(app);
   });
@@ -861,7 +864,7 @@ describe('PDF images on pages with text', () => {
 describe('OCR shutdown', () => {
   it('aborts OCR during shutdown and leaves no scratch files', async () => {
     const engine = new BlockingOcrEngine();
-    const app = await startApp({}, new FakeEmbedder(), engine);
+    const app = await startApp({}, new FakeEmbedder(), undefined, undefined, undefined, engine);
     let closed = false;
     try {
       const upload = await app.upload('slow.docx', await makeDocument());

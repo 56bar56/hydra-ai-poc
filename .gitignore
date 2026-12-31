@@ -1,0 +1,27 @@
+# Packages and build results
+node_modules/
+dist/
+coverage/
+*.log
+
+# Secrets and settings of one computer
+.env
+.env.local
+.env.new
+library.config.json
+!docker/library.config.json
+
+# The library's copies of documents
+/MCP-server/library-files/
+
+# Copies for a computer without internet, see docker/README.md
+/images.tar
+/models.tar
+/demo-image.tar
+/demo-files.tar
+
+# Made by docker/check-demo.sh, which also removes it
+/docker/test/tmp.*/
+
+# Results of the test questions, because the answers can have quotes. See docker/score/README.md
+/docker/score/results/

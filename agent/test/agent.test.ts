@@ -4,12 +4,19 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type * as Ui from '../../barbot/src/api/types.ts';
 import { Agent } from '../src/agent.ts';
 import { createApp } from '../src/app.ts';
-import type { ChatEvent, ChatTurn, Source } from '../src/events.ts';
+import type { ChatEvent, ChatTurn, ModelErrorCode, ModelList, Source } from '../src/events.ts';
+import { createLoginCheck } from '../src/login.ts';
+import { Models } from '../src/models.ts';
 import type { Tools } from '../src/tools.ts';
 
 // The type check fails here if the agent and the UI no longer agree on a format.
 type Fits<Agent extends Expected, Expected> = Agent;
-export type Contract = [Fits<ChatEvent, Ui.ChatEvent>, Fits<Ui.ChatTurn, ChatTurn>];
+export type Contract = [
+  Fits<ChatEvent, Ui.ChatEvent>,
+  Fits<Ui.ChatTurn, ChatTurn>,
+  Fits<ModelList, Ui.ModelList>,
+  Fits<ModelErrorCode, Ui.ModelErrorCode>,
+];
 
 const TOKEN = 'test-token-0123456789';
 const headers = { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' };
@@ -48,6 +55,8 @@ let requests: ModelRequest[];
 let modelStopped: boolean;
 let search: (query: string) => Source[];
 let called: string[];
+/** The Authorization header that each connection to the MCP server used. */
+let openedFor: string[];
 let close: ReturnType<typeof vi.fn>;
 let servers: Server[];
 let url: string;
@@ -61,7 +70,7 @@ const listen = async (server: Server) => {
 
 beforeEach(async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  [replies, requests, called, servers, modelStopped] = [[], [], [], [], false];
+  [replies, requests, called, openedFor, servers, modelStopped] = [[], [], [], [], [], false];
   search = () => [vacation];
   close = vi.fn(async () => {});
 
@@ -95,19 +104,37 @@ beforeEach(async () => {
       called.push(`${name} ${JSON.stringify(input)}`);
       if (name === 'list_files') return { text: '', isError: false, library };
       if (name !== 'search_files') return { text: `There is no tool named ${name}.`, isError: true };
-      return { text: '', isError: false, sources: search(String(input.query)) };
+      const sources = search(String(input.query)).slice(0, Number(input.limit ?? 8));
+      return { text: '', isError: false, sources };
     },
     close: close as Tools['close'],
   };
   const config = {
+    host: '127.0.0.1',
     port: 0,
     mcpUrl: 'http://127.0.0.1:1/mcp',
-    model: { baseUrl: `${await listen(modelServer)}/v1`, name: 'test-model', options: { temperature: 0.2 } },
+    model: {
+      label: 'Built-in',
+      baseUrl: `${await listen(modelServer)}/v1`,
+      name: 'test-model',
+      options: { temperature: 0.2 },
+      tools: true,
+      contextTokens: 8192,
+    },
+    localModels: [],
+    onlineModels: [],
     allowedTools: ['search_files'],
     tokenLimit: 5000,
     instructions: 'The rules.',
   };
-  url = await listen(createServer(createApp(new Agent(config, async () => tools), TOKEN, config.tokenLimit)));
+  const models = new Models(config);
+  const agent = new Agent(config, models, async (authorization) => {
+    openedFor.push(authorization);
+    return tools;
+  });
+  url = await listen(
+    createServer(createApp(agent, models, createLoginCheck({ token: TOKEN }), config.tokenLimit)),
+  );
 });
 
 afterEach(async () => {
@@ -141,6 +168,7 @@ it('answers from the files, with a citation and the token count', async () => {
   replies = [{ text: ['You get 18 ', 'vacation days [', '1].'] }];
   const { events, answer, last } = await ask('How many vacation days?');
   expect(answer).toBe('You get 18 vacation days [1].');
+  expect(openedFor).toEqual([headers.authorization]); // the tools act for the person who asked
   expect(events.find(({ type }) => type === 'citation')).toEqual({
     type: 'citation',
     number: 1,
@@ -160,6 +188,35 @@ it('answers from the files, with a citation and the token count', async () => {
 
   const usage = await fetch(`${url}/api/usage`, { headers });
   expect(await usage.json()).toEqual({ usedTokens: 110, limitTokens: 5000 });
+});
+
+/** Different passages, the best first. */
+const passages = (count: number, text: string, name = 'p') =>
+  Array.from({ length: count }, (_, i): Source => ({
+    ...vacation,
+    documentId: `${name}${i + 1}`,
+    documentName: `${name}${i + 1}.pdf`,
+    passage: text,
+  }));
+/** The names of the documents that the model got as sources in its first call. */
+const given = () =>
+  [...requests[0]!.messages.at(-1)!.content.matchAll(/\(a part of the file (\w+)\.pdf,/g)].map(
+    ([, name]) => name,
+  );
+
+it('gives the model the 4 best passages', async () => {
+  search = () => passages(12, 'Parking is free.');
+  replies = [{ text: ['Parking is free [1].'] }];
+  await ask('Parking?');
+  expect(given()).toEqual(['p1', 'p2', 'p3', 'p4']);
+});
+
+it('leaves out passages that would not fit in the context of the model', async () => {
+  // The size of a full passage. Hebrew takes about 800 tokens, and a table with numbers up to twice that.
+  search = () => passages(8, '12.5 '.repeat(360));
+  replies = [{ text: ['Yes [1].'] }];
+  await ask('Numbers?');
+  expect(given()).toEqual(['p1', 'p2', 'p3']);
 });
 
 it('lets the model search again, and numbers the new sources', async () => {
@@ -191,6 +248,45 @@ it('ends when the model keeps calling tools, and survives wrong calls', async ()
   expect(requests.map(({ tools }) => tools !== undefined)).toEqual([true, true, true, false]);
 });
 
+const searchAgain = { name: 'search_files', arguments: '{"query":"again"}' };
+
+it('says "not found" when the model gives up after it searched again', async () => {
+  replies = [{ text: ['Let me search', ' again.'], tool: searchAgain }, { text: ['NOT_', 'FOUND'] }];
+  const { answer, last } = await ask('How many vacation days?');
+  expect([answer, last.found]).toEqual(['Let me search again.', false]);
+});
+
+it('shows the answer when the model first said "not found" and searched again', async () => {
+  replies = [{ text: ['NOT_FOUND'], tool: searchAgain }, { text: ['You get 18 days [1].'] }];
+  const { events, answer, last } = await ask('How many vacation days?');
+  expect([answer, last.found]).toEqual(['You get 18 days [1].', true]);
+  expect(events.filter(({ type }) => type === 'citation')).toMatchObject([{ number: 1, documentId: 'd1' }]);
+});
+
+it('shows the text of all steps as paragraphs, and keeps counting the citations', async () => {
+  search = (query) => (query === 'again' ? [parking] : [vacation]);
+  replies = [
+    { text: ['You get 18 days [1].'], tool: searchAgain },
+    { text: ['Parking is free [2], and see [1].'] },
+  ];
+  const { events, answer, last } = await ask('Vacation and parking?');
+  expect(answer).toBe('You get 18 days [1].\n\nParking is free [2], and see [1].');
+  expect(events.flatMap(({ type, number }) => (type === 'citation' ? [number] : []))).toEqual([1, 2]);
+  expect(last.found).toBe(true);
+});
+
+it('keeps a real answer that ends with the word for "not found"', async () => {
+  replies = [{ text: ['You get 18 days [1]. NOT_', 'FOUND'] }];
+  const { answer, last } = await ask('How many vacation days?');
+  expect([answer.trim(), last.found]).toEqual(['You get 18 days [1].', true]);
+});
+
+it('gives the model its old code unchanged, without old source numbers', async () => {
+  replies = [{ text: ['Yes [1].'] }];
+  await ask('How?', 'Use `items[1]` [1].', 'And then?');
+  expect(requests[0]!.messages[2]!.content).toBe('Use `items[1]`.');
+});
+
 it('does not ask the model when there are no files', async () => {
   search = () => [];
   const { events } = await ask('Anything?');
@@ -209,6 +305,43 @@ it('understands follow-up questions, without old source numbers', async () => {
     { role: 'user', content: 'How many vacation days?' },
     { role: 'assistant', content: 'You get 18.' },
   ]);
+});
+
+it('finds a table with a later search, although the first one filled most of the context', async () => {
+  search = (query) => passages(4, '12.5 '.repeat(360), query === 'again' ? 'table' : 'p');
+  replies = [{ tool: searchAgain }, { tool: searchAgain }, { text: ['12.5 [4].'] }];
+  const { events } = await ask('Numbers?');
+  expect(events.find(({ type }) => type === 'citation')).toMatchObject({ documentId: 'table1' });
+  expect(requests[2]!.messages.at(-1)!.content).toContain('There is no room for more sources.');
+});
+
+it('gives fewer passages when the conversation already has long texts', async () => {
+  search = (query) => passages(8, 'מילה '.repeat(360), query.includes('\n') ? 'both' : 'last');
+  replies = [{ text: ['כן [1].'] }];
+  await ask('שאלה?', 'מילה '.repeat(380), 'ועוד?');
+  expect(given()).toHaveLength(5); // and 6 after a short answer, see below
+});
+
+it('still gives the best passages when the question itself fills the context', async () => {
+  search = () => passages(8, 'מילה '.repeat(360));
+  replies = [{ text: ['כן [1].'] }];
+  await ask('מילה '.repeat(3000));
+  expect(given()).toEqual(['p1', 'p2']);
+});
+
+it('gives both searches of a follow-up question their part of the sources', async () => {
+  search = (query) => passages(8, 'מילה '.repeat(360), query.includes('\n') ? 'both' : 'last');
+  replies = [{ text: ['כן [1].'] }];
+  await ask('ימי חופשה?', 'יש 18.', 'ולמנהלים?');
+  expect(given()).toEqual(['last1', 'last2', 'last3', 'both1', 'both2', 'both3']);
+});
+
+it('keeps room for a passage that the model finds when it searches again', async () => {
+  search = (query) => passages(8, 'מילה '.repeat(360), query === 'again' ? 'new' : 'p');
+  replies = [{ tool: searchAgain }, { text: ['כן [5].'] }];
+  const { events } = await ask('שאלה?');
+  expect(events.find(({ type }) => type === 'citation')).toMatchObject({ documentId: 'new1' });
+  expect(requests[1]!.messages.at(-1)!.content).not.toContain('new4.pdf');
 });
 
 it('says when the model is not available', async () => {

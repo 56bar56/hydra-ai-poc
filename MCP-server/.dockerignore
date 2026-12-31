@@ -4,5 +4,7 @@ ocr-data
 coverage
 library.config.json
 .env
+.env.*
 *.log
 .git
+library-files

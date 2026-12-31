@@ -1,7 +1,8 @@
-import type { Location } from '../types.ts';
 import type { ExtractedSection } from '../chunker.ts';
+import type { Location, Warning } from '../types.ts';
 import type { ExtractTools, PendingBlock } from './context.ts';
 import type { Extraction } from './index.ts';
+import { formatHeader, formatRow, isTitle } from '../tables.ts';
 import { OfficePackage, type Relation } from './office.ts';
 
 const MAX_EMPTY_CELLS = 50;
@@ -19,15 +20,9 @@ interface SheetResult {
   drawingParts: string[];
 }
 
-interface DrawingImage {
-  row: number;
-  relationId: string;
-}
-
 export async function extractXlsx(path: string, tools: ExtractTools): Promise<Extraction> {
   const office = await OfficePackage.open(path);
   try {
-    const context = tools.context;
     const main = await office.mainPart('xl/workbook.xml');
     const relations = await office.relations(main);
     const partOf = (type: string) => [...relations.values()].find((part) => part.type === type)?.target;
@@ -74,7 +69,7 @@ export async function extractXlsx(path: string, tools: ExtractTools): Promise<Ex
       }
       for (const drawingPart of result.drawingParts) {
         for (const image of await readDrawingImageRows(office, drawingPart)) {
-          const target = image.relationId;
+          const target = image.target;
           const location: Location = {
             kind: 'sheet',
             sheet: sheet.name,
@@ -93,7 +88,7 @@ export async function extractXlsx(path: string, tools: ExtractTools): Promise<Ex
                 load: async () => {
                   const size = office.entrySize(target);
                   if (size === undefined) return null;
-                  if (size > context.maxImageBytes) {
+                  if (size > tools.context.maxImageBytes) {
                     tools.noteTooLarge();
                     return null;
                   }
@@ -107,16 +102,77 @@ export async function extractXlsx(path: string, tools: ExtractTools): Promise<Ex
       entries.sort((a, b) => a.row - b.row || a.kind - b.kind || a.order - b.order);
       for (const entry of entries) pending.push(entry.block);
     }
+    const warnings: Warning[] =
+      missing > 0
+        ? [
+            {
+              code: 'FORMULAS_LEFT_OUT',
+              message: `${missing} formula(s) have no saved value and were left out. Open the file in Excel and save it to fix this.`,
+              count: missing,
+              locations: [],
+            },
+          ]
+        : [];
     const extraction = await tools.materialize(pending);
-    if (missing > 0) {
-      extraction.warnings.unshift(
-        `${missing} formula(s) have no saved value and were left out. Open the file in Excel and save it to fix this.`,
-      );
-    }
+    extraction.warnings.unshift(...warnings);
     return extraction;
   } finally {
     office.close();
   }
+}
+
+async function readDrawingImageRows(
+  office: OfficePackage,
+  part: string,
+): Promise<{ row: number; target: string }[]> {
+  if (!office.has(part)) return [];
+  const relations = await office.relations(part);
+  const images: { row: number; target: string }[] = [];
+  let inFrom = false;
+  let readingRow = false;
+  let row = 1;
+  let rowText = '';
+  let pendingRelation: string | undefined;
+
+  await office.read(part, {
+    open(name, attributes) {
+      if (name === 'twoCellAnchor' || name === 'oneCellAnchor' || name === 'absoluteAnchor') {
+        row = 1;
+        inFrom = false;
+        readingRow = false;
+        pendingRelation = undefined;
+      } else if (name === 'from') {
+        inFrom = true;
+      } else if (name === 'row' && inFrom) {
+        readingRow = true;
+        rowText = '';
+      } else if (name === 'blip' && attributes.embed) {
+        pendingRelation = attributes.embed;
+      } else if (name === 'imagedata' && attributes.relation) {
+        pendingRelation = attributes.relation;
+      }
+    },
+    text(text) {
+      if (readingRow) rowText += text;
+    },
+    close(name) {
+      if (name === 'row' && readingRow) {
+        readingRow = false;
+        const parsed = Number.parseInt(rowText, 10);
+        row = Number.isFinite(parsed) ? parsed + 1 : 1;
+      } else if (name === 'from') {
+        inFrom = false;
+      } else if (
+        (name === 'twoCellAnchor' || name === 'oneCellAnchor' || name === 'absoluteAnchor') &&
+        pendingRelation
+      ) {
+        const target = relations.get(pendingRelation)?.target;
+        if (target) images.push({ row, target });
+        pendingRelation = undefined;
+      }
+    },
+  });
+  return images;
 }
 
 /** Reads one sheet, returning its text rows and any drawing parts it references. */
@@ -132,10 +188,22 @@ async function readSheet(
   let cell = { style: 0, type: '', value: '', hasFormula: false };
   let reading = false;
   let phonetic = false;
-  let context: string | undefined;
+  let header: string | undefined;
   let missing = 0;
   const rows: SheetRow[] = [];
   const drawingParts: string[] = [];
+  type Row = { cells: string[]; location: ExtractedSection['location']; row: number };
+  /** The last row above the table. The next row shows whether it is a title or the header. */
+  let waiting: Row | undefined;
+  const addTop = ({ cells, location, row }: Row, next?: string[]) => {
+    if (isTitle(cells, next)) {
+      rows.push({ row, section: { text: `${cells.at(-1)}\n`, location } });
+      return;
+    }
+    const { full, repeated } = formatHeader(cells);
+    rows.push({ row, section: { text: full, location, row: { header: repeated, hasHeader: true } } });
+    header = repeated;
+  };
   await office.read(sheet.part, {
     open(name, attributes) {
       if (name === 'drawing') {
@@ -168,73 +236,23 @@ async function readSheet(
       } else if (name === 'row') {
         while (cells.at(-1) === '') cells.pop();
         if (cells.length === 0) return;
-        const text = cells.join(' | ');
-        rows.push({
-          row: rowNumber,
-          section: {
-            text: `${text}\n`,
-            location: { kind: 'sheet', sheet: sheet.name, fromRow: rowNumber, toRow: rowNumber },
-            context,
-          },
-        });
-        context ??= text; // the first row with values is the header
+        const location = { kind: 'sheet' as const, sheet: sheet.name, fromRow: rowNumber, toRow: rowNumber };
+        if (header === undefined) {
+          if (waiting) addTop(waiting, cells);
+          waiting = { cells, location, row: rowNumber };
+        }
+        if (header !== undefined) {
+          waiting = undefined;
+          rows.push({
+            row: rowNumber,
+            section: { text: `${formatRow(cells)}\n`, location, row: { header, hasHeader: false } },
+          });
+        }
       }
     },
   });
+  if (waiting) addTop(waiting);
   return { missing, rows, drawingParts };
-}
-
-async function readDrawingImageRows(office: OfficePackage, part: string): Promise<DrawingImage[]> {
-  if (!office.has(part)) return [];
-  const relations = await office.relations(part);
-  const images: DrawingImage[] = [];
-  let inFrom = false;
-  let readingRow = false;
-  let row = 1;
-  let rowText = '';
-  let pendingRelation: string | undefined;
-
-  await office.read(part, {
-    open(name, attributes) {
-      if (name === 'twoCellAnchor' || name === 'oneCellAnchor' || name === 'absoluteAnchor') {
-        // absoluteAnchor has no from/row, so it points at the first sheet row.
-        row = 1;
-        inFrom = false;
-        readingRow = false;
-        pendingRelation = undefined;
-      } else if (name === 'from') {
-        inFrom = true;
-      } else if (name === 'row' && inFrom) {
-        readingRow = true;
-        rowText = '';
-      } else if (name === 'blip' && attributes.embed) {
-        pendingRelation = attributes.embed;
-      } else if (name === 'imagedata' && attributes.relation) {
-        pendingRelation = attributes.relation;
-      }
-    },
-    text(text) {
-      if (readingRow) rowText += text;
-    },
-    close(name) {
-      if (name === 'row' && readingRow) {
-        readingRow = false;
-        const parsed = Number.parseInt(rowText, 10);
-        row = Number.isFinite(parsed) ? parsed + 1 : 1;
-      } else if (name === 'from') {
-        inFrom = false;
-      } else if (
-        (name === 'twoCellAnchor' || name === 'oneCellAnchor' || name === 'absoluteAnchor') &&
-        pendingRelation
-      ) {
-        const target = relations.get(pendingRelation)?.target;
-        if (target) images.push({ row, relationId: target });
-        pendingRelation = undefined;
-      }
-    },
-  });
-
-  return images;
 }
 
 async function readSharedStrings(office: OfficePackage, part: string | undefined): Promise<string[]> {

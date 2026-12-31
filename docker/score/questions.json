@@ -1,0 +1,346 @@
+[
+  {
+    "id": "defects-common-standard",
+    "kind": "answerable",
+    "question": "לאיזה תקן ישראלי מפנים הכי הרבה ליקויים במדד ליקויי הבנייה, וכמה ליקויים מפנים אליו?",
+    "facts": [
+      "ת\"י 1555",
+      "1,495 ליקויים"
+    ],
+    "locations": [
+      {
+        "document": "מדד ליקויי הבנייה 2026.pdf",
+        "page": 31
+      },
+      {
+        "document": "מדד ליקויי הבנייה 2026.pdf",
+        "page": 36
+      }
+    ]
+  },
+  {
+    "id": "defects-cleanest-home",
+    "kind": "answerable",
+    "question": "כמה ליקויים נמצאו בנכס ה\"נקי\" ביותר במדד ליקויי הבנייה, ומה היה אומדן עלות התיקון שלו?",
+    "facts": [
+      "14 ליקויים",
+      "8,520 ש\"ח"
+    ],
+    "locations": [
+      {
+        "document": "מדד ליקויי הבנייה 2026.pdf",
+        "page": 10
+      }
+    ]
+  },
+  {
+    "id": "gas-seized-documents",
+    "kind": "answerable",
+    "question": "לפי חוק משק הגז הטבעי, בתוך כמה זמן צריך למסור לבעל הרישיון העתק של מסמכים שנלקחו ממנו, ומתי מחזירים את המסמכים עצמם?",
+    "facts": [
+      "העתק בתוך שבעה ימים",
+      "המסמכים מוחזרים בתוך שלושה חודשים, אלא אם הם דרושים להליך משפטי"
+    ],
+    "locations": [
+      {
+        "document": "חוק משק הגז הטבעי.pdf",
+        "page": 24
+      }
+    ]
+  },
+  {
+    "id": "aviation-investigation-evidence",
+    "kind": "answerable",
+    "question": "האם חומר מחקירה בטיחותית של אירוע תעופתי יכול לשמש ראיה בהליך משמעתי שנוקט מעביד נגד עובד?",
+    "facts": [
+      "לא"
+    ],
+    "locations": [
+      {
+        "document": "חוק הטיס.pdf",
+        "page": 43
+      }
+    ]
+  },
+  {
+    "id": "hitech-productivity",
+    "kind": "answerable",
+    "question": "פי כמה גבוה פריון העבודה בהיי-טק מזה שבשאר המשק, ואיזה חלק מהתמ\"ג מייצר הענף?",
+    "facts": [
+      "פי 1.8",
+      "20% מהתמ\"ג"
+    ],
+    "locations": [
+      {
+        "document": "תמונת מצב המדינה 2025.pdf",
+        "page": 32
+      }
+    ]
+  },
+  {
+    "id": "social-spending-share",
+    "kind": "answerable",
+    "question": "איזה אחוז מסך ההוצאה הממשלתית היה ההוצאה החברתית בשנת 2024?",
+    "facts": [
+      "כ-59%"
+    ],
+    "locations": [
+      {
+        "document": "תמונת מצב המדינה 2025.pdf",
+        "page": 51
+      }
+    ]
+  },
+  {
+    "id": "sick-at-work-cost",
+    "kind": "answerable",
+    "question": "מהי העלות השנתית של נוכחות עובדים חולים בעבודה לחברות בארצות הברית, לפי הפורום הכלכלי העולמי?",
+    "facts": [
+      "כ-226 מיליארד דולר בשנה"
+    ],
+    "locations": [
+      {
+        "document": "תמונת מצב המדינה 2025.pdf",
+        "page": 45
+      }
+    ]
+  },
+  {
+    "id": "ai-exposure-covid",
+    "kind": "answerable",
+    "question": "בכמה אחוזים בממוצע גדל בין רבעונים מדד החשיפה לבינה מלאכותית של Felten בתקופת הקורונה?",
+    "facts": [
+      "כ-29%"
+    ],
+    "locations": [
+      {
+        "document": "בינה מלאכותית ושוק העבודה בישראל.pdf",
+        "page": 15
+      }
+    ]
+  },
+  {
+    "id": "control-hour-cost",
+    "kind": "answerable",
+    "question": "מה הייתה העלות הבסיסית של שעת בקרה שנקבעה ב-2016, ושעל פיה חושבו האגרות של מכוני הבקרה?",
+    "facts": [
+      "250 שקלים"
+    ],
+    "locations": [
+      {
+        "document": "פרוטוקול ועדה - מכוני בקרת בנייה.docx",
+        "heading": "יום שלישי, י' בתמוז התשפ\"ד (16 ביולי 2024), שעה 12:15 > << נושא >> הצעת טיוטת תקנות התכנון והבנייה (הקמת מכון בקרה ודרכי עבודתו)(תיקון), התשפ\"ד-2024 << נושא >>"
+      }
+    ]
+  },
+  {
+    "id": "facebook-fine",
+    "kind": "answerable",
+    "question": "According to the engineering ethics presentation, how much was Facebook fined after the Cambridge Analytica scandal, and how much of its stock value did it lose in two weeks?",
+    "facts": [
+      "Nearly 5 billion",
+      "Nearly 20%"
+    ],
+    "locations": [
+      {
+        "document": "Introduction to engineering ethics.pptx",
+        "slide": 3
+      }
+    ]
+  },
+  {
+    "id": "oil-price-1980",
+    "kind": "answerable",
+    "question": "In the data on energy use and economic growth, what is the value of O_P in 1980?",
+    "facts": [
+      "104.49"
+    ],
+    "locations": [
+      {
+        "document": "Energy use and economic growth.xlsx",
+        "sheet": "Hoja1"
+      }
+    ]
+  },
+  {
+    "id": "gdp-1973",
+    "kind": "answerable",
+    "question": "In the data on energy use and economic growth, what is the GDP value for 1973?",
+    "facts": [
+      "4,912,812.77"
+    ],
+    "locations": [
+      {
+        "document": "Energy use and economic growth.xlsx",
+        "sheet": "Hoja1"
+      }
+    ]
+  },
+  {
+    "id": "defects-kitchen",
+    "kind": "answerable",
+    "question": "באיזה אחוז מהנכסים במדד ליקויי הבנייה נמצא לפחות ליקוי אחד במטבח?",
+    "facts": [
+      "73%"
+    ],
+    "locations": [
+      {
+        "document": "מדד ליקויי הבנייה 2026.pdf",
+        "page": 27
+      },
+      {
+        "document": "מדד ליקויי הבנייה 2026.pdf",
+        "page": 28
+      }
+    ]
+  },
+  {
+    "id": "defects-flooring",
+    "kind": "answerable",
+    "question": "לפי מדד ליקויי הבנייה, באיזה אחוז מהנכסים נמצאו ליקויי ריצוף, ומה חציון עלות התיקון שלהם לדירה?",
+    "facts": [
+      "97%",
+      "5,113 ש\"ח"
+    ],
+    "locations": [
+      {
+        "document": "מדד ליקויי הבנייה 2026.pdf",
+        "page": 3
+      },
+      {
+        "document": "מדד ליקויי הבנייה 2026.pdf",
+        "page": 18
+      }
+    ]
+  },
+  {
+    "id": "repeat-violation",
+    "kind": "answerable",
+    "question": "בתוך כמה זמן מהפרה קודמת נחשבת הפרה ל\"הפרה חוזרת\" לפי חוק הטיס, ובתוך כמה זמן לפי חוק משק הגז הטבעי?",
+    "facts": [
+      "חוק הטיס: שנה וחצי",
+      "חוק משק הגז הטבעי: שנתיים"
+    ],
+    "locations": [
+      {
+        "document": "חוק הטיס.pdf",
+        "page": 61
+      },
+      {
+        "document": "חוק משק הגז הטבעי.pdf",
+        "page": 27
+      }
+    ]
+  },
+  {
+    "id": "build-time-and-liability",
+    "kind": "answerable",
+    "question": "כמה חודשים נמשכה בממוצע בנייה של בניין שהסתיימה ב-2025, וכמה שנים נמשכת תקופת האחריות על ליקויים אחרי תקופת הבדק?",
+    "facts": [
+      "32.3 חודשים",
+      "שלוש שנים"
+    ],
+    "locations": [
+      {
+        "document": "התחלות וגמר בנייה 2025.pdf",
+        "page": 8
+      },
+      {
+        "document": "מדד ליקויי הבנייה 2026.pdf",
+        "page": 32
+      },
+      {
+        "document": "מדד ליקויי הבנייה 2026.pdf",
+        "page": 36
+      }
+    ]
+  },
+  {
+    "id": "where-published",
+    "kind": "answerable",
+    "question": "היכן מתפרסמים התעריפים שאושרו לפי חוק משק הגז הטבעי, והיכן מתפרסם הדוח הסופי של חקירה בטיחותית לפי חוק הטיס?",
+    "facts": [
+      "תעריפי הגז: ברשומות",
+      "הדוח הסופי: באתר האינטרנט של משרד החוקר הראשי"
+    ],
+    "locations": [
+      {
+        "document": "חוק משק הגז הטבעי.pdf",
+        "page": 16
+      },
+      {
+        "document": "חוק הטיס.pdf",
+        "page": 43
+      }
+    ]
+  },
+  {
+    "id": "rights-ethics-thinker",
+    "kind": "answerable",
+    "question": "לפי המצגת על אתיקה הנדסית, מי ההוגה המזוהה עם אתיקת הזכויות (Rights Ethics), ובאילו שנים חי?",
+    "facts": [
+      "ג'ון לוק (John Locke)",
+      "1632 עד 1704"
+    ],
+    "locations": [
+      {
+        "document": "Introduction to engineering ethics.pptx",
+        "slide": 7
+      }
+    ]
+  },
+  {
+    "id": "building-permits-2025",
+    "kind": "answerable",
+    "question": "For how many homes were building permits issued in Israel in 2025, and how did that change from 2024?",
+    "facts": [
+      "About 81,230 homes",
+      "An increase of 2.2%"
+    ],
+    "locations": [
+      {
+        "document": "התחלות וגמר בנייה 2025.pdf",
+        "page": 2
+      }
+    ]
+  },
+  {
+    "id": "control-institute-height",
+    "kind": "answerable",
+    "question": "According to the Knesset committee discussion, up to what height do building control institutes check new residential buildings from July 2024?",
+    "facts": [
+      "42 metres"
+    ],
+    "locations": [
+      {
+        "document": "פרוטוקול ועדה - מכוני בקרת בנייה.docx",
+        "heading": "יום שלישי, י' בתמוז התשפ\"ד (16 ביולי 2024), שעה 12:15 > << נושא >> הצעת טיוטת תקנות התכנון והבנייה (הקמת מכון בקרה ודרכי עבודתו)(תיקון), התשפ\"ד-2024 << נושא >>"
+      }
+    ]
+  },
+  {
+    "id": "contractor-most-defects",
+    "kind": "unanswerable",
+    "question": "לאיזו חברת קבלנות היו הכי הרבה ליקויים לדירה במדד ליקויי הבנייה?"
+  },
+  {
+    "id": "average-new-home-price",
+    "kind": "unanswerable",
+    "question": "מה היה המחיר הממוצע של דירה חדשה שנמכרה בישראל בשנת 2025?"
+  },
+  {
+    "id": "gas-pipeline-length",
+    "kind": "unanswerable",
+    "question": "מה האורך הכולל, בקילומטרים, של מערכת ההולכה של הגז הטבעי בישראל?"
+  },
+  {
+    "id": "seventh-institute-name",
+    "kind": "unanswerable",
+    "question": "מה שמו של מכון הבקרה השביעי, שקיבל רישיון כחודש לפני הדיון בוועדה?"
+  },
+  {
+    "id": "zuber-case-decision",
+    "kind": "unanswerable",
+    "question": "What final decision did the class reach in the ZUBER case?"
+  }
+]

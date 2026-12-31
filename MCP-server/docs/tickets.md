@@ -10,7 +10,7 @@ These tickets build what is described in [spec.md](spec.md). Each one works end 
 - Nothing except MCP messages goes to stdout in stdio mode.
 - Swagger matches any API change.
 
-**Status on 2026-12-30:** tickets 1 to 12, 14, 15 and 17 to 19 are built. Ticket 13 is on hold until we have real files. Ticket 16 waits for the DB worker.
+**Status on 2026-12-30:** tickets 1 to 12 and 14 to 19 are built. Ticket 13 is on hold until we have real files.
 
 | # | Ticket | Needs |
 |---|---|---|
@@ -167,12 +167,12 @@ Support `.pptx`.
 
 ## 13. Check real Hebrew PDFs
 
-Test 5 to 10 real, non-sensitive Hebrew PDFs. **Blocked until someone provides them.**
+Test 5 to 10 real, non-sensitive Hebrew PDFs. The 6 PDFs of the demo are used. The results are in [hebrew-pdf-check.md](hebrew-pdf-check.md). A person compared samples of them. **Still to do:** the three questions for each file.
 
-- [ ] For each file, a person confirms that the letters, words, numbers and mixed English are in the right order.
+- [x] For each file, a person confirms that the letters, words, numbers and mixed English are in the right order. They looked at samples. The faults that are left are in the results.
 - [ ] Reversed text is fixed, or the file fails with a clear error. It is never saved silently in the wrong order.
 - [ ] For each file, at least three real questions find the right page.
-- [ ] Results are written in `docs/hebrew-pdf-check.md`. The files are committed only if their owner agrees.
+- [x] Results are written in `docs/hebrew-pdf-check.md`. The files are committed only if their owner agrees.
 
 ## 14. Shared store tests for the DB worker
 
@@ -197,13 +197,13 @@ Write a short guide and a small runnable TypeScript example.
 
 ## 16. Connect the real database
 
-Use the DB worker's SQLite store described in [database.md](database.md).
+Add a PostgreSQL store. See [ADR 1](../../docs/adr/0001-postgres-with-pgvector.md).
 
-- [ ] The store passes the shared tests, and `"store": "sqlite"` turns it on.
-- [ ] Files, saved text and search still work after a restart. File copies move from the temporary folder to a permanent one, set in the config.
-- [ ] Files that were still being indexed when the server stopped are indexed again or marked `failed`.
-- [ ] HTTP mode and stdio mode can use the same library at the same time, and neither treats the other's running job as abandoned.
-- [ ] Starting with a different embedding model than the library was built with gives a clear error.
+- [x] The store passes the shared tests, and `"store": "postgres"` turns it on.
+- [x] Files, saved text and search still work after a restart. File copies move from the temporary folder to a permanent one, set in the config.
+- [x] Files that were still being indexed when the server stopped are indexed again automatically. If our copy is missing, the file is marked `failed`.
+- [x] A second server process on the same library refuses to start and says why.
+- [x] With a different embedding model than the library was built with, the server refuses to start and says why.
 
 ## 17. OCR for images in documents and scanned PDFs
 

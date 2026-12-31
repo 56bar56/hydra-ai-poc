@@ -23,7 +23,7 @@ const TOOLS = [
 describe('HTTP mode', () => {
   let app: TestApp;
   beforeAll(async () => {
-    app = await startApp({ allowedOrigins: ['http://localhost:5173'] });
+    app = await startApp({ allowedOrigins: ['http://localhost:5173'], allowedHosts: ['mcp-server'] });
   });
   afterAll(() => app.close());
 
@@ -83,6 +83,12 @@ describe('HTTP mode', () => {
     expect((await raw(path, { authorization, origin: 'null' })).status).toBe(403);
   });
 
+  it('accepts the configured host names', async () => {
+    const authorization = `Bearer ${TOKEN}`;
+    expect((await raw('/api/files', { authorization, host: 'mcp-server:3717' })).status).toBe(200);
+    expect((await raw('/api/files', { authorization, host: 'mcp-server.evil.example' })).status).toBe(403);
+  });
+
   it('lets the configured harness website call the API', async () => {
     const origin = 'http://localhost:5173';
     const preflight = await fetch(`${app.url}/api/files`, {
@@ -116,14 +122,22 @@ describe('HTTP mode', () => {
     expect((await fetch(`${app.url}/docs`)).status).toBe(200);
     const docs = (await (await fetch(`${app.url}/docs-json`)).json()) as { paths: object };
     expect(Object.keys(docs.paths).sort()).toEqual([
+      '/api/collections',
+      '/api/collections/{id}',
       '/api/documents',
       '/api/documents/{id}',
+      '/api/documents/{id}/collections',
       '/api/documents/{id}/content',
       '/api/documents/{id}/passages',
+      '/api/documents/{id}/replacement',
       '/api/documents/{id}/retry',
+      '/api/feedback',
+      '/api/feedback/{id}',
       '/api/files',
       '/api/files/{id}',
       '/api/files/{id}/content',
+      '/api/logout',
+      '/api/me',
       '/api/search',
       '/api/storage',
     ]);
@@ -137,9 +151,19 @@ describe('HTTP mode', () => {
 });
 
 describe('the started program', () => {
+  // Away from this folder, where a developer may have a library.config.json.
+  let folder: Awaited<ReturnType<typeof tempFolder>>;
+  let cwd: string;
+  beforeAll(async () => {
+    folder = await tempFolder();
+    cwd = folder.path;
+    await writeFile(join(cwd, 'library.config.json'), JSON.stringify({ store: 'memory' }));
+  });
+  afterAll(() => folder.remove());
+
   it('refuses HTTP mode without a token', async () => {
     const { LIBRARY_API_TOKEN: _, ...env } = process.env;
-    const child = spawn(process.execPath, [MAIN], { env });
+    const child = spawn(process.execPath, [MAIN], { cwd, env });
     let stderr = '';
     child.stderr.on('data', (data) => (stderr += data));
     expect(await new Promise((resolve) => child.on('exit', resolve))).toBe(1);
@@ -148,10 +172,9 @@ describe('the started program', () => {
 
   it('says when the port is taken', async () => {
     const app = await startApp();
-    const folder = await tempFolder();
     try {
       const config = join(folder.path, 'config.json');
-      await writeFile(config, JSON.stringify({ port: Number(new URL(app.url).port) }));
+      await writeFile(config, JSON.stringify({ store: 'memory', port: Number(new URL(app.url).port) }));
       const env = { ...process.env, LIBRARY_API_TOKEN: TOKEN, LIBRARY_CONFIG: config };
       const child = spawn(process.execPath, [MAIN], { env });
       let stderr = '';
@@ -160,12 +183,12 @@ describe('the started program', () => {
       expect(stderr).toContain('is used by another program');
     } finally {
       await app.close();
-      await folder.remove();
     }
   });
 
   it('writes only MCP messages to stdout in stdio mode', async () => {
     const child = spawn(process.execPath, [MAIN, '--stdio'], {
+      cwd,
       env: { ...process.env, NEST_LOG_LEVEL: 'log' },
     });
     let stdout = '';
@@ -204,13 +227,12 @@ describe('the started program', () => {
   });
 
   it('serves the same tools over stdio', async () => {
-    const folder = await tempFolder();
     const client = new Client({ name: 'test', version: '1.0.0' });
     await client.connect(
       new StdioClientTransport({
         command: process.execPath,
         args: [MAIN, '--stdio'],
-        cwd: folder.path,
+        cwd,
         stderr: 'ignore',
       }),
     );
@@ -220,7 +242,6 @@ describe('the started program', () => {
       expect(result.structuredContent).toMatchObject({ files: [], total: 0 });
     } finally {
       await client.close();
-      await folder.remove();
     }
   });
 });
@@ -231,10 +252,15 @@ describe('config', () => {
       'https://ollama.example',
       'http://127.0.0.1.evil.example',
       'http://192.168.1.5:11434',
+      'http://3232235781:11434', // 192.168.1.5 as one number
+      'http://[fd00::1]:11434',
     ]) {
       expect(() => parseConfig({ ollamaUrl })).toThrow(/on this computer/);
     }
-    expect(parseConfig({ ollamaUrl: 'http://localhost:11434' }).ollamaUrl).toBe('http://localhost:11434');
+    for (const ollamaUrl of ['http://localhost:11434', 'http://ollama:11434']) {
+      expect(parseConfig({ ollamaUrl }).ollamaUrl).toBe(ollamaUrl);
+    }
+    expect(parseConfig({}).host).toBe('127.0.0.1');
   });
 
   it('rejects settings it does not know', () => {

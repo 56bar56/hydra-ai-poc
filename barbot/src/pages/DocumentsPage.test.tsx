@@ -101,6 +101,22 @@ it('shows the extracted text with its location', async () => {
   expect(screen.getByRole('heading', { name: 'Page 7' })).toBeTruthy()
 })
 
+it('downloads the original, and explains when it is gone', async () => {
+  const clicked = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+  renderDocuments()
+  const link = await screen.findByRole('link', { name: 'Download API Notes.md' })
+  await userEvent.click(link)
+  await waitFor(() => expect(clicked).toHaveBeenCalledOnce())
+  expect(screen.queryByRole('alert')).toBeNull()
+
+  vi.stubGlobal('fetch', async () => new Response(null, { status: 410 }))
+  await userEvent.click(link)
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    'The original file is no longer available. Delete the document and upload it again.',
+  )
+  expect(clicked).toHaveBeenCalledOnce()
+})
+
 it('removes a file only after confirmation', async () => {
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true }
   renderDocuments()

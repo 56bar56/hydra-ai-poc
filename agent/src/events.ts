@@ -19,3 +19,16 @@ export type ChatEvent =
   | ({ type: 'citation'; number: number; quote: string } & Source)
   | { type: 'done'; found: boolean; inputTokens: number; outputTokens: number }
   | { type: 'error'; code: 'model_unavailable' | 'internal' };
+
+/** The models to choose from, by their label. */
+export interface ModelList {
+  current: string;
+  /** The first one is built in. */
+  local: string[];
+  /** These need an API key. */
+  online: string[];
+  /** Tells the UI that `documentIds` in a question is obeyed. */
+  canLimitDocuments: true;
+}
+
+export type ModelErrorCode = 'invalid_key' | 'unreachable' | 'model_not_found';

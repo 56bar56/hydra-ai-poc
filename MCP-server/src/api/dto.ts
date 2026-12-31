@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { REASONS } from '../feedback/feedback.ts';
 import { FILE_STATUSES, FILE_TYPES, STAGES } from '../library/types.ts';
 
 // These classes only describe the responses for Swagger. present.ts builds the values.
@@ -79,6 +80,37 @@ export class DeletedDto {
 
 // The formats of the UI, from barbot/src/api/types.ts.
 
+export class ReplacementDto {
+  @ApiProperty({ type: String }) name!: string;
+  @ApiProperty({ enum: ['processing', 'failed'] }) status!: string;
+  @ApiProperty({ enum: ['password_protected', 'unreadable', 'internal'], nullable: true }) error!:
+    string | null;
+}
+
+export class CollectionDto {
+  @ApiProperty({ type: String, format: 'uuid' }) id!: string;
+  @ApiProperty({ type: String }) name!: string;
+  @ApiProperty({ type: String }) description!: string;
+  @ApiProperty({ type: [String] }) documentIds!: string[];
+  @ApiProperty({ type: String, format: 'date-time' }) createdAt!: string;
+}
+
+export class SourceLocationDto {
+  @ApiProperty({ enum: ['page', 'slide', 'sheet', 'section'] }) kind!: string;
+  @ApiProperty({ type: String, description: 'Page or slide number, sheet name, or heading path' })
+  value!: string;
+}
+
+export class WarningDto {
+  @ApiProperty({
+    enum: ['unread_pictures', 'no_text', 'formulas_left_out', 'encoding_guessed', 'other'],
+  })
+  code!: string;
+  @ApiProperty({ type: String, description: 'In English' }) message!: string;
+  @ApiProperty({ type: Number, description: 'How many pictures, pages or formulas' }) count!: number;
+  @ApiProperty({ type: [SourceLocationDto] }) locations!: SourceLocationDto[];
+}
+
 export class DocumentDto {
   @ApiProperty({ type: String, format: 'uuid' }) id!: string;
   @ApiProperty({ type: String }) name!: string;
@@ -88,6 +120,10 @@ export class DocumentDto {
   @ApiProperty({ enum: ['password_protected', 'unreadable', 'internal'], nullable: true }) error!:
     string | null;
   @ApiProperty({ type: String, format: 'date-time' }) uploadedAt!: string;
+  @ApiProperty({ type: Number, description: 'The version in use, from 1' }) version!: number;
+  @ApiProperty({ type: String, format: 'date-time' }) versionUploadedAt!: string;
+  @ApiProperty({ type: ReplacementDto, nullable: true }) replacement!: ReplacementDto | null;
+  @ApiProperty({ type: [WarningDto] }) warnings!: WarningDto[];
 }
 
 export class RejectedDto {
@@ -98,11 +134,6 @@ export class RejectedDto {
 export class UploadResultDto {
   @ApiProperty({ type: [DocumentDto] }) accepted!: DocumentDto[];
   @ApiProperty({ type: [RejectedDto] }) rejected!: RejectedDto[];
-}
-
-export class SourceLocationDto {
-  @ApiProperty({ enum: ['page', 'slide', 'sheet', 'section'] }) kind!: string;
-  @ApiProperty({ type: String, description: 'Page or slide number, sheet name, or heading' }) value!: string;
 }
 
 export class PassageDto {
@@ -121,4 +152,32 @@ export class StorageDto {
   @ApiProperty({ type: Number }) usedBytes!: number;
   @ApiProperty({ type: Number, description: 'Used by the library, plus free space on its disk' })
   totalBytes!: number;
+}
+
+export class FeedbackSourceDto {
+  @ApiProperty({ type: String }) documentId!: string;
+  @ApiProperty({ type: String }) documentName!: string;
+  @ApiProperty({ type: SourceLocationDto }) location!: SourceLocationDto;
+}
+
+export class FeedbackDto {
+  @ApiProperty({ enum: ['up', 'down'] }) rating!: string;
+  @ApiProperty({ enum: REASONS, nullable: true, description: 'Only for "down"' }) reason!: string | null;
+  @ApiProperty({ type: String, description: 'May be empty' }) comment!: string;
+  @ApiProperty({ type: String }) question!: string;
+  @ApiProperty({ type: String }) answer!: string;
+  @ApiProperty({ type: [FeedbackSourceDto] }) sources!: FeedbackSourceDto[];
+  @ApiProperty({ type: String, nullable: true }) model!: string | null;
+}
+
+export class SavedFeedbackDto extends FeedbackDto {
+  @ApiProperty({ type: String, format: 'uuid' }) id!: string;
+  @ApiProperty({ type: String, format: 'date-time' }) savedAt!: string;
+}
+
+export class MeDto {
+  @ApiProperty({ type: String }) id!: string;
+  @ApiProperty({ type: String }) name!: string;
+  @ApiProperty({ type: String, nullable: true }) email!: string | null;
+  @ApiProperty({ type: Boolean, description: 'False when there is no login system' }) canLogOut!: boolean;
 }

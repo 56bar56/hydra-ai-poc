@@ -57,7 +57,14 @@ maybe('real OCR samples', () => {
       }
 
       if (documents.length > 0) {
-        const app = await startApp({}, new FakeEmbedder(), new TesseractEngine());
+        const app = await startApp(
+          {},
+          new FakeEmbedder(),
+          undefined,
+          undefined,
+          undefined,
+          new TesseractEngine(),
+        );
         try {
           for (const name of documents) await checkDocument(app, name, sampleDir, failures);
         } finally {

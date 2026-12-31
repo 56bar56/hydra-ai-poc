@@ -9,6 +9,7 @@ import { ExtractTools, type ExtractContext, type PendingBlock } from '../src/lib
 import type { ExtractedImage, Extraction, ExtractionBlock } from '../src/library/extract/index.ts';
 import { isDuplicateOcrText, mergeOcr } from '../src/library/extract/ocr-merge.ts';
 import { OfficePackage } from '../src/library/extract/office.ts';
+import { otherWarning } from '../src/library/extract/warnings.ts';
 import { Library } from '../src/library/library.ts';
 import type { ExtractedSection } from '../src/library/chunker.ts';
 import { OcrService, type OcrServiceConfig } from '../src/ocr/service.ts';
@@ -110,9 +111,10 @@ describe('mergeOcr', () => {
   it('inserts OCR text at the image position in document order', async () => {
     const { workDir, service, engine } = await setup({}, new FakeOcrEngine(['scanned page']));
     const img = await image(workDir, 'scan.png');
+    const nativeWarning = otherWarning('native warning');
     const extraction: Extraction = {
       blocks: [section('Before\n'), { kind: 'image', image: img }, section('After\n')],
-      warnings: ['native warning'],
+      warnings: [nativeWarning],
     };
 
     const merged = await mergeOcr(extraction, {
@@ -123,8 +125,8 @@ describe('mergeOcr', () => {
     expect(merged.sections.map((item) => item.text)).toEqual(['Before\n', 'scanned page\n', 'After\n']);
     expect(merged.recognizedImages).toBe(1);
     expect(merged.warnings).toEqual([
-      'native warning',
-      'OCR read text from 1 image(s). It may contain mistakes.',
+      nativeWarning,
+      otherWarning('OCR read text from 1 image(s). It may contain mistakes.'),
     ]);
     expect(engine.calls).toHaveLength(1);
   });
@@ -172,7 +174,7 @@ describe('mergeOcr', () => {
 
     expect(merged.sections.map((item) => item.text)).toEqual(['Native text\n']);
     expect(merged.recognizedImages).toBe(0);
-    expect(merged.warnings).toEqual(['OCR found no text in 1 image(s).']);
+    expect(merged.warnings).toEqual([otherWarning('OCR found no text in 1 image(s).')]);
   });
 
   it('silently skips images that are too small', async () => {
@@ -210,7 +212,9 @@ describe('mergeOcr', () => {
 
     expect(merged.sections.map((item) => item.text)).toEqual(['Readable native text\n']);
     expect(merged.recognizedImages).toBe(0);
-    expect(merged.warnings).toEqual(['OCR could not read 1 image(s), so their text is missing.']);
+    expect(merged.warnings).toEqual([
+      otherWarning('OCR could not read 1 image(s), so their text is missing.'),
+    ]);
   });
 
   it('warns once and stops calling OCR after OCR_UNAVAILABLE when native text exists', async () => {
@@ -228,7 +232,9 @@ describe('mergeOcr', () => {
     );
 
     expect(merged.sections.map((item) => item.text)).toEqual(['Native text\n']);
-    expect(merged.warnings).toEqual(['OCR is unavailable, so text in 2 image(s) was not read.']);
+    expect(merged.warnings).toEqual([
+      otherWarning('OCR is unavailable, so text in 2 image(s) was not read.', 2),
+    ]);
     expect(engine.calls).toHaveLength(1);
   });
 
@@ -386,7 +392,7 @@ describe('ExtractTools.materialize', () => {
     ]);
 
     expect(result.blocks).toEqual([]);
-    expect(result.warnings).toEqual(['1 image(s) were too large for OCR and were skipped.']);
+    expect(result.warnings).toEqual([otherWarning('1 image(s) were too large for OCR and were skipped.')]);
     expect(await readdir(workDir)).toEqual([]);
     expect(await readdir(root)).toEqual(['work']);
   });
@@ -431,7 +437,9 @@ describe('ExtractTools.materialize', () => {
         },
       },
     ]);
-    expect(result.warnings).toEqual(['Only the first 2 image(s) were read with OCR; the rest were skipped.']);
+    expect(result.warnings).toEqual([
+      otherWarning('Only the first 2 image(s) were read with OCR; the rest were skipped.'),
+    ]);
     expect((await readdir(workDir)).sort()).toEqual(['image-0001.bin', 'image-0002.bin']);
     expect(await readFile(join(workDir, 'image-0001.bin'), 'utf8')).toBe('image');
     expect(await readdir(root)).toEqual(['work']);
@@ -472,7 +480,7 @@ describe('ExtractTools.materialize', () => {
     const result = await tools.materialize([]);
 
     expect(result.blocks).toEqual([]);
-    expect(result.warnings).toEqual(['2 image(s) were too large for OCR and were skipped.']);
+    expect(result.warnings).toEqual([otherWarning('2 image(s) were too large for OCR and were skipped.', 2)]);
   });
 
   it('emits no block and warns once when a pending image fails to load', async () => {
@@ -491,7 +499,7 @@ describe('ExtractTools.materialize', () => {
     const result = await tools.materialize([section('Native text\n'), failing(), failing()]);
 
     expect(result.blocks).toEqual([section('Native text\n')]);
-    expect(result.warnings).toEqual(['Some PDF pages could not be rendered for OCR.']);
+    expect(result.warnings).toEqual([otherWarning('Some PDF pages could not be rendered for OCR.', 2)]);
     expect(await readdir(workDir)).toEqual([]);
   });
 });
@@ -535,7 +543,9 @@ describe('Library OCR merge cleanup', () => {
       const { file } = await library.addPath(source);
 
       expect(file.status).toBe('ready');
-      expect(file.warnings).toEqual([expect.stringContaining('OCR read text from 1 image(s)')]);
+      expect(file.warnings).toEqual([
+        otherWarning('OCR read text from 1 image(s). It may contain mistakes.'),
+      ]);
       const { sections } = await library.readSections(file.id);
       expect(sections.map((item) => item.text)).toEqual(['Native introduction', 'Scanned words\n\n']);
       expect(await readdir(filesDir)).not.toContain('work');

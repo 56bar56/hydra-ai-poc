@@ -8,6 +8,7 @@ import { createHttpApp } from '../../src/http.ts';
 import type { Embedder } from '../../src/library/embedder.ts';
 import { LibraryError } from '../../src/library/errors.ts';
 import { Library } from '../../src/library/library.ts';
+import type { Access } from '../../src/login.ts';
 import type { OcrEngine } from '../../src/ocr/types.ts';
 import type { presentFile, presentHits, presentPage } from '../../src/present.ts';
 import { FakeOcrEngine } from './ocr.ts';
@@ -19,9 +20,15 @@ export type HitsView = ReturnType<typeof presentHits>;
 
 /** Texts that share letters get similar vectors. Enough to test everything except real understanding. */
 export class FakeEmbedder implements Embedder {
-  readonly model = 'fake';
+  readonly model: string;
   isDown = false;
+  /** The texts of documents that got a vector, without searches. */
+  readonly embedded: string[] = [];
   #gate: Promise<void> = Promise.resolve();
+
+  constructor(model = 'fake') {
+    this.model = model;
+  }
 
   /** Makes indexing wait until the returned function is called. */
   pause(): () => void {
@@ -39,6 +46,7 @@ export class FakeEmbedder implements Embedder {
       ]);
     }
     if (this.isDown) throw new LibraryError('EMBEDDING_UNAVAILABLE', 'Start Ollama');
+    if (signal) this.embedded.push(...texts);
     return texts.map(toVector);
   }
 }
@@ -56,23 +64,33 @@ export function toVector(text: string): number[] {
 export async function startApp(
   config: Record<string, unknown> = {},
   embedder: Embedder = new FakeEmbedder(),
+  databaseUrl?: string,
+  access: Access = { token: TOKEN },
+  /** What the helpers send. With null, no MCP client is connected. */
+  token: string | null = TOKEN,
   ocrEngine: OcrEngine = new FakeOcrEngine(),
 ) {
+  // Never the default folder, because it may hold a developer's own library.
+  const ownFolder = config.filesFolder ? null : await tempFolder();
+  const settings = { store: 'memory', filesFolder: ownFolder?.path, ...config };
   const app = await createHttpApp({
-    config: parseConfig(config),
-    token: TOKEN,
+    config: parseConfig(settings),
+    access,
     embedder,
+    databaseUrl,
     ocrEngine,
   });
   await app.listen(0, '127.0.0.1');
   const { port } = app.getHttpServer().address() as { port: number };
   const url = `http://127.0.0.1:${port}`;
-  const headers = { authorization: `Bearer ${TOKEN}` };
+  const headers = { authorization: `Bearer ${token}` };
 
   const client = new Client({ name: 'test', version: '1.0.0' });
-  await client.connect(
-    new StreamableHTTPClientTransport(new URL(`${url}/mcp`), { requestInit: { headers } }),
-  );
+  if (token) {
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(`${url}/mcp`), { requestInit: { headers } }),
+    );
+  }
 
   const api = async (path: string, init: RequestInit = {}) => {
     const response = await fetch(url + path, { ...init, headers: { ...headers, ...init.headers } });
@@ -88,12 +106,14 @@ export async function startApp(
 
   /** Polls like the harness does, until indexing ends. */
   const waitFor = async (id: string): Promise<FileView> => {
+    let last: unknown;
     for (let attempt = 0; attempt < 1000; attempt++) {
       const { body } = await api(`/api/files/${id}`);
       if (body.status !== 'processing') return body;
+      last = body;
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
-    throw new Error('Indexing did not finish');
+    throw new Error(`Indexing did not finish: ${JSON.stringify(last)}`);
   };
 
   const addUpload = async (name: string, data: string | Uint8Array): Promise<FileView> => {
@@ -139,6 +159,7 @@ export async function startApp(
     close: async () => {
       await client.close();
       await app.close();
+      await ownFolder?.remove();
     },
   };
 }

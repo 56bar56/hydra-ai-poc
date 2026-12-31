@@ -1,0 +1,4 @@
+# Lets the models use an NVIDIA graphics card. To turn it on, set COMPOSE_FILE in .env.
+services:
+  ollama:
+    gpus: all

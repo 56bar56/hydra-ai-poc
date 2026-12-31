@@ -15,6 +15,6 @@ export default defineConfig(({ command, mode }) => {
   return {
     plugins: [react()],
     // The first match is used, so /api must be last.
-    server: { proxy: { '/api/chat': agent, '/api/usage': agent, '/api': mcpServer } },
+    server: { proxy: { '/api/chat': agent, '/api/usage': agent, '/api/models': agent, '/api': mcpServer } },
   }
 })

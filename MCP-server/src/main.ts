@@ -1,16 +1,18 @@
 import 'reflect-metadata';
-import { ConfigError, loadConfig, loadToken } from './config.ts';
+import { loadAccess, loadConfig, loadDatabaseUrl } from './config.ts';
+import { ConfigError } from './library/errors.ts';
 
 try {
   const config = loadConfig();
+  const databaseUrl = config.store === 'postgres' ? loadDatabaseUrl() : undefined;
   if (process.argv.includes('--stdio')) {
     const { startStdio } = await import('./stdio.ts');
-    await startStdio({ config });
+    await startStdio({ config, databaseUrl });
   } else {
-    const token = loadToken();
+    const access = loadAccess(config);
     const { createHttpApp } = await import('./http.ts');
-    const app = await createHttpApp({ config, token });
-    await app.listen(config.port, '127.0.0.1').catch(async (error: NodeJS.ErrnoException) => {
+    const app = await createHttpApp({ config, databaseUrl, access });
+    await app.listen(config.port, config.host).catch(async (error: NodeJS.ErrnoException) => {
       await app.close();
       if (error.code !== 'EADDRINUSE') throw error;
       throw new ConfigError(

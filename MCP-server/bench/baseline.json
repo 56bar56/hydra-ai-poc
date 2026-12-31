@@ -1,0 +1,102 @@
+{
+  "dataVersion": 1,
+  "date": "2026-12-28T21:01:55.555Z",
+  "commit": "c6561ff",
+  "machine": {
+    "cpu": "Apple M2 Pro",
+    "cores": 10,
+    "memoryGb": 32,
+    "system": "darwin arm64"
+  },
+  "versions": {
+    "node": "26.15.1",
+    "postgres": "18.7 (Debian 18.7-1.pgdg13+5)",
+    "pgvector": "1.0.0"
+  },
+  "settings": {
+    "shared_buffers": "128MB",
+    "effective_cache_size": "4GB",
+    "work_mem": "4MB",
+    "max_parallel_workers_per_gather": "2",
+    "random_page_cost": "4",
+    "jit": "on"
+  },
+  "rounds": 3,
+  "sizes": [
+    {
+      "chunks": 10000,
+      "times": {
+        "meaning": {
+          "median": 28.199416499999643,
+          "p95": 29.117582999999286
+        },
+        "words": {
+          "median": 3.4557499999991705,
+          "p95": 5.604583000000275
+        },
+        "twoLetterWords": {
+          "median": 10.251021000001856,
+          "p95": 21.20925000000352
+        },
+        "both": {
+          "median": 29.138041500002146,
+          "p95": 30.016874999997526
+        },
+        "bothTwoLetterWords": {
+          "median": 28.907791499999803,
+          "p95": 29.44829100000061
+        }
+      }
+    },
+    {
+      "chunks": 50000,
+      "times": {
+        "meaning": {
+          "median": 117.51139549999789,
+          "p95": 127.38333300000522
+        },
+        "words": {
+          "median": 8.464312500000233,
+          "p95": 18.758625000002212
+        },
+        "twoLetterWords": {
+          "median": 21.111708500000532,
+          "p95": 67.23995799999102
+        },
+        "both": {
+          "median": 120.25864650000585,
+          "p95": 124.22166700000525
+        },
+        "bothTwoLetterWords": {
+          "median": 124.40577100000519,
+          "p95": 130.82212500000605
+        }
+      }
+    },
+    {
+      "chunks": 200000,
+      "times": {
+        "meaning": {
+          "median": 416.0806454999838,
+          "p95": 423.57091700000456
+        },
+        "words": {
+          "median": 30.219250500027556,
+          "p95": 74.68362499994691
+        },
+        "twoLetterWords": {
+          "median": 55.616250000020955,
+          "p95": 271.94995799998287
+        },
+        "both": {
+          "median": 425.21272899996256,
+          "p95": 438.3764590000501
+        },
+        "bothTwoLetterWords": {
+          "median": 432.16004149999935,
+          "p95": 450.2723330000881
+        }
+      }
+    }
+  ]
+}

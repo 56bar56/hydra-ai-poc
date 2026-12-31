@@ -2,16 +2,22 @@ import { describe, expect, it } from 'vitest';
 import type { FileContent, FileRecord } from '../src/library/types.ts';
 import { STORES } from '../src/stores/index.ts';
 import { MemoryStore } from '../src/stores/memory-store.ts';
+import { createDatabase } from './helpers/database.ts';
 import { STORE_CHECKS } from './store-contract.ts';
 
 // A new store added to STORES is checked here without further changes.
-describe.each(Object.entries(STORES))('the %s store', (_name, create) => {
+describe.each(Object.entries(STORES))('the %s store', (name, create) => {
   it.each(Object.entries(STORE_CHECKS))('%s', async (_check, run) => {
-    const store = await create();
+    const database = name === 'memory' ? null : await createDatabase();
     try {
-      await run(store);
+      const store = await create({ databaseUrl: database?.url, embeddingModel: 'test' });
+      try {
+        await run(store);
+      } finally {
+        await store.close();
+      }
     } finally {
-      await store.close();
+      await database?.drop();
     }
   });
 });

@@ -17,5 +17,5 @@
     "types": ["node"],
     "noEmit": true
   },
-  "include": ["src", "test", "examples", "*.config.ts"]
+  "include": ["src", "test", "bench", "examples", "*.config.ts"]
 }

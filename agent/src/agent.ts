@@ -1,37 +1,55 @@
+import Anthropic from '@anthropic-ai/sdk';
 import OpenAI from 'openai';
 import { AnswerWriter, NOT_FOUND } from './answer-writer.ts';
+import { mapOutsideCode } from './code-splitter.ts';
 import type { Config } from './config.ts';
 import type { ChatEvent, ChatTurn, Source } from './events.ts';
-import type { FileList, ToolResult, Tools } from './tools.ts';
+import type { ToolCall } from './model.ts';
+import type { Models } from './models.ts';
+import { limitTools, type FileList, type ToolResult, type Tools } from './tools.ts';
 
 /** Model calls for one question. The last one gets no tools, so it has to answer. */
 const MAX_STEPS = 4;
+// More is not better: with 5 or 8 the built-in model answered no more test questions correctly, and was slower.
+// See docker/score/scores/README.md.
 const SEARCH_LIMIT = 4;
-// The question, the sources and the answer must fit in the model's context.
-const MAX_SOURCES = 8;
+/** Together with what the model finds when it searches again. */
+const MAX_SOURCES = 10;
+// Ollama cuts a text that does not fit in the model's context, and does not say so. This part of the context is
+// for the instructions, the tools, the names of the documents and the answer.
+const RESERVED_TOKENS = 2800;
+/** Kept free by the first search, for a passage that the model finds when it searches again. */
+const NEXT_SEARCH_TOKENS = 600;
+/** For the sources, also when the question is very long. Without sources it would look like "not found". */
+const MIN_ROOM = 2400;
 const MAX_HISTORY_CHARS = 2000;
 const MAX_TOOL_CHARS = 4000;
 const MAX_FILE_NAMES = 30;
 
-type Message = OpenAI.Chat.Completions.ChatCompletionMessageParam;
-type ToolCall = OpenAI.Chat.Completions.ChatCompletionMessageFunctionToolCall;
-
 export class Agent {
   readonly #config: Config;
-  readonly #openTools: () => Promise<Tools>;
-  readonly #model: OpenAI;
+  readonly #openTools: (authorization: string) => Promise<Tools>;
+  readonly #models: Models;
   /** Since the service started. */
   usedTokens = 0;
 
-  constructor(config: Config, openTools: () => Promise<Tools>, apiKey = 'not-needed') {
+  constructor(config: Config, models: Models, openTools: (authorization: string) => Promise<Tools>) {
     this.#config = config;
     this.#openTools = openTools;
-    this.#model = new OpenAI({ baseURL: config.model.baseUrl, apiKey, maxRetries: 0 });
+    this.#models = models;
   }
 
-  /** Answers the last question. Errors are thrown, see toErrorCode. */
-  async *answer(turns: ChatTurn[], signal: AbortSignal): AsyncGenerator<ChatEvent> {
-    const tools = await this.#openTools();
+  /**
+   * Answers the last question. The tools act as the person in `authorization`, who asked it.
+   * Errors are thrown, see toErrorCode.
+   */
+  async *answer(
+    turns: ChatTurn[],
+    authorization: string,
+    signal: AbortSignal,
+    fileIds?: string[],
+  ): AsyncGenerator<ChatEvent> {
+    const tools = limitTools(await this.#openTools(authorization), fileIds);
     try {
       yield* this.#answer(turns, tools, signal);
     } finally {
@@ -44,11 +62,24 @@ export class Agent {
     const sources: Source[] = [];
     const usage = { inputTokens: 0, outputTokens: 0 };
 
+    const model = this.#models.current; // the user can change it during the answer
+    const history = recentTurns(turns.slice(0, -1));
+    const written = [...history.map(({ content }) => content), question].join('\n');
+    const room = Math.max(MIN_ROOM, model.contextTokens - RESERVED_TOKENS - estimateTokens(written));
+
     // Always search first. Small models often skip it and answer from memory.
-    for (const query of firstQueries(turns)) {
+    const queries = firstQueries(turns);
+    for (const [index, query] of queries.entries()) {
       const result = await tools.call('search_files', { query, limit: SEARCH_LIMIT }, signal);
       if (result.isError) throw new Error(`The first search failed. ${result.text}`);
-      addSources(sources, result.sources ?? []);
+      // Each query gets an equal part of the room, so that the first one cannot fill everything.
+      const share = (index + 1) / queries.length;
+      addSources(
+        sources,
+        result.sources ?? [],
+        SEARCH_LIMIT * (index + 1),
+        (room - NEXT_SEARCH_TOKENS) * share,
+      );
     }
     if (sources.length === 0) {
       yield { type: 'done', found: false, ...usage };
@@ -58,70 +89,44 @@ export class Agent {
     const { library } = await tools.call('list_files', { page_size: MAX_FILE_NAMES }, signal);
     const files = library ? `${describeLibrary(library)}\n\n` : '';
 
-    const messages: Message[] = [
-      { role: 'system', content: this.#config.instructions },
-      ...recentTurns(turns.slice(0, -1)),
-      { role: 'user', content: `${files}${describe(sources, sources)}\n\nQuestion: ${question}` },
-    ];
+    const conversation = model.start(
+      this.#config.instructions,
+      [
+        ...history,
+        { role: 'user', content: `${files}${describe(sources, sources)}\n\nQuestion: ${question}` },
+      ],
+      tools.list,
+    );
     const writer = new AnswerWriter(sources);
 
     for (let step = 1; step <= MAX_STEPS; step++) {
-      const calls: ToolCall[] = [];
-      const stream = await this.#model.chat.completions.create(
-        {
-          ...this.#config.model.options,
-          model: this.#config.model.name,
-          messages,
-          stream: true,
-          stream_options: { include_usage: true },
-          ...(step < MAX_STEPS && {
-            tools: tools.list.map((tool) => ({ type: 'function' as const, function: tool })),
-          }),
-        },
-        { signal },
-      );
-      let text = '';
-      let isCutOff = false;
-      for await (const { choices, usage: used } of stream) {
-        if (used) {
-          usage.inputTokens += used.prompt_tokens;
-          usage.outputTokens += used.completion_tokens;
-          this.usedTokens += used.prompt_tokens + used.completion_tokens;
-        }
-        if (choices[0]?.finish_reason === 'length') isCutOff = true;
-        const delta = choices[0]?.delta;
-        if (delta?.content) {
-          text += delta.content;
-          yield* writer.push(delta.content);
-        }
-        for (const part of delta?.tool_calls ?? []) {
-          const call = (calls[part.index] ??= {
-            id: part.id ?? `call_${step}_${part.index}`,
-            type: 'function',
-            function: { name: '', arguments: '' },
-          });
-          call.function.name += part.function?.name ?? '';
-          call.function.arguments += part.function?.arguments ?? '';
-        }
-      }
-      signal.throwIfAborted(); // the stream ends without an error when it is stopped
+      writer.startStep();
+      const reply = conversation.next(step < MAX_STEPS, signal);
+      let part = await reply.next();
+      for (; !part.done; part = await reply.next()) yield* writer.push(part.value);
+      yield* writer.finishStep();
+      const { calls, isCutOff, inputTokens, outputTokens } = part.value;
+      usage.inputTokens += inputTokens;
+      usage.outputTokens += outputTokens;
+      this.usedTokens += inputTokens + outputTokens;
       // Without this, a model that only had time to think would look like "not found".
       if (isCutOff) throw new Error('The model reached max_tokens before it finished the answer.');
       if (calls.length === 0) break;
 
-      messages.push({ role: 'assistant', content: text, tool_calls: calls });
+      const results = [];
       for (const call of calls) {
         const result = await runTool(tools, call, signal);
-        messages.push({ role: 'tool', tool_call_id: call.id, content: readable(result, sources) });
+        results.push({ id: call.id, text: readable(result, sources, room), isError: result.isError });
       }
+      conversation.addResults(results);
     }
-    yield* writer.finish();
     yield { type: 'done', found: writer.found, ...usage };
   }
 }
 
 export function toErrorCode(error: unknown): 'model_unavailable' | 'internal' {
-  return error instanceof OpenAI.APIError ? 'model_unavailable' : 'internal';
+  const isFromModel = error instanceof OpenAI.APIError || error instanceof Anthropic.APIError;
+  return isFromModel ? 'model_unavailable' : 'internal';
 }
 
 /** A follow-up such as "and for managers?" only makes sense together with the question before it. */
@@ -139,7 +144,7 @@ function recentTurns(turns: ChatTurn[]): ChatTurn[] {
   for (let i = turns.length - 2; i >= 0; i -= 2) {
     const pair = turns.slice(i, i + 2).map(({ role, content }) => ({
       role,
-      content: content.replace(/\s*\[\d+\]/g, ''),
+      content: mapOutsideCode(content, (text) => text.replace(/\s*\[\d+\]/g, '')),
     }));
     size += pair[0]!.content.length + pair[1]!.content.length;
     if (size > MAX_HISTORY_CHARS) break;
@@ -151,28 +156,55 @@ function recentTurns(turns: ChatTurn[]): ChatTurn[] {
 async function runTool(tools: Tools, call: ToolCall, signal: AbortSignal): Promise<ToolResult> {
   let input: unknown;
   try {
-    input = JSON.parse(call.function.arguments || '{}');
+    input = JSON.parse(call.input || '{}');
   } catch {
     return { text: 'The input is not valid JSON.', isError: true };
   }
-  return tools.call(call.function.name, input as Record<string, unknown>, signal);
+  return tools.call(call.name, input as Record<string, unknown>, signal);
 }
 
 /** The text of a tool result for the model. New search results become numbered sources. */
-function readable({ text, sources: found }: ToolResult, sources: Source[]): string {
+function readable({ text, sources: found }: ToolResult, sources: Source[], room: number): string {
   if (!found) return text.slice(0, MAX_TOOL_CHARS);
-  const added = addSources(sources, found);
+  const isNew = found.some((item) => !hasSource(sources, item));
+  const added = addSources(sources, found, MAX_SOURCES, room);
   if (added.length > 0) return describe(added, sources);
-  return `No new sources. Answer from the sources you have, or reply ${NOT_FOUND}.`;
+  const reason = isNew ? 'There is no room for more sources.' : 'No new sources.';
+  return `${reason} Answer from the sources you have, or reply ${NOT_FOUND}.`;
 }
 
-/** Adds the sources that are new, and returns them. */
-function addSources(sources: Source[], found: Source[]): Source[] {
-  const added = found
-    .filter((item) => !sources.some((s) => s.documentId === item.documentId && s.passage === item.passage))
-    .slice(0, MAX_SOURCES - sources.length);
-  sources.push(...added);
+function hasSource(sources: Source[], { documentId, passage }: Source): boolean {
+  return sources.some((s) => s.documentId === documentId && s.passage === passage);
+}
+
+/**
+ * Adds the sources that are new and fit, and returns them. The limits are for all sources together. The best
+ * one is also added when it does not fit, as long as there is some room, or else a table could never be found by a later search.
+ */
+function addSources(sources: Source[], found: Source[], maxSources: number, maxTokens: number): Source[] {
+  const added: Source[] = [];
+  let tokens = sources.reduce((sum, { passage }) => sum + estimateTokens(passage), 0);
+  for (const item of found) {
+    if (sources.length >= maxSources || tokens >= maxTokens) break;
+    if (hasSource(sources, item)) continue;
+    const size = estimateTokens(item.passage);
+    if (tokens + size > maxTokens && added.length > 0) continue; // a shorter one can still fit
+    sources.push(item);
+    added.push(item);
+    tokens += size;
+  }
   return added;
+}
+
+/**
+ * The built-in model reads Hebrew as about one token for two letters, and numbers as one token for each digit
+ * or sign. Measured on 2 or 3 long passages of 9 demo documents, it was 12% too low for the Excel file,
+ * up to 15% too high for Hebrew, and twice too high for English.
+ */
+function estimateTokens(text: string): number {
+  const letters = text.match(/\p{L}/gu)?.length ?? 0;
+  const others = text.match(/[^\p{L}\s]/gu)?.length ?? 0;
+  return letters / 2 + others;
 }
 
 /** Says how many files there are, or else the model counts the sources. */

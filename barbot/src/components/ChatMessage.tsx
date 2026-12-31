@@ -1,61 +1,81 @@
 import { Check, Copy, RotateCw } from 'lucide-react'
 import { memo, useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { documentTypeOf } from '../api/types'
+import { documentTypeOf, type Rating } from '../api/types'
 import type { AssistantMessage, Message } from '../chats'
+import { useLogin } from '../login'
 import { usePreferences } from '../preferences'
+import { AnswerFeedback } from './AnswerFeedback'
 import { AnswerText } from './AnswerText'
 import { LocationLabel } from './LocationLabel'
 import { Logo } from './Logo'
 import { TypeBadge } from './TypeBadge'
+import { Working } from './Working'
 
 interface Props {
   message: Message
   index: number
-  isLast: boolean
+  canAnswerAgain: boolean
   activeNumber: number | null
   onCite: (messageIndex: number, number: number) => void
   onAnswerAgain: () => void
+  onRate: (messageIndex: number, rating: Rating | null) => Promise<void>
 }
 
 export const ChatMessage = memo(function ChatMessage({ message, index, ...rest }: Props) {
-  const { onCite } = rest
+  const { t } = usePreferences()
+  const { onCite, onRate } = rest
   const cite = useCallback((number: number) => onCite(index, number), [index, onCite])
+  const rate = useCallback((rating: Rating | null) => onRate(index, rating), [index, onRate])
 
   if (message.role === 'user') {
     return (
-      <div className="question" dir="auto">
-        {message.content}
+      <div className="question-area">
+        <div className="question" dir="auto">
+          {message.content}
+        </div>
+        {message.scope.kind !== 'all' && (
+          <small>
+            {t('searchedIn')} <bdi>{message.scopeName}</bdi>
+          </small>
+        )}
       </div>
     )
   }
-  return <Answer {...rest} answer={message} onCite={cite} />
+  return <Answer {...rest} answer={message} onCite={cite} onRate={rate} />
 })
 
-interface AnswerProps extends Pick<Props, 'isLast' | 'activeNumber' | 'onAnswerAgain'> {
+interface AnswerProps extends Pick<Props, 'canAnswerAgain' | 'activeNumber' | 'onAnswerAgain'> {
   answer: AssistantMessage
   onCite: (number: number) => void
+  onRate: (rating: Rating | null) => Promise<void>
 }
 
-function Answer({ answer, isLast, activeNumber, onCite, onAnswerAgain }: AnswerProps) {
+function Answer({ answer, canAnswerAgain, activeNumber, onCite, onAnswerAgain, onRate }: AnswerProps) {
   const { t, language } = usePreferences()
-  const { content, citations, status, error, found, tokens } = answer
+  const { can } = useLogin()
+  const { id, content, citations, status, error, found, tokens, rating } = answer
   const finished = status !== 'streaming'
 
   return (
     <div className="answer">
-      <Logo />
+      {/* Until the first words arrive, Working shows its own moving stars. */}
+      {(content || finished) && <Logo working={!finished} />}
       <div className="answer-body">
         {content ? (
           <AnswerText text={content} citations={citations} activeNumber={activeNumber} onCite={onCite} />
         ) : (
-          status === 'streaming' && <p className="thinking">{t('searchingDocuments')}</p>
+          status === 'streaming' && <Working />
         )}
 
         {status === 'done' && !found && (
           <p className="answer-note">
-            {!content && `${t('answerNotFound')} `}
-            {t('notFoundHint')} <Link to="/documents">{t('documents')}</Link>
+            {t('answerNotFound')}{' '}
+            {can('documents') ? (
+              <>{t('notFoundHint')} <Link to="/documents">{t('documents')}</Link></>
+            ) : (
+              t('notFoundHintReadOnly')
+            )}
           </p>
         )}
         {status === 'done' && found && citations.length === 0 && <p className="answer-note caution">{t('noSources')}</p>}
@@ -89,12 +109,13 @@ function Answer({ answer, isLast, activeNumber, onCite, onAnswerAgain }: AnswerP
         {finished && (
           <div className="answer-actions">
             {content && <CopyButton text={content} />}
-            {isLast && (
+            {canAnswerAgain && (
               <button className="small-button" onClick={onAnswerAgain}>
                 <RotateCw size={14} />
                 {t(status === 'failed' ? 'retry' : 'answerAgain')}
               </button>
             )}
+            {status === 'done' && <AnswerFeedback key={id} rating={rating} onRate={onRate} />}
             {tokens !== null && (
               <span className="answer-tokens">
                 {t('tokenCount', { count: new Intl.NumberFormat(language).format(tokens) })}

@@ -1,23 +1,27 @@
-FROM node:24-bookworm-slim AS build
-RUN corepack enable && corepack prepare pnpm@12.4.1 --activate
+FROM node:24-alpine AS base
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN pnpm install --frozen-lockfile
-COPY . .
-COPY --from=barbot src/api/types.ts /barbot/src/api/types.ts
+RUN npm install --global "$(node -p "require('./package.json').packageManager")"
+
+FROM base AS build
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile
+COPY tsconfig.json tsconfig.build.json ./
+COPY scripts ./scripts
+COPY src ./src
 RUN pnpm build
 
 FROM build AS test
+COPY . .
+COPY --from=barbot src/api/types.ts /barbot/src/api/types.ts
 RUN pnpm lint && pnpm typecheck && pnpm test
 
-FROM node:24-bookworm-slim AS runtime
+FROM base
 ENV NODE_ENV=production
 WORKDIR /app
-COPY --from=build /app/package.json /app/pnpm-lock.yaml ./
-COPY --from=build /app/node_modules ./node_modules
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile --prod
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/ocr-data ./ocr-data
-COPY --from=build /app/library.config.example.json ./
-EXPOSE 3717
+# A new volume gets the owner of this folder, so the server may write to it.
+RUN mkdir /library-files && chown node:node /library-files
 USER node
 CMD ["node", "dist/main.js"]

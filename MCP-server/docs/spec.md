@@ -23,7 +23,7 @@ A third way, **MCP over stdio**, is a separate start mode for local tools such a
 
 ### Not included for now
 
-The harness UI, the real database, user accounts, and generating chat answers.
+The harness UI, user accounts, and generating chat answers.
 
 ## 2. Decisions
 
@@ -33,7 +33,7 @@ The harness UI, the real database, user accounts, and generating chat answers.
 | 2 | MCP SDK | `@modelcontextprotocol/server` v2 with `registerTool`. Never the old `server.tool()` |
 | 3 | Embeddings | BGE-M3, running locally through Ollama |
 | 4 | Privacy | Embedding never sends file text off the computer. The bot's model will probably be local too. If it is in the cloud, it sees whatever the tools return, and that is accepted |
-| 5 | Database | SQLite, built by the DB worker. See [database.md](database.md). We use an in-memory store until it is ready |
+| 5 | Database | PostgreSQL with pgvector. See [ADR 1](../../docs/adr/0001-postgres-with-pgvector.md). It is the default. The in-memory store is for tests and quick trials, only when chosen in the config |
 | 6 | Languages | Hebrew and English, including mixed text, from day one |
 | 7 | Users | One user and one shared library per computer. No accounts |
 | 8 | File copies | We keep our own copy of every file. Deleting removes our copy, never the original |
@@ -45,7 +45,7 @@ The harness UI, the real database, user accounts, and generating chat answers.
 
 ```
 Harness UI  ── HTTP ──>  /api  ─┐
-Bot (via harness) ─────>  /mcp ─┼─>  Library logic  ─┬─>  Store (in memory now, real DB later)
+Bot (via harness) ─────>  /mcp ─┼─>  Library logic  ─┬─>  Store (PostgreSQL, or in memory)
 Local tools ── stdio ──────────┘                     ├─>  Embedder (Ollama, BGE-M3)
                                                      └─>  File copies on disk
 ```
@@ -53,9 +53,35 @@ Local tools ── stdio ──────────┘                     �
 - The library logic knows nothing about HTTP or MCP. `/api`, `/mcp` and stdio are thin layers that check input, call it and format the result.
 - The store and the embedder sit behind interfaces, so either can be replaced.
 - **HTTP mode** (default) serves `/api` and `/mcp` from the same process, so a file uploaded in the UI is visible to the bot.
-- **Stdio mode** opens no HTTP port. Until the real database exists, it has its own separate library.
+- **Stdio mode** opens no HTTP port. With the in-memory store, it has its own separate library.
+
+### One server for each PostgreSQL library
+
+- Only one server process, in either mode, uses a PostgreSQL library at a time. A second one refuses to start and says why. PostgreSQL holds the lock for as long as the server's connection lives, so nothing has to be cleaned up after a server is killed.
+- Every change goes through the connection that has the lock. If it is lost, the server changes nothing until it has the library again. New changes wait up to 5 seconds for it and then return `LIBRARY_UNAVAILABLE`. Indexing waits as long as needed. Reading and searching still work if PostgreSQL can be reached.
+- The server also refuses to start when the library has documents that were indexed with another embedding model than the one in the config. An empty library accepts any model.
 
 ### After a restart
+
+With the PostgreSQL store, the library stays: document details, text and search data in the database, and file copies in the folder `filesFolder`. **The database and the folder belong together**, so they must be backed up, moved and deleted together. Making backups is not part of this server.
+
+On start, before it accepts calls, the server looks for what the last run did not finish. It does not matter whether that run was stopped or killed.
+
+| Found | What happens |
+|---|---|
+| A new file that was waiting or being indexed | It continues from the last saved progress, as described below. If Ollama is not running yet, it waits up to 5 minutes for it |
+| The same, but our copy is missing or damaged | It is marked `failed` with `ORIGINAL_MISSING`. Adding the file again repairs it, under the same ID |
+| A ready file that was being replaced | The old version stays in use, and the unfinished new one is dropped |
+| A failed file or a failed replacement | Nothing changes |
+| A copy that belongs to no file or to an old version, or an upload that was not added yet | It is removed. Links are not followed, and files that the library did not name itself stay |
+
+Making the vectors is the slow part of indexing, so they are saved after every batch of 16 passages. After a restart, the text is read from our copy again, and only the missing vectors are made. A retry of a failed file does the same.
+
+- Saved vectors are used only if the embedding model and all the passages, as they are split now, are exactly the same. Otherwise indexing starts from the beginning.
+- Until the file is `ready`, they are not content: they cannot be searched or read.
+- They are removed when the file is complete, is deleted or gets other content. A failed file keeps them for a retry.
+
+If the server cannot connect to PostgreSQL when it starts, it exits and says how to fix it. It never uses the in-memory store instead.
 
 With the in-memory store, the library starts empty on every start. File copies and saved text live in a temporary folder for that run. **Anything saved only in the library is lost on restart.** The folder is removed when the server stops. If the server was killed, the next start removes it. Users' original files are not touched.
 
@@ -70,6 +96,12 @@ With the in-memory store, the library starts empty on every start. File copies a
 | Word (`.docx`) | Heading path and paragraph range, because the file does not store page numbers |
 | Excel (`.xlsx`) | Sheet and row range |
 | PowerPoint (`.pptx`), including speaker notes | Slide |
+
+**Tables** from Word, Excel and PowerPoint are Markdown tables in the text, see [Tables](../../barbot/README.md#tables). PDFs do not have them yet. The header is known when the file marks it, when a table with 3 or more columns has a name above at least 3 numbers and nothing else, or, in Excel, when it is the first row with two values. Merged cells have their text in the first cell. A table inside a cell of another table, or with only one column, becomes lines of text. A Hebrew Word or PowerPoint table that is stored from left to right is turned around.
+
+Documents that were added before this keep their old text, with ` | ` between the cells. Delete them and upload them again. The same file is refused as a new version.
+
+Not read yet: text inside charts and SmartArt, and Word headers and footers. A large picture gives a [warning](hebrew-pdf-check.md#warnings-about-pictures).
 
 The list of code extensions is in the config. A file whose content does not match its extension is rejected.
 
@@ -113,6 +145,12 @@ Warnings added to a file's result use these messages (`N` is replaced by a count
 - A PDF without any text (after OCR when enabled) returns `NO_TEXT_FOUND`. The message says whether the scan may be blank or OCR is turned off.
 - Text files are read as UTF-8, or UTF-16 when marked as such. If a file is not valid UTF-8, we try the older Hebrew encoding Windows-1255 and add a warning to the result.
 
+### Indexing order
+
+Several files can be indexed at the same time, but the embedding model gets one batch of passages at a time. Files take turns: the one with the least work left goes first, and every fourth turn goes to the oldest one. So a short file does not wait for a long one, and a long file always finishes.
+
+At most two files are read at once. If very much text is already waiting for the model, no new file is read until there is room.
+
 ### Allowed folders
 
 `add_file` only reads inside the folders listed in the config. **The list starts empty**, so `add_file` returns `NO_ALLOWED_FOLDERS` until someone adds one.
@@ -147,9 +185,9 @@ Every tool has input and output schemas and returns structured results. File IDs
 |---|---|---|
 | `add_file` | `path` | File details and `added`, `updated` or `already_exists` |
 | `save_text` | `name`, `text`, `overwrite` (default `false`) | File details and `added` or `updated` |
-| `list_files` | `page`, `page_size` (default 50, at most 200) | Files with ID, name, type, size, status and dates |
+| `list_files` | `page`, `page_size` (default 50, at most 200), `file_ids` (only these files) | Files with ID, name, type, size, status and dates |
 | `read_file` | `file_id`, `page` (default 1) | Text, `page`, `total_pages`, `next_page`, and where the page starts and ends |
-| `search_files` | `query`, `limit` (default 8, at most 20) | Matching parts with file ID, file name, location, text and score |
+| `search_files` | `query`, `limit` (default 8, at most 20), `file_ids` (only these files) | Matching parts with file ID, file name, location, text and score |
 | `ocr_image` | `path` or `image`, optional `languages` | Text, confidence (0 to 100) and languages used |
 | `delete_file` | `file_id` | ID and name of the deleted file |
 
@@ -182,6 +220,10 @@ The UI in `barbot/` has its own contract, in [barbot/README.md](../../barbot/REA
 | `GET`, `POST /api/documents` | List all, or upload several files. Refused files do not stop the others |
 | `DELETE /api/documents/{id}` | Delete |
 | `POST /api/documents/{id}/retry` | Index a failed file again from our copy |
+| `POST`, `DELETE /api/documents/{id}/replacement` | Upload a new version, or cancel it |
+| `PUT /api/documents/{id}/collections` | Choose the document's collections |
+| `GET`, `POST /api/collections` | List or create collections |
+| `PATCH`, `DELETE /api/collections/{id}` | Change or delete a collection |
 | `GET /api/documents/{id}/content` | Download the original file |
 | `GET /api/documents/{id}/passages` | The text by page, slide, sheet or heading |
 | `GET /api/search?q=...&limit=8` | Search |
@@ -205,16 +247,16 @@ The harness calls `GET /api/files/{id}` about once a second:
 
 - `status` is `processing`, `ready` or `failed`.
 - `stage` is `extracting`, `chunking` or `embedding`.
-- `percent` covers the whole job and never goes down.
+- `percent` covers the whole job and never goes down, also after a restart. A retry of a failed file starts from 0.
 - When `status` is `failed`, `error` has a code and a message.
 - Only `ready` files can be read or searched.
-- `warnings` lists things the user should know, such as pages without text.
+- `warnings` lists things the user should know, such as pages without text or pictures that were not read. On `/api/documents` each one also has a code and its places.
 
 ## 7. Search
 
 1. **Extract** the text with its locations.
-2. **Split** it at natural boundaries (heading, slide, sheet, paragraph) into chunks of about 1,800 characters with about 250 characters of overlap. A chunk never crosses a PDF page, slide or sheet.
-3. **Clean** a copy of each chunk for searching. Results always show the original text.
+2. **Split** it at natural boundaries (heading, slide, sheet, paragraph) into chunks of about 1,800 characters with about 250 characters of overlap. A chunk never crosses a PDF page, slide or sheet. A table is split between its rows, and each part starts with the header. Only a long row is cut, and the rest stays in its column.
+3. **Clean** a copy of each chunk for searching, without the signs of its tables. Results always show the original text.
 4. **Embed** each chunk together with its file name and heading.
 5. **Search** by meaning and by words, 40 results from each. Word search ignores very common words such as `the` and `את`.
 6. **Combine** the two lists with Reciprocal Rank Fusion (k = 60). The score is only for ordering results. It is not a percentage of confidence.
@@ -234,81 +276,14 @@ If Ollama is unavailable, search returns `EMBEDDING_UNAVAILABLE`. It does not qu
 
 ## 8. Contract for the DB worker
 
-The DB worker implements this interface. The current version is in [src/library/store.ts](../src/library/store.ts), and [store-guide.md](store-guide.md) explains how to add a store and run the shared tests.
-
-```ts
-type Location =
-  | { kind: 'lines'; from: number; to: number }
-  | { kind: 'page'; page: number }
-  | { kind: 'slide'; slide: number }
-  | { kind: 'sheet'; sheet: string; fromRow: number; toRow: number }
-  | { kind: 'section'; headings: string[]; fromParagraph: number; toParagraph: number };
-
-interface FileRecord {
-  id: string; // UUID
-  name: string;
-  type: 'text' | 'markdown' | 'code' | 'pdf' | 'docx' | 'xlsx' | 'pptx';
-  origin: 'path' | 'upload' | 'saved_text';
-  sourcePath: string | null; // real path, only for origin 'path'
-  sizeBytes: number;
-  sha256: string; // indexed, NOT unique
-  status: 'processing' | 'ready' | 'failed';
-  progress: { stage: 'extracting' | 'chunking' | 'embedding'; percent: number } | null;
-  error: { code: string; message: string } | null;
-  warnings: string[];
-  createdAt: string; // ISO 8601, UTC
-  updatedAt: string;
-}
-
-interface Chunk {
-  id: string;
-  fileId: string;
-  position: number; // order in the file, from 0
-  text: string; // original text, shown in results
-  searchText: string; // cleaned text, used for word search
-  location: Location;
-  embedding: number[]; // 1024 numbers for BGE-M3
-}
-
-interface FileContent {
-  sections: { text: string; location: Location }[]; // full text, no overlap
-  chunks: Chunk[];
-  embeddingModel: string;
-}
-
-interface ChunkHit {
-  chunk: Omit<Chunk, 'embedding'>;
-  fileName: string;
-}
-
-interface LibraryStore {
-  createFile(file: FileRecord): Promise<void>;
-  updateFile(id: string, changes: Partial<Omit<FileRecord, 'id'>>): Promise<void>; // ignores unknown IDs
-  getFile(id: string): Promise<FileRecord | null>;
-  findBySourcePath(path: string): Promise<FileRecord | null>;
-  findByHash(sha256: string): Promise<FileRecord | null>; // oldest match, skips origin 'saved_text'
-  findSavedTextByName(name: string): Promise<FileRecord | null>; // ignores case
-  listFiles(offset: number, limit: number): Promise<{ files: FileRecord[]; total: number }>; // newest first
-
-  /** Replaces all content and updates the record in one step. */
-  commitContent(file: FileRecord, content: FileContent): Promise<void>;
-  getSections(fileId: string): Promise<FileContent['sections']>;
-  deleteFile(id: string): Promise<boolean>; // record, sections and chunks
-
-  /** Both return the best match first, from 'ready' files only. */
-  searchByMeaning(embedding: number[], limit: number): Promise<ChunkHit[]>; // cosine similarity
-  searchByWords(terms: string[], limit: number): Promise<ChunkHit[]>; // cleaned terms, partial matches allowed
-
-  close(): Promise<void>;
-}
-```
+A store implements the interface `LibraryStore` in [src/library/store.ts](../src/library/store.ts). Its data types are in [src/library/types.ts](../src/library/types.ts). [store-guide.md](store-guide.md) explains how to add a store and run the shared tests.
 
 Rules every implementation must follow:
 
 - `commitContent` is all or nothing. A search sees the old version or the new one, never a mix.
 - `commitContent` fails if the file has been deleted, so a late job cannot bring it back.
 - After `deleteFile`, no search returns that file's chunks.
-- Vectors from different embedding models cannot be compared. Changing the model means indexing every file again.
+- Vectors from different embedding models cannot be compared. Changing the model means indexing every file again. A store that keeps its data must refuse to open with another model.
 
 ## 9. Errors
 
@@ -321,7 +296,8 @@ MCP tools return errors as a result with `isError: true`. The API returns `{ "er
 | Code | HTTP | When |
 |---|---|---|
 | `INVALID_INPUT` | 400 | A value is missing or wrong |
-| `UNAUTHORIZED` | 401 | The token is missing or wrong |
+| `UNAUTHORIZED` | 401 | The login or the token is missing, wrong or expired |
+| `LOGIN_UNAVAILABLE` | 503 | The login system does not answer |
 | `HOST_NOT_ALLOWED`, `ORIGIN_NOT_ALLOWED` | 403 | The call used an unknown address, or came from an unknown website |
 | `ROUTE_NOT_FOUND` | 404 | The API has no such route |
 | `PATH_NOT_ALLOWED` | n/a | The path is outside the allowed folders |
@@ -331,6 +307,7 @@ MCP tools return errors as a result with `isError: true`. The API returns `{ "er
 | `PAGE_OUT_OF_RANGE` | 400 | The page does not exist. The message gives the valid range |
 | `FILE_NOT_READY` | 409 | The file is still being indexed, or indexing failed |
 | `NOT_FAILED` | 409 | A retry of a file that has not failed |
+| `ORIGINAL_MISSING` | 410 | A download or retry of a file whose copy is gone. Also in the `error` field of a file that could not be indexed again after a restart |
 | `NAME_EXISTS` | n/a | `save_text` was given a name already in use |
 | `FILE_TOO_LARGE` | 413 | Over the size limit. The message gives the limit |
 | `UNSUPPORTED_TYPE` | 415 | The type is not supported. The message lists those that are |
@@ -340,6 +317,7 @@ MCP tools return errors as a result with `isError: true`. The API returns `{ "er
 | `OCR_UNAVAILABLE` | 503 | OCR is disabled, its local language data or engine is missing, or the server is shutting down. During indexing, returned when OCR is unavailable and no other text remains |
 | `OCR_FAILED` | 422 | OCR failed, timed out, or could not prepare or read one image (corrupt, unsupported or too many pixels). During indexing, reported as a failed-image warning |
 | `EMBEDDING_UNAVAILABLE` | 503 | Ollama or the model is missing. The message says how to fix it |
+| `LIBRARY_UNAVAILABLE` | 503 | The server lost its connection to the PostgreSQL library. It tries again by itself |
 | `INTERNAL_ERROR` | 500 | Anything unexpected. Details go to the log only |
 
 "n/a" means the error only happens in MCP tools. When a tool's input does not fit its schema, the MCP SDK returns its own message without one of these codes. Problems found while indexing an upload appear in the file's `error` field, because the upload call has already returned.
@@ -348,8 +326,8 @@ MCP tools return errors as a result with `isError: true`. The API returns `{ "er
 
 ## 10. Security and logging
 
-- The server listens on `127.0.0.1` only.
-- `/api` and `/mcp` need the token. The server refuses to start in HTTP mode without one of at least 16 characters. The Swagger page needs no token, but calls made from it do. Stdio mode does not use a token.
+- The server listens on `127.0.0.1` only. In Docker it listens on all addresses of its container, but its port is not published, so only the other containers can reach it.
+- `/api` and `/mcp` need the login of a person, or on a developer's computer the shared token of at least 16 characters. The server refuses to start in HTTP mode without one of them. The Swagger page needs no token, but calls made from it do. Stdio mode does not use a token.
 - Both check the `Host` and `Origin` headers. Browser origins used by the harness are listed in the config.
 - All logs go to stderr. Nest writes most log levels to stdout by default, so we need our own logger.
 - Logs never contain file text, search queries or the token.
@@ -363,14 +341,17 @@ The server reads `library.config.json` from the folder it is started in, or the 
 | `allowedFolders` | `[]` |
 | `maxFileSizeMb` | `50` |
 | `codeExtensions` | A list of common code file types |
+| `host` | `127.0.0.1`. Change it only in a container |
+| `allowedHosts` | `[]`. Names besides localhost that callers may use |
 | `port` | `3717` |
 | `allowedOrigins` | `http://localhost:5173` and `http://localhost:5174`, the UI's dev server |
-| `ollamaUrl` | `http://127.0.0.1:11434`. Only local addresses are accepted |
+| `ollamaUrl` | `http://127.0.0.1:11434`. Only this computer or a Docker service is accepted |
 | `embeddingModel` | `bge-m3` |
-| `store` | `memory` |
+| `store` | `postgres`, which needs `LIBRARY_DATABASE_URL`. `memory` loses everything when the server stops |
+| `filesFolder` | `library-files` in the `MCP-server` folder. Where our copies of the files are kept. A relative path starts at the config file. Not used by `memory` |
 | `ocr` | Defaults in the table below |
 
-The token comes from the environment variable `LIBRARY_API_TOKEN`, so it is never saved in the repo.
+The token comes from the environment variable `LIBRARY_API_TOKEN`, so it is never saved in the repo. So does the PostgreSQL connection, `LIBRARY_DATABASE_URL`, because it has a password.
 
 ### OCR settings
 

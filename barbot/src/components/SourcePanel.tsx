@@ -2,8 +2,10 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { documentTypeOf, type Citation } from '../api/types'
+import { passagePath } from '../format'
 import { usePreferences } from '../preferences'
 import { LocationLabel } from './LocationLabel'
+import { PassageText } from './PassageText'
 import { TypeBadge } from './TypeBadge'
 
 interface Props {
@@ -62,10 +64,7 @@ export function SourcePanel({ citations, number, onSelect, onClose }: Props) {
       <blockquote dir="auto">
         <Passage {...citation} />
       </blockquote>
-      <Link
-        className="button-secondary"
-        to={`/documents/${encodeURIComponent(documentId)}?location=${encodeURIComponent(`${location.kind}:${location.value}`)}`}
-      >
+      <Link className="button-secondary" to={passagePath(documentId, location)}>
         {t('openDocument')}
       </Link>
     </aside>
@@ -76,12 +75,14 @@ export function SourcePanel({ citations, number, onSelect, onClose }: Props) {
 function Passage({ passage, quote }: Citation) {
   const words = quote.trim().split(/\s+/).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
   const match = quote.trim() ? new RegExp(words.join('\\s+')).exec(passage) : null
-  if (!match) return <mark>{quote || passage}</mark>
+  if (!match) return <PassageText parts={[{ text: quote || passage, isMatch: true }]} />
   return (
-    <>
-      {passage.slice(0, match.index)}
-      <mark>{match[0]}</mark>
-      {passage.slice(match.index + match[0].length)}
-    </>
+    <PassageText
+      parts={[
+        { text: passage.slice(0, match.index), isMatch: false },
+        { text: match[0], isMatch: true },
+        { text: passage.slice(match.index + match[0].length), isMatch: false },
+      ]}
+    />
   )
 }

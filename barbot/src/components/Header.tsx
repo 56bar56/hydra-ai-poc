@@ -2,11 +2,14 @@ import { Languages, Moon, PanelLeft, Sun } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import { usePreferences } from '../preferences'
 import type { TranslationKey } from '../translations'
+import { ModelButton } from './ModelButton'
 import { TokenMeter } from './TokenMeter'
 
 const titles: Record<string, TranslationKey> = {
   documents: 'documents',
+  collections: 'collections',
   search: 'search',
+  members: 'members',
   settings: 'settings',
 }
 
@@ -29,6 +32,7 @@ export function Header({ sidebarOpen, onOpenSidebar }: Props) {
         </button>
       )}
       <h1>{t(titles[pathname.split('/')[1]] ?? 'chat')}</h1>
+      <ModelButton />
       <TokenMeter />
       <button
         className="language-button"

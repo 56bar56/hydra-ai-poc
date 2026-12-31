@@ -7,13 +7,19 @@ export type ErrorCode =
   | 'PAGE_OUT_OF_RANGE'
   | 'FILE_NOT_READY'
   | 'NAME_EXISTS'
+  | 'SAME_CONTENT'
+  | 'COLLECTION_NOT_FOUND'
+  | 'COLLECTION_EXISTS'
+  | 'FEEDBACK_NOT_FOUND'
   | 'FILE_TOO_LARGE'
   | 'UNSUPPORTED_TYPE'
   | 'NO_TEXT_FOUND'
   | 'EXTRACTION_FAILED'
   | 'PASSWORD_PROTECTED'
   | 'NOT_FAILED'
+  | 'ORIGINAL_MISSING'
   | 'EMBEDDING_UNAVAILABLE'
+  | 'LIBRARY_UNAVAILABLE'
   | 'OCR_UNAVAILABLE'
   | 'OCR_FAILED'
   | 'INTERNAL_ERROR';
@@ -28,6 +34,9 @@ export class LibraryError extends Error {
     this.code = code;
   }
 }
+
+/** A problem in the setup that the person starting the server must fix. */
+export class ConfigError extends Error {}
 
 export function describeError(error: unknown): { code: ErrorCode; message: string } {
   if (error instanceof LibraryError) return { code: error.code, message: error.message };

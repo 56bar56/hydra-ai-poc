@@ -1,11 +1,13 @@
 import type { OcrService } from '../../ocr/service.ts';
 import type { ExtractedSection } from '../chunker.ts';
 import { LibraryError } from '../errors.ts';
+import type { Warning } from '../types.ts';
 import type { Extraction } from './index.ts';
+import { otherWarning } from './warnings.ts';
 
 export interface MergeResult {
   sections: ExtractedSection[];
-  warnings: string[];
+  warnings: Warning[];
   recognizedImages: number;
 }
 
@@ -77,16 +79,23 @@ export async function mergeOcr(extraction: Extraction, options: MergeOptions): P
   }
 
   if (recognized > 0) {
-    warnings.push(`OCR read text from ${recognized} image(s). It may contain mistakes.`);
+    warnings.push(
+      otherWarning(`OCR read text from ${recognized} image(s). It may contain mistakes.`, recognized),
+    );
   }
   if (empty > 0) {
-    warnings.push(`OCR found no text in ${empty} image(s).`);
+    warnings.push(otherWarning(`OCR found no text in ${empty} image(s).`, empty));
   }
   if (failed > 0) {
-    warnings.push(`OCR could not read ${failed} image(s), so their text is missing.`);
+    warnings.push(otherWarning(`OCR could not read ${failed} image(s), so their text is missing.`, failed));
   }
   if (unavailable && unavailableCount > 0) {
-    warnings.push(`OCR is unavailable, so text in ${unavailableCount} image(s) was not read.`);
+    warnings.push(
+      otherWarning(
+        `OCR is unavailable, so text in ${unavailableCount} image(s) was not read.`,
+        unavailableCount,
+      ),
+    );
   }
 
   const hasText = sections.some((section) => section.text.trim() !== '');

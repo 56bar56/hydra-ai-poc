@@ -1,14 +1,24 @@
-import { Download, RotateCw, Trash2, Upload as UploadIcon, X } from 'lucide-react'
+import { Download, Layers, RotateCw, Trash2, Upload as UploadIcon } from 'lucide-react'
 import { useRef, useState, type DragEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
-import { DOCUMENT_TYPES, documentTypeOf, type DocumentType, type KnowledgeDocument } from '../api/types'
+import { DOCUMENT_TYPES, type DocumentType, type KnowledgeDocument } from '../api/types'
+import { useCollections } from '../collections'
+import { CollectionPicker } from '../components/CollectionPicker'
+import { CollectionTags } from '../components/CollectionTags'
 import { DeleteDialog } from '../components/DeleteDialog'
+import { DocumentWarnings } from '../components/DocumentWarnings'
+import { ReplaceButton } from '../components/ReplaceButton'
+import { ReplacementNote } from '../components/ReplacementNote'
 import { StatusPill } from '../components/StatusPill'
 import { TypeBadge } from '../components/TypeBadge'
-import { isBusy, useDocuments, type Upload } from '../documents'
+import { UploadList } from '../components/UploadList'
+import { VersionTag } from '../components/VersionTag'
+import { isBusy, useDocuments } from '../documents'
 import { formatBytes } from '../format'
+import { useLogin } from '../login'
 import { usePreferences } from '../preferences'
+import { useDownload } from '../useDownload'
 
 type StatusFilter = 'all' | 'ready' | 'processing' | 'failed'
 
@@ -17,19 +27,31 @@ const matchesStatus = (document: KnowledgeDocument, filter: StatusFilter) =>
 
 export function DocumentsPage() {
   const { t } = usePreferences()
-  const { documents, failed, uploads, upload, retry } = useDocuments()
+  const { documents, failed, uploads, upload, retry, remove } = useDocuments()
+  const { collections } = useCollections()
+  const { can } = useLogin()
+  const mayEdit = can('documents')
+  const mayGroup = can('manage')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const collectionId = searchParams.get('collection')
+  const collection = collections?.find(({ id }) => id === collectionId)
+  // New files go into the open collection, also while the list of collections is still loading.
+  const uploadTo = !mayGroup ? null : collections ? collection?.id : collectionId
   const [name, setName] = useState('')
   const [type, setType] = useState<DocumentType | 'all'>('all')
   const [status, setStatus] = useState<StatusFilter>('all')
   const [dragging, setDragging] = useState(false)
   const [deleting, setDeleting] = useState<KnowledgeDocument | null>(null)
+  const [grouping, setGrouping] = useState<KnowledgeDocument | null>(null)
   const [retryFailed, setRetryFailed] = useState(false)
+  const { download, error: downloadError } = useDownload()
   const fileInput = useRef<HTMLInputElement>(null)
 
   const visible = documents?.filter(
     (document) =>
       document.name.toLowerCase().includes(name.trim().toLowerCase()) &&
       (type === 'all' || document.type === type) &&
+      (!collection || collection.documentIds.includes(document.id)) &&
       matchesStatus(document, status),
   )
   const count = (filter: StatusFilter) =>
@@ -37,8 +59,9 @@ export function DocumentsPage() {
 
   function onDragOver(event: DragEvent) {
     if (!event.dataTransfer.types.includes('Files')) return
-    event.preventDefault()
-    setDragging(true)
+    event.preventDefault() // also when it is refused, or the browser would open the file and close the app
+    if (mayEdit) setDragging(true)
+    else event.dataTransfer.dropEffect = 'none'
   }
 
   function onDragLeave(event: DragEvent) {
@@ -49,7 +72,7 @@ export function DocumentsPage() {
     if (!event.dataTransfer.types.includes('Files')) return
     event.preventDefault()
     setDragging(false)
-    upload([...event.dataTransfer.files])
+    if (mayEdit) upload([...event.dataTransfer.files], uploadTo)
   }
 
   async function onRetry(id: string) {
@@ -64,11 +87,13 @@ export function DocumentsPage() {
   return (
     <div className="documents" onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
       <div className="documents-heading">
-        <p>{t('documentsIntro')}</p>
-        <button className="button-primary" onClick={() => fileInput.current?.click()}>
-          <UploadIcon size={16} />
-          {t('uploadFiles')}
-        </button>
+        <p>{t(mayEdit ? 'documentsIntro' : 'documentsIntroReadOnly')}</p>
+        {mayEdit && (
+          <button className="button-primary" onClick={() => fileInput.current?.click()}>
+            <UploadIcon size={16} />
+            {t('uploadFiles')}
+          </button>
+        )}
         <input
           ref={fileInput}
           type="file"
@@ -77,32 +102,29 @@ export function DocumentsPage() {
           aria-label={t('uploadFiles')}
           accept={DOCUMENT_TYPES.map((extension) => `.${extension}`).join(',')}
           onChange={(event) => {
-            upload([...(event.target.files ?? [])])
+            upload([...(event.target.files ?? [])], uploadTo)
             event.target.value = ''
           }}
         />
       </div>
 
-      <div className={dragging ? 'drop-zone dragging' : 'drop-zone'}>
-        <span>{t('dropHint')}</span>
-        <small>{t('uploadLimits')}</small>
-      </div>
-
-      {uploads.length > 0 && (
-        <ul className="uploads" aria-label={t('uploads')}>
-          {uploads.map((item) => (
-            <UploadRow key={item.key} item={item} />
-          ))}
-        </ul>
+      {mayEdit && (
+        <div className={dragging ? 'drop-zone dragging' : 'drop-zone'}>
+          <span>{collection && mayGroup ? t('dropHintCollection', { name: collection.name }) : t('dropHint')}</span>
+          <small>{t('uploadLimits')}</small>
+        </div>
       )}
+
+      <UploadList uploads={uploads} />
 
       {failed && <p className="alert" role="alert">{t('loadFailed')}</p>}
       {retryFailed && <p className="alert" role="alert">{t('actionFailed')}</p>}
+      {downloadError && <p className="alert" role="alert">{t(downloadError)}</p>}
 
       {!documents ? (
         !failed && <p className="table-message">{t('loading')}</p>
       ) : documents.length === 0 ? (
-        <p className="table-message">{t('noDocuments')}</p>
+        <p className="table-message">{t(mayEdit ? 'noDocuments' : 'noDocumentsReadOnly')}</p>
       ) : (
         <>
           <div className="filters">
@@ -127,6 +149,18 @@ export function DocumentsPage() {
               <option value="processing">{t('status_processing')}</option>
               <option value="failed">{t('status_failed')}</option>
             </select>
+            {collections && collections.length > 0 && (
+              <select
+                value={collection?.id ?? ''}
+                onChange={({ target }) => setSearchParams(target.value ? { collection: target.value } : {}, { replace: true })}
+                aria-label={t('collection')}
+              >
+                <option value="">{t('allCollections')}</option>
+                {collections.map(({ id, name }) => (
+                  <option key={id} value={id}>{name}</option>
+                ))}
+              </select>
+            )}
             <span className="summary" role="status">
               {t('documentsSummary', {
                 ready: count('ready'),
@@ -137,7 +171,7 @@ export function DocumentsPage() {
           </div>
 
           {visible!.length === 0 ? (
-            <p className="table-message">{t('noMatches')}</p>
+            <p className="table-message">{t(collection?.documentIds.length !== 0 ? 'noMatches' : mayGroup ? 'emptyCollection' : 'emptyCollectionReadOnly')}</p>
           ) : (
             <table className="documents-table">
               <thead>
@@ -155,7 +189,9 @@ export function DocumentsPage() {
                     key={document.id}
                     document={document}
                     onRetry={() => void onRetry(document.id)}
+                    onDownload={() => void download(document)}
                     onDelete={() => setDeleting(document)}
+                    onGroup={collections && mayGroup ? () => setGrouping(document) : undefined}
                   />
                 ))}
               </tbody>
@@ -164,55 +200,34 @@ export function DocumentsPage() {
         </>
       )}
 
-      {deleting && <DeleteDialog document={deleting} onClose={() => setDeleting(null)} />}
-    </div>
-  )
-}
-
-function UploadRow({ item }: { item: Upload }) {
-  const { t } = usePreferences()
-  const { retryUpload, dismissUpload } = useDocuments()
-  const type = documentTypeOf(item.file.name)
-  const percent = `${Math.round(item.progress * 100)}%`
-
-  return (
-    <li>
-      {type && <TypeBadge type={type} />}
-      <bdi className="file-name">{item.file.name}</bdi>
-      {item.error ? (
-        <>
-          <span className="error-text" role="alert">{t(`error_${item.error}`)}</span>
-          {item.error === 'upload_failed' && (
-            <button className="text-button" onClick={() => retryUpload(item.key)}>{t('retry')}</button>
-          )}
-          <button
-            className="icon-button"
-            onClick={() => dismissUpload(item.key)}
-            aria-label={t('dismissFile', { name: item.file.name })}
-            title={t('dismiss')}
-          >
-            <X size={16} />
-          </button>
-        </>
-      ) : (
-        <>
-          <progress value={item.progress} max={1} aria-label={item.file.name} />
-          <span className="mono upload-percent">{percent}</span>
-        </>
+      {deleting && (
+        <DeleteDialog
+          title={t('removeTitle')}
+          name={deleting.name}
+          explanation={t('removeExplanation')}
+          confirmLabel={t('remove')}
+          onConfirm={() => remove(deleting.id)}
+          onClose={() => setDeleting(null)}
+        />
       )}
-    </li>
+      {grouping && <CollectionPicker document={grouping} onClose={() => setGrouping(null)} />}
+    </div>
   )
 }
 
 interface RowProps {
   document: KnowledgeDocument
   onRetry: () => void
+  onDownload: () => void
   onDelete: () => void
+  /** Missing when collections are not available, or the role does not allow it. */
+  onGroup?: () => void
 }
 
-function DocumentRow({ document, onRetry, onDelete }: RowProps) {
+function DocumentRow({ document, onRetry, onDownload, onDelete, onGroup }: RowProps) {
   const { t, language } = usePreferences()
-  const { id, name, type, status, error, sizeBytes, uploadedAt } = document
+  const { can } = useLogin()
+  const { id, name, type, status, error, sizeBytes, uploadedAt, versionUploadedAt } = document
 
   return (
     <tr>
@@ -224,29 +239,51 @@ function DocumentRow({ document, onRetry, onDelete }: RowProps) {
           ) : (
             <bdi className="file-name">{name}</bdi>
           )}
+          <VersionTag document={document} />
         </div>
+        <CollectionTags documentId={id} />
       </td>
       <td>
         <StatusPill status={status} />
         {status === 'failed' && <div className="error-text">{t(`error_${error ?? 'internal'}`)}</div>}
+        <DocumentWarnings document={document} />
+        <ReplacementNote document={document} />
       </td>
       <td className="wide-only"><bdi dir="ltr">{formatBytes(sizeBytes)}</bdi></td>
       <td className="wide-only">
-        {new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(new Date(uploadedAt))}
+        {new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(new Date(versionUploadedAt ?? uploadedAt))}
       </td>
       <td>
         <div className="row-actions">
-          {status === 'failed' && (
+          {status === 'failed' && can('documents') && (
             <button className="icon-button" onClick={onRetry} aria-label={t('retryFile', { name })} title={t('retry')}>
               <RotateCw size={16} />
             </button>
           )}
-          <a className="icon-button" href={api.documentContentUrl(id)} download={name} aria-label={t('downloadFile', { name })} title={t('download')}>
+          {onGroup && (
+            <button className="icon-button" onClick={onGroup} aria-label={t('chooseCollectionsOf', { name })} title={t('chooseCollections')}>
+              <Layers size={16} />
+            </button>
+          )}
+          <ReplaceButton document={document} />
+          <a
+            className="icon-button"
+            href={api.documentContentUrl(id)}
+            download={name}
+            onClick={(event) => {
+              event.preventDefault()
+              onDownload()
+            }}
+            aria-label={t('downloadFile', { name })}
+            title={t('download')}
+          >
             <Download size={16} />
           </a>
-          <button className="icon-button" onClick={onDelete} aria-label={t('removeFile', { name })} title={t('remove')}>
-            <Trash2 size={16} />
-          </button>
+          {can('documents') && (
+            <button className="icon-button" onClick={onDelete} aria-label={t('removeFile', { name })} title={t('remove')}>
+              <Trash2 size={16} />
+            </button>
+          )}
         </div>
       </td>
     </tr>

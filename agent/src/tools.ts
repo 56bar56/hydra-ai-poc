@@ -1,5 +1,6 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import type { Source } from './events.ts';
+import { toSource, type SearchResult } from './source.ts';
 
 export interface Tool {
   name: string;
@@ -23,24 +24,15 @@ export interface Tools {
   close: () => Promise<void>;
 }
 
-interface SearchResults {
-  results: {
-    file_id: string;
-    file_name: string;
-    location: { kind: string; page?: number; slide?: number; sheet?: string; headings?: string[] };
-    text: string;
-  }[];
-}
-
 export interface FileList {
   files: { name: string; status: string }[];
   total: number;
 }
 
 /** Connects to the MCP server. Tools that are not allowed are hidden, and calling them fails. */
-export async function connectTools(url: string, token: string, allowed: string[]): Promise<Tools> {
+export async function connectTools(url: string, authorization: string, allowed: string[]): Promise<Tools> {
   const client = new Client({ name: 'hydra-agent', version: '0.1.0' });
-  const requestInit = { headers: { authorization: `Bearer ${token}` } };
+  const requestInit = { headers: { authorization } };
   await client.connect(new StreamableHTTPClientTransport(new URL(url), { requestInit }));
   const { tools } = await client.listTools();
   return {
@@ -59,19 +51,40 @@ export async function connectTools(url: string, token: string, allowed: string[]
       return {
         text,
         isError: false,
-        sources: (result.structuredContent as unknown as SearchResults).results.map(toSource),
+        sources: (result.structuredContent as unknown as { results: SearchResult[] }).results.map(toSource),
       };
     },
     close: () => client.close(),
   };
 }
 
-/** The places must be named like in GET /api/documents/:id/passages, so the UI can open them. */
-function toSource({ file_id, file_name, location, text }: SearchResults['results'][number]): Source {
-  const source = { documentId: file_id, documentName: file_name, passage: text.trim() };
-  if (location.kind === 'page' || location.kind === 'slide') {
-    return { ...source, location: { kind: location.kind, value: String(location[location.kind]) } };
-  }
-  if (location.kind === 'sheet') return { ...source, location: { kind: 'sheet', value: location.sheet! } };
-  return { ...source, location: { kind: 'section', value: location.headings?.at(-1) ?? file_name } };
+const LIMITED_TOOLS = ['search_files', 'list_files'];
+
+/**
+ * Keeps every tool call inside the files the user chose. The model never sees or sets `file_ids`.
+ * Without a list, all files are used. With an empty list, none are.
+ */
+export function limitTools(tools: Tools, fileIds?: string[]): Tools {
+  return {
+    ...tools,
+    list: tools.list.map((tool) => ({ ...tool, parameters: withoutFileIds(tool.parameters) })),
+    call: async (name, input, signal) => {
+      const rest = without(input, 'file_ids');
+      if (!fileIds) return tools.call(name, rest, signal);
+      if (LIMITED_TOOLS.includes(name)) return tools.call(name, { ...rest, file_ids: fileIds }, signal);
+      if (typeof input.file_id === 'string' && fileIds.includes(input.file_id)) {
+        return tools.call(name, rest, signal);
+      }
+      return { text: 'The user limited this question to other files.', isError: true };
+    },
+  };
+}
+
+function withoutFileIds(parameters: Record<string, unknown>): Record<string, unknown> {
+  if (!parameters.properties) return parameters;
+  return { ...parameters, properties: without(parameters.properties as Record<string, unknown>, 'file_ids') };
+}
+
+function without(object: Record<string, unknown>, key: string): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(object).filter(([name]) => name !== key));
 }

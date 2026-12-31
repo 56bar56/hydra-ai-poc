@@ -80,6 +80,12 @@ export class OfficePackage {
     return Buffer.concat(chunks, total);
   }
 
+  /** The same for parts with the same content. Some programs save a logo again for each slide. */
+  contentKey(part: string): string {
+    const entry = this.#entries.get(part);
+    return entry ? `${entry.crc32} ${entry.uncompressedSize}` : part;
+  }
+
   /** Streams one part through the handler. Names have no namespace prefix ("w:p" arrives as "p"). */
   async read(part: string, handler: XmlHandler): Promise<void> {
     const entry = this.#entries.get(part);

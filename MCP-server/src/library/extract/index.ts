@@ -1,34 +1,29 @@
 import { readFile } from 'node:fs/promises';
 import { Worker } from 'node:worker_threads';
 import type { RawImageMeta } from '../../ocr/types.ts';
-import type { ExtractedSection } from '../chunker.ts';
 import { LibraryError, type ErrorCode } from '../errors.ts';
-import type { FileType, Location } from '../types.ts';
+import type { FileType, Location, Warning } from '../types.ts';
 import type { ExtractContext } from './context.ts';
 import { decodeText } from './text.ts';
 
 export interface ExtractedImage {
-  /** Absolute path inside this job's scratch directory. */
   path: string;
   location: Location;
-  /** Present when the parser rendered PDF pixels to raw RGBA. */
   raw?: RawImageMeta;
-  /** Page/sheet context needed by the chunker, if any. */
   context?: string;
-  /** Native text on the same page, used to discard duplicate OCR text. */
   dedupeText?: string;
 }
 
 export type ExtractionBlock =
-  { kind: 'section'; section: ExtractedSection } | { kind: 'image'; image: ExtractedImage };
+  | { kind: 'section'; section: import('../chunker.ts').ExtractedSection }
+  | { kind: 'image'; image: ExtractedImage };
 
 export interface Extraction {
   blocks: ExtractionBlock[];
-  warnings: string[];
+  warnings: Warning[];
 }
 
 export interface ExtractOptions {
-  /** Required when OCR is enabled and images may be written. */
   workDir?: string;
   ocrEnabled?: boolean;
   maxImages?: number;
@@ -36,7 +31,6 @@ export interface ExtractOptions {
   maxImagePixels?: number;
   pdfRenderScale?: number;
   minImageSide?: number;
-  /** Explicit override used by timeout tests. */
   timeLimitMs?: number;
 }
 
@@ -85,8 +79,7 @@ export async function extractFile(
     : await extractInWorker(path, type, signal, timeLimitMs, context);
 }
 
-/** The text sections in document order, for the current text-only indexer. */
-export function sectionsOf(extraction: Extraction): ExtractedSection[] {
+export function sectionsOf(extraction: Extraction): import('../chunker.ts').ExtractedSection[] {
   return extraction.blocks.flatMap((block) => (block.kind === 'section' ? [block.section] : []));
 }
 

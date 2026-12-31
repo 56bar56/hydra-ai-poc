@@ -9,25 +9,31 @@ Knowledge AI answers questions in Hebrew and English from uploaded files (`.docx
 ## Architecture
 
 ```
-Browser ── UI (React) ──> agent loop ──> model (any OpenAI-compatible server)
+Browser ── UI (React) ──> agent loop ──> model (local, or online with an API key)
               │               │
               │ files, search │ MCP tools
               └──────> MCP server (NestJS) ──> DB
 ```
 
-Only the MCP server talks to the DB.
+Only the MCP server talks to the DB. With Docker, people log in before they reach any of this, see [docker/README.md](docker/README.md#log-in).
 
 ## Parts
 
-| Part | Folder | Owner | Status |
-|---|---|---|---|
-| UI | [barbot/](barbot/) | Fadi | Documents and Chat screens work; Search is a placeholder |
-| Agent loop: reads the config, calls the model, uses the MCP tools | [agent/](agent/) | Bar | First version works with a local model |
-| MCP server: upload, indexing, search, reading | [MCP-server/](MCP-server/) | Bar | Works with the UI; files are kept in memory until the DB is ready |
-| DB: schema and preloaded knowledge | `db/` (proposed) | To be decided | Not started |
-| Docker Compose: runs everything with one command | `docker-compose.yml` (proposed) | To be decided | Not started |
+| Part | Folder | Owner |
+|---|---|---|
+| UI | [barbot/](barbot/) | Fadi |
+| Agent loop: reads the config, calls the model, uses the MCP tools | [agent/](agent/) | Bar |
+| MCP server: upload, indexing, search, reading | [MCP-server/](MCP-server/) | Bar |
+| DB: schema | [MCP-server/src/stores/](MCP-server/src/stores/) | To be decided |
+| Docker Compose: runs everything with one command | [docker-compose.yml](docker-compose.yml), [docker/](docker/) | Bar |
 
-## Run the UI
+What works today is in the [project guide](PROJECT_GUIDE.md#where-things-stand).
+
+## Run everything
+
+With Docker, `docker compose run --rm setup` prepares a computer once, and `docker compose up -d` starts all the parts. The first-time steps are in [docker/README.md](docker/README.md). `docker compose --profile demo up -d` also [loads public demo documents](docker/README.md#load-the-demo-documents).
+
+## Run the UI for development
 
 Needs Node 22.12 or newer (or 20.19+).
 

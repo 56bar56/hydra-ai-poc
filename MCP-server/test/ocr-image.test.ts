@@ -103,6 +103,9 @@ describe('ocr_image tool', () => {
     app = await startApp(
       { allowedFolders: [allowed.path] },
       new FakeEmbedder(),
+      undefined,
+      undefined,
+      undefined,
       new FakeOcrEngine([], 'recognized text'),
     );
   });
@@ -169,6 +172,9 @@ describe('ocr_image tool', () => {
     const missingApp = await startApp(
       { allowedFolders: [allowed.path] },
       new FakeEmbedder(),
+      undefined,
+      undefined,
+      undefined,
       new FakeOcrEngine([new LibraryError('OCR_UNAVAILABLE', 'OCR language data for "eng" is missing.')]),
     );
     try {

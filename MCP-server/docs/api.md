@@ -4,6 +4,7 @@ Every call to the file library. For how it all fits together, read the [harness 
 
 - **Address:** `http://127.0.0.1:3717`
 - **Header on every call:** `Authorization: Bearer <token>`
+- **`<token>`** is the shared token on a developer's computer, or the login of a person. See [With a login](../README.md#with-a-login)
 - **Answers:** JSON
 - **Try it in a browser:** http://127.0.0.1:3717/docs
 - **Machine-readable (OpenAPI):** http://127.0.0.1:3717/docs-json
@@ -162,7 +163,7 @@ Returns about 10,000 characters at a time. **`page` counts these pieces, not the
 }
 ```
 
-To get the whole text, call again with `next_page` until it is `null`, and join the `text` values.
+To get the whole text, call again with `next_page` until it is `null`, and join the `text` values. Tables from Word, Excel and PowerPoint are [Markdown tables](../../barbot/README.md#tables).
 
 **Errors:** `FILE_NOT_FOUND`, `FILE_NOT_READY`, `PAGE_OUT_OF_RANGE`, `INVALID_INPUT`
 
@@ -176,12 +177,24 @@ These follow the contract in [barbot/README.md](../../barbot/README.md). The typ
 | `POST /api/documents` | `202` with `accepted` and `rejected`. Send files in the field `files`, up to 50 at a time |
 | `DELETE /api/documents/{id}` | `204` |
 | `POST /api/documents/{id}/retry` | `202` with the document. `409` if it has not failed |
+| `POST /api/documents/{id}/replacement` | `202` with the document. Uploads a new version, one file in the field `file` |
+| `DELETE /api/documents/{id}/replacement` | `204`. Stops a new version that is processing, or forgets one that failed |
+| `PUT /api/documents/{id}/collections` | `204`. Takes `{ "collectionIds": [] }`, all the collections the document should be in |
+| `GET /api/collections` | All collections, oldest first |
+| `POST /api/collections` | `201` with the collection. Takes `{ "name", "description"? }` |
+| `PATCH /api/collections/{id}` | The collection. Changes only the fields you send |
+| `DELETE /api/collections/{id}` | `204`. Its documents stay |
+| `PUT /api/feedback/{id}` | `204`. Saves the rating of an answer, or replaces it. The format is in [answer-feedback.md](../../docs/answer-feedback.md) |
+| `GET /api/feedback` | All feedback, last saved first |
+| `DELETE /api/feedback/{id}` | `204`. `404` if there is none |
+| `GET /api/me` | The person who is logged in: `id`, `name`, `email` and `canLogOut` |
+| `POST /api/logout` | `204`. Ends the login in the login system. The login proxy must still forget it, at `/oauth2/sign_out` |
 | `GET /api/documents/{id}/content` | The original file, as a download |
 | `GET /api/documents/{id}/passages` | The text in order, by page, slide, sheet or heading. `409` if it is not ready |
 | `GET /api/search?q=` | [Search](#search) |
 | `GET /api/storage` | `usedBytes`, and `totalBytes` (used by the library, plus free space on its disk) |
 
-`GET /api/usage` and `POST /api/chat` are not here. They belong to the agent loop.
+`/api/chat`, `/api/models` and `/api/usage` are not here. They belong to the agent loop.
 
 A document:
 
@@ -193,11 +206,26 @@ A document:
   "sizeBytes": 53982,
   "status": "ready",
   "error": null,
-  "uploadedAt": "2026-12-27T12:51:08.389Z"
+  "uploadedAt": "2026-12-27T12:51:08.389Z",
+  "version": 1,
+  "versionUploadedAt": "2026-12-27T12:51:08.389Z",
+  "replacement": null,
+  "warnings": [
+    {
+      "code": "unread_pictures",
+      "message": "3 picture(s) were not read, so what is in them cannot be found: page 1, page 4",
+      "count": 3,
+      "locations": [{ "kind": "page", "value": "1" }, { "kind": "page", "value": "4" }]
+    }
+  ]
 }
 ```
 
 - **Upload** accepts `pdf`, `docx`, `pptx`, `xlsx` and `md`. A refused file is in `rejected` with the reason `unsupported_type` or `too_large`, and the other files are still added. A file whose content does not match its name is also `unsupported_type`. A file the library already has is returned in `accepted` as the existing document.
+- **A new version** keeps the document's ID and collections. The old version stays in use until the new one is ready. Meanwhile, `replacement` has the `name`, `status` (`processing` or `failed`) and `error` of the new one. If it fails, the old version stays. The full rules are in [document-versions-api.md](../../docs/document-versions-api.md#rules).
+- **`warnings`** say what was not read in a document that is `ready`. They are not errors. `code` is `unread_pictures`, `no_text`, `formulas_left_out`, `encoding_guessed`, or `other` for warnings from before they had a code. `message` is in English. `locations` is empty when the places are not known, as in a Word document without headings. A document gets them when it is read, so one that was uploaded before #60 must be uploaded again.
+- **`uploadedAt`** is the date of the first version, and `versionUploadedAt` of the one in use.
+- **Collection** names have 1 to 60 characters and are unique, ignoring upper and lower case. The format and rules are in [collections-api.md](../../docs/collections-api.md#format).
 - **`type`** can also be `txt` or `code`, for files the bot added.
 - **`error`** is `password_protected`, `unreadable` (damaged, scanned or an old format) or `internal` (such as Ollama not running).
 
@@ -229,7 +257,7 @@ const hits = await api(`/api/search?q=${query}&limit=5`);
 ]
 ```
 
-`kind` is `page`, `slide`, `sheet` or `section`. `value` is the page or slide number, the sheet name or the heading. Text without a heading uses the file name.
+`kind` is `page`, `slide`, `sheet` or `section`. `value` is the page or slide number, the sheet name, or all headings above the text, such as `Travel > Overview`. Text without a heading uses the file name. A search result and its passage in `/passages` have the same `location`. Tables from Word, Excel and PowerPoint are [Markdown tables](../../barbot/README.md#tables) in `text`.
 
 `score` is from 0 to 1 and only orders the results. It is not a confidence. The closest parts are returned even when nothing answers the question. The list is empty when no file is ready.
 
@@ -277,9 +305,9 @@ const result = await client.callTool({ name: 'search_files', arguments: { query:
 
 | Tool | Input | Returns |
 |---|---|---|
-| `search_files` | `query`, `limit` (default 8, at most 20) | `results`: a list with `file_id`, `file_name`, `location` ([form](#locations)), `score` and `text` |
+| `search_files` | `query`, `limit` (default 8, at most 20), `file_ids` ([below](#only-some-files)) | `results`: a list with `file_id`, `file_name`, `location` ([form](#locations)), `place`, `score` and `text`. `place` names the location like `GET /api/search`, so the UI can open it |
 | `read_file` | `file_id`, `page` (default 1) | The same as [Read the text](#read-the-text) |
-| `list_files` | `page`, `page_size` (default 50) | The same as [List files](#list-files) |
+| `list_files` | `page`, `page_size` (default 50), `file_ids` ([below](#only-some-files)) | The same as [List files](#list-files) |
 | `add_file` | `path`, the full path of a file on disk | `result` and `file`, as in [Upload](#upload-a-file) |
 | `save_text` | `name` (ending in `.md` or `.txt`), `text` (up to 1 MB), `overwrite` (default `false`) | `result` and `file`, as in [Upload](#upload-a-file) |
 | `delete_file` | `file_id` | The same as [Delete](#delete-a-file) |
@@ -318,28 +346,39 @@ await client.callTool(
 );
 ```
 
+### Only some files
+
+With `file_ids`, `search_files` and `list_files` use only those files, and `total` counts only them. IDs that do not exist are ignored. **An empty list means no files.** Leave `file_ids` out for all files.
+
 ## Error codes
 
 ```json
-{ "error": { "code": "UNAUTHORIZED", "message": "Send the header \"Authorization: Bearer <token>\" with the correct token." } }
+{ "error": { "code": "UNAUTHORIZED", "message": "The login has expired. Log in and try again." } }
 ```
 
 | Code | Status | What to do |
 |---|---|---|
 | `INVALID_INPUT` | 400 | Fix the value named in the message |
 | `PAGE_OUT_OF_RANGE` | 400 | Use a page in the range given in the message |
-| `UNAUTHORIZED` | 401 | Send the correct token |
+| `UNAUTHORIZED` | 401 | Log in again, or send the correct token |
+| `LOGIN_UNAVAILABLE` | 503 | The login system does not answer. Try again soon |
 | `HOST_NOT_ALLOWED` | 403 | Call the server as `127.0.0.1` or `localhost` |
 | `ORIGIN_NOT_ALLOWED` | 403 | Add the web page's address to `allowedOrigins` |
-| `FILE_NOT_FOUND` | 404 | Refresh the list. The file was deleted, or the library restarted |
+| `FILE_NOT_FOUND` | 404 | Refresh the list. The file was deleted, or an in-memory library restarted |
+| `COLLECTION_NOT_FOUND` | 404 | Refresh the list. The collection was deleted, or an in-memory library restarted |
+| `FEEDBACK_NOT_FOUND` | 404 | There is no such feedback, so there is nothing to delete |
 | `ROUTE_NOT_FOUND` | 404 | Check the address of the call |
 | `FILE_NOT_READY` | 409 | Wait until the file is `ready`, or show why it failed |
+| `SAME_CONTENT` | 409 | The new version is identical to the one in use. Choose another file |
+| `COLLECTION_EXISTS` | 409 | Ask for another name |
 | `FILE_TOO_LARGE` | 413 | Show the limit from the message |
 | `UNSUPPORTED_TYPE` | 415 | Show the supported types from the message |
 | `NOT_FAILED` | 409 | Only a failed document can be retried |
+| `ORIGINAL_MISSING` | 410 | Our copy of the original is gone, so it cannot be downloaded or retried. Delete the document and add it again |
 | `EXTRACTION_FAILED` | 422 | The file is damaged, in an old format or took too long. Show the message |
 | `INTERNAL_ERROR` | 500 | Show a general error and check the library's log |
 | `EMBEDDING_UNAVAILABLE` | 503 | Ollama is not running, or the model is missing. The message says how to fix it |
+| `LIBRARY_UNAVAILABLE` | 503 | The server lost its connection to the library. It tries again by itself, so repeat the call after a moment |
 
 Only in a file's `error` field:
 

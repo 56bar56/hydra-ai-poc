@@ -35,6 +35,10 @@ const location = z.object({
   to_paragraph: z.number().optional(),
 });
 
+const place = z
+  .object({ kind: z.enum(['page', 'slide', 'sheet', 'section']), value: z.string() })
+  .describe('The name of the location in the UI, which opens the file there');
+
 const file = z.object({
   id: z.string(),
   name: z.string(),
@@ -61,6 +65,10 @@ const fileId = z
   .min(1)
   .describe('The exact file ID, from list_files or search_files. Names do not work.');
 const pageNumber = z.int().min(1).default(1);
+const onlyIn = z
+  .array(z.string())
+  .optional()
+  .describe('Only use these files. Leave it out for all files. An empty list means no files.');
 
 export function createMcpServer(
   library: Library,
@@ -125,7 +133,11 @@ export function createMcpServer(
     {
       title: 'List files',
       description: `Lists the files in the library, newest first. ${DATA_NOTE}`,
-      inputSchema: z.object({ page: pageNumber, page_size: z.int().min(1).max(200).default(50) }),
+      inputSchema: z.object({
+        page: pageNumber,
+        page_size: z.int().min(1).max(200).default(50),
+        file_ids: onlyIn,
+      }),
       outputSchema: z.object({
         files: z.array(file),
         total: z.number(),
@@ -134,8 +146,8 @@ export function createMcpServer(
       }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    ({ page, page_size }) =>
-      run(async () => presentList(await library.listFiles(page, page_size), page, page_size)),
+    ({ page, page_size, file_ids }) =>
+      run(async () => presentList(await library.listFiles(page, page_size, file_ids), page, page_size)),
   );
 
   server.registerTool(
@@ -172,6 +184,7 @@ export function createMcpServer(
       inputSchema: z.object({
         query: z.string().min(1).max(2000),
         limit: z.int().min(1).max(MAX_SEARCH_RESULTS).default(8),
+        file_ids: onlyIn,
       }),
       outputSchema: z.object({
         results: z.array(
@@ -179,6 +192,7 @@ export function createMcpServer(
             file_id: z.string(),
             file_name: z.string(),
             location,
+            place,
             score: z.number(),
             text: z.string(),
           }),
@@ -186,7 +200,8 @@ export function createMcpServer(
       }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    ({ query, limit }) => run(async () => presentHits(await library.search(query, limit))),
+    ({ query, limit, file_ids }) =>
+      run(async () => presentHits(await library.search(query, limit, file_ids))),
   );
 
   server.registerTool(
